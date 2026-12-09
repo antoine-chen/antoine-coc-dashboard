@@ -14,7 +14,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const tag = String(req.query.tag ?? '').trim().replace(/^#/, '').replace(/\s+/g, '').toUpperCase()
     if (!tag) return res.status(400).json({ error: 'TAG manquant.' })
     try {
-        const response = await fetch(`https://api.clashofclans.com/v1/players/%23${encodeURIComponent(tag)}`, {
+        const response = await fetch(`https://cocproxy.royaleapi.dev/v1/players/%23${encodeURIComponent(tag)}`, {
             headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
         })
         const body = await response.json().catch(() => ({})) as { reason?: string; message?: string }
