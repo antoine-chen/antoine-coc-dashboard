@@ -7,6 +7,7 @@ export const ASSETS = {
   app: '/icon.svg',
   townHall: '/images/town-hall.png',
   workers: '/images/builder.png',
+  clanBanner: '/images/clan-banner.png',
   laboratory: '/images/laboratory.png',
   categories: {
     building: '/images/categories/building.png',

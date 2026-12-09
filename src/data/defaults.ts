@@ -6,8 +6,8 @@ export const createAccount = (profile: PlayerProfile): Account => ({
   workerCount: 6,
   workers: Array.from({ length: 6 }, () => null),
   laboratory: null,
-  builderApprenticeLevel: 0,
-  labAssistantLevel: 0,
+  builderApprenticeLevel: 1,
+  labAssistantLevel: 1,
   expanded: true,
 })
 

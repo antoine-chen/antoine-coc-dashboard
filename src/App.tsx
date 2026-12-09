@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { Download, Upload, Plus, X } from 'lucide-react'
+import { Plus, X } from 'lucide-react'
 import { DashboardPage } from './pages/DashboardPage'
 import { useAppData } from './hooks/useAppData'
 import { createAccount, normalizePlayerTag } from './data/defaults'
@@ -38,44 +38,9 @@ export default function App() {
   }
  }
 
- function exportData() {
-  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
-  const url = URL.createObjectURL(blob)
-  const anchor = document.createElement('a')
-  anchor.href = url; anchor.download = 'coc-dashboard-backup.json'; anchor.click()
-  URL.revokeObjectURL(url)
- }
-
- function importData(file?: File) {
-  if (!file) return
-  const reader = new FileReader()
-  reader.onload = () => {
-   try {
-    const parsed = JSON.parse(String(reader.result))
-    if (!Array.isArray(parsed.accounts)) {
-     setError('Le fichier de sauvegarde est invalide.')
-     return
-    }
-    const seen = new Set<string>()
-    const accounts = parsed.accounts.filter((account: { profile?: { tag?: string } }) => {
-     const normalized = normalizePlayerTag(account.profile?.tag ?? '')
-     if (!normalized || seen.has(normalized)) return false
-     seen.add(normalized); return true
-    })
-    setData({ accounts })
-   } catch { setError('Le fichier de sauvegarde est invalide.') }
-  }
-  reader.readAsText(file)
- }
 
  if (!ready) return <div className="loading-screen">Chargement du dashboard…</div>
  return <main className="app-shell">
-  <div className="toolbar">
-   <div className="toolbar-actions">
-    <button className="btn" onClick={exportData}><Download size={15}/> Exporter</button>
-    <label className="btn cursor-pointer"><Upload size={15}/> Importer<input className="sr-only" type="file" accept="application/json" onChange={event => importData(event.target.files?.[0])}/></label>
-   </div>
-  </div>
   <DashboardPage accounts={data.accounts} onChange={accounts => setData(current => ({ ...current, accounts }))} onAdd={() => { setError(''); setShowAdd(true) }}/>
   <footer className="app-footer">COC Dashboard · Données enregistrées sur cet appareil</footer>
 
