@@ -1,9 +1,42 @@
 import type { PlayerProfile } from '../types'
-/**
- * L'API officielle Supercell nécessite une clé secrète et un proxy serveur.
- * Ne place JAMAIS cette clé dans le navigateur. Cette fonction est un point
- * d'intégration prêt pour une future route backend sécurisée.
- */
-export async function fetchPlayerProfile(_tag: string): Promise<PlayerProfile> {
-  throw new Error("Connexion Supercell non configurée : ajoute une API backend sécurisée avant d'activer l'import.")
+
+interface SupercellPlayer {
+  name: string
+  tag: string
+  townHallLevel?: number
+  expLevel?: number
+  trophies?: number
+  league?: { name?: string }
+  clan?: { name?: string }
+  [key: string]: unknown
+}
+
+/** Le navigateur appelle notre fonction serveur : la clé Supercell ne doit jamais être exposée au client. */
+export async function fetchPlayerProfile(tag: string): Promise<PlayerProfile> {
+  const normalized = tag.trim().replace(/^#/, '').replace(/\s+/g, '').toUpperCase()
+  if (!normalized) throw new Error('Saisis un TAG de joueur.')
+
+  const response = await fetch(`/api/player?tag=${encodeURIComponent(`#${normalized}`)}`)
+  const payload = await response.json().catch(() => null) as SupercellPlayer | { error?: string } | null
+
+  if (!response.ok) {
+    const message = payload && 'error' in payload && typeof payload.error === 'string'
+        ? payload.error
+        : `Impossible de récupérer le joueur (HTTP ${response.status}).`
+    throw new Error(message)
+  }
+  if (!payload || !('tag' in payload) || !payload.tag) {
+    throw new Error('La réponse de Supercell est invalide.')
+  }
+
+  const player = payload as SupercellPlayer
+  return {
+    name: player.name,
+    tag: player.tag,
+    townHallLevel: typeof player.townHallLevel === 'number' ? player.townHallLevel : null,
+    xpLevel: typeof player.expLevel === 'number' ? player.expLevel : null,
+    trophies: typeof player.trophies === 'number' ? player.trophies : null,
+    league: player.league?.name ?? null,
+    clanName: player.clan?.name ?? null,
+  }
 }

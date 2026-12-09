@@ -8,7 +8,7 @@ export function UpgradeForm({initial,onSave,onCancel}:Props) {
   const [from,setFrom]=useState(initial?.levelFrom?.toString()??'')
   const [to,setTo]=useState(initial?.levelTo?.toString()??'')
   const [duration,setDuration]=useState(initial?.durationMinutes?.toString()??'')
-  const [manual,setManual]=useState(initial?.manualDuration??true)
+  const manual = initial?.manualDuration ?? true
   const suggestions=UPGRADE_CATALOG.filter(x=>x.category===category)
   function submit(e:React.FormEvent){e.preventDefault();const minutes=Math.max(1,Number(duration));const now=Date.now();onSave({id:initial?.id??crypto.randomUUID(),name:name.trim(),category,levelFrom:from?Number(from):undefined,levelTo:to?Number(to):undefined,durationMinutes:minutes,startedAt:initial?.startedAt??now,endsAt:now+minutes*60000,status:'active',manualDuration:manual})}
   return <form className="space-y-3" onSubmit={submit}>

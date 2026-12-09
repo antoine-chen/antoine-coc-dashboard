@@ -1,8 +1,17 @@
-import type { Account, AppData } from '../types'
-export const createAccount = (tag = ''): Account => ({
+import type { Account, PlayerProfile } from '../types'
+
+export const createAccount = (profile: PlayerProfile): Account => ({
   id: crypto.randomUUID(),
-  profile: {name:'Nouveau joueur',tag, townHallLevel:19,xpLevel:1,trophies:0,league:'Non classé',clanName:''},
-  workerCount:6, workers:Array.from({length:6},()=>null), laboratory:null,
-  builderApprenticeLevel:0,labAssistantLevel:0,expanded:true,
+  profile,
+  workerCount: 6,
+  workers: Array.from({ length: 6 }, () => null),
+  laboratory: null,
+  builderApprenticeLevel: 0,
+  labAssistantLevel: 0,
+  expanded: true,
 })
-export const DEFAULT_DATA: AppData = { accounts: [] }
+
+/** Normalise les TAGs pour empêcher les doublons avec/sans # et sans tenir compte de la casse. */
+export function normalizePlayerTag(tag: string): string {
+  return tag.trim().replace(/^#/, '').replace(/\s+/g, '').toUpperCase()
+}

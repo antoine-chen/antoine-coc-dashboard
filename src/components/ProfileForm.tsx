@@ -1,14 +1,25 @@
 import { useState } from 'react'
-import type { PlayerProfile } from '../types'
-export function ProfileForm({profile,workerCount,onSave,onClose}:{profile:PlayerProfile;workerCount:number;onSave:(p:PlayerProfile,n:number)=>void;onClose:()=>void}) {
- const [p,setP]=useState(profile),[count,setCount]=useState(workerCount)
- const field=(key:keyof PlayerProfile,label:string,type='text')=><label className="field">{label}<input type={type} value={String(p[key])} onChange={e=>setP({...p,[key]:type==='number'?Number(e.target.value):e.target.value})}/></label>
- return <form className="space-y-3" onSubmit={e=>{e.preventDefault();onSave(p,count);onClose()}}>
-  <div className="grid grid-cols-2 gap-3">{field('name','Pseudo')}{field('tag','TAG')}</div>
-  <div className="grid grid-cols-2 gap-3">{field('townHallLevel','Niveau HDV','number')}{field('xpLevel','Niveau XP','number')}</div>
-  <div className="grid grid-cols-2 gap-3">{field('trophies','Trophées','number')}{field('league','Ligue')}</div>{field('clanName','Nom du clan')}
-  <label className="field">Nombre d'ouvriers<select value={count} onChange={e=>setCount(Number(e.target.value))}>{[2,3,4,5,6].map(n=><option key={n} value={n}>{n} ouvriers</option>)}</select></label>
-  <p className="text-xs text-slate-400">Le nombre d'ouvriers est propre à ce compte. Les emplacements masqués restent enregistrés si tu réduis temporairement leur nombre.</p>
-  <div className="flex gap-2"><button className="btn-primary">Enregistrer</button><button type="button" className="btn" onClick={onClose}>Fermer</button></div>
+
+export function ProfileForm({ workerCount, onSave, onClose }: {
+ workerCount: number
+ onSave: (count: number) => void
+ onClose: () => void
+}) {
+ const [count, setCount] = useState(workerCount)
+ return <form className="space-y-4" onSubmit={event => { event.preventDefault(); onSave(count); onClose() }}>
+  <div>
+   <h3 className="font-semibold text-stone-800">Configuration du compte</h3>
+   <p className="mt-1 text-sm text-stone-500">Les informations du joueur sont synchronisées depuis Supercell et ne sont pas modifiables ici.</p>
+  </div>
+  <label className="field">Nombre d’ouvriers
+   <select value={count} onChange={event => setCount(Number(event.target.value))}>
+    {[2, 3, 4, 5, 6].map(value => <option key={value} value={value}>{value} ouvriers</option>)}
+   </select>
+  </label>
+  <p className="text-xs text-stone-500">Les améliorations des ouvriers masqués sont conservées si tu diminues temporairement leur nombre.</p>
+  <div className="flex flex-wrap gap-2">
+   <button className="btn-primary" type="submit">Enregistrer</button>
+   <button className="btn" type="button" onClick={onClose}>Fermer</button>
+  </div>
  </form>
 }

@@ -1,15 +1,19 @@
 /**
- * Centralise ici les chemins de toutes les images du projet.
- * Remplace simplement les fichiers dans src/assets/images en conservant les noms,
- * ou modifie les chemins ci-dessous. Les visuels manquants utilisent des icônes de secours.
+ * Tous les visuels du jeu sont centralisés ici.
+ * Dépose tes images dans public/images/ puis modifie les chemins si nécessaire.
+ * Formats conseillés : PNG/WebP avec fond transparent, noms simples en minuscules.
  */
 export const ASSETS = {
   app: '/icon.svg',
-  categories: {
-    building: '/images/building.png', hero: '/images/hero.png',
-    troop: '/images/troop.png', spell: '/images/spell.png',
-    siege: '/images/siege.png', brigade: '/images/brigade.png',
-  },
+  townHall: '/images/town-hall.png',
   workers: '/images/builder.png',
   laboratory: '/images/laboratory.png',
-}
+  categories: {
+    building: '/images/categories/building.png',
+    hero: '/images/categories/hero.png',
+    troop: '/images/categories/troop.png',
+    spell: '/images/categories/spell.png',
+    siege: '/images/categories/siege.png',
+    brigade: '/images/categories/brigade.png',
+  },
+} as const
