@@ -1,90 +1,77 @@
-import { useEffect, useState } from 'react'
-import { Swords, Trophy, Shield, Timer } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { Timer, Swords } from 'lucide-react'
 import { formatRemaining } from '../utils/time'
 
-type ActivityItem = Record<string, unknown>
+type Item = Record<string, unknown>
 type Props = { tag: string; clanTag?: string | null }
-type WarSummary = { title: string; date: string; attacks: number; stars: number; result: string }
-function timestamp(value: unknown): number | null { if (typeof value !== 'string') return null; const compact = value.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})/); const parsed = Date.parse(compact ? `${compact[1]}-${compact[2]}-${compact[3]}T${compact[4]}:${compact[5]}:${compact[6]}Z` : value); return Number.isNaN(parsed) ? null : parsed }
-function dateLabel(value: unknown) {
-    if (typeof value !== 'string') return 'Date inconnue'
-    const parsed = new Date(value)
-    if (Number.isNaN(parsed.getTime())) return value
-    return parsed.toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })
+type WarStats = { attacks: number; triples: number }
+function timestamp(value: unknown): number | null {
+    if (typeof value !== 'string') return null
+    const compact = value.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})/)
+    const parsed = Date.parse(compact ? `${compact[1]}-${compact[2]}-${compact[3]}T${compact[4]}:${compact[5]}:${compact[6]}Z` : value)
+    return Number.isNaN(parsed) ? null : parsed
 }
-function memberSummary(war: ActivityItem, playerTag: string, title: string): WarSummary | null {
-    const clan = war.clan as { members?: ActivityItem[] } | undefined
-    const opponent = war.opponent as { members?: ActivityItem[] } | undefined
-    const members = [...(clan?.members ?? []), ...(opponent?.members ?? [])]
-    const member = members.find(item => String(item.tag ?? '').replace(/^#/, '').toUpperCase() === playerTag.replace(/^#/, '').toUpperCase())
-    if (!member) return null
-    const attacks = Array.isArray(member.attacks) ? member.attacks as ActivityItem[] : []
-    const stars = attacks.reduce((sum, attack) => sum + (typeof attack.stars === 'number' ? attack.stars : 0), 0)
-    const opponentName = (war.opponent as { name?: string } | undefined)?.name ?? 'Guerre'
-    return { title: `${title} · ${opponentName}`, date: dateLabel(war.endTime), attacks: attacks.length, stars, result: String(war.result ?? 'Terminée') }
+function addMemberStats(war: Item, tag: string, totals: WarStats) {
+    const normalized = tag.replace(/^#/, '').toUpperCase()
+    const clans = [war.clan, war.opponent] as Array<{ members?: Item[] } | undefined>
+    const member = clans.flatMap(clan => clan?.members ?? []).find(item => String(item.tag ?? '').replace(/^#/, '').toUpperCase() === normalized)
+    const attacks = Array.isArray(member?.attacks) ? member.attacks as Item[] : []
+    for (const attack of attacks) {
+        totals.attacks += 1
+        if (attack.stars === 3) totals.triples += 1
+    }
 }
 export function ActivityPanel({ tag, clanTag }: Props) {
-    const [battles, setBattles] = useState<ActivityItem[]>([])
-    const [leagues, setLeagues] = useState<ActivityItem[]>([])
-    const [regularWars, setRegularWars] = useState<WarSummary[]>([])
-    const [warTimers, setWarTimers] = useState<{ regularEnd: number | null; leagueEnd: number | null }>({ regularEnd: null, leagueEnd: null })
     const [clock, setClock] = useState(Date.now())
-    const [leagueWars, setLeagueWars] = useState<WarSummary[]>([])
-    const [error, setError] = useState('')
+    const [timers, setTimers] = useState<{ regular: number | null; league: number | null }>({ regular: null, league: null })
+    const [regular, setRegular] = useState<WarStats>({ attacks: 0, triples: 0 })
+    const [league, setLeague] = useState<WarStats>({ attacks: 0, triples: 0 })
     const [loading, setLoading] = useState(true)
+    const [notice, setNotice] = useState('')
+
     useEffect(() => {
+        const interval = window.setInterval(() => setClock(Date.now()), 1000)
         const controller = new AbortController()
-        const timer = window.setInterval(() => setClock(Date.now()), 1000)
-        setLoading(true); setError('')
-        const loadPlayer = async (type: string) => {
-            const response = await fetch(`/api/player?tag=${encodeURIComponent(tag)}&type=${type}`, { signal: controller.signal })
-            const payload = await response.json() as { items?: ActivityItem[]; error?: string }
-            if (!response.ok) throw new Error(payload.error || `Erreur ${response.status}`)
-            return Array.isArray(payload.items) ? payload.items : []
+        const load = async (type: string, target = clanTag || '') => {
+            const response = await fetch(`/api/clan-activity?tag=${encodeURIComponent(target)}&type=${type}`, { signal: controller.signal })
+            const body = await response.json() as Item & { items?: Item[]; rounds?: Item[]; error?: string }
+            if (!response.ok) throw new Error(body.error || `HTTP ${response.status}`)
+            return body
         }
-        const loadClan = async (type: string, clanOrWarTag: string) => {
-            const response = await fetch(`/api/clan-activity?tag=${encodeURIComponent(clanOrWarTag)}&type=${type}`, { signal: controller.signal })
-            const payload = await response.json() as ActivityItem & { items?: ActivityItem[]; error?: string; rounds?: ActivityItem[] }
-            if (!response.ok) throw new Error(payload.error || `Erreur ${response.status}`)
-            return payload
-        }
-        Promise.allSettled([loadPlayer('battlelog'), loadPlayer('leaguehistory')]).then(results => {
+        if (!clanTag) { setLoading(false); setNotice('Ajoute un TAG de clan pour afficher les guerres et les statistiques.'); return () => { controller.abort(); window.clearInterval(interval) } }
+        setLoading(true); setNotice('')
+        Promise.allSettled([load('warlog'), load('leaguegroup'), load('currentwar')]).then(async results => {
             if (controller.signal.aborted) return
-            if (results[0].status === 'fulfilled') setBattles(results[0].value.slice(0, 5))
-            if (results[1].status === 'fulfilled') setLeagues(results[1].value.slice(0, 5))
-            if (results.some(result => result.status === 'rejected')) setError('Une partie de l’historique joueur est indisponible.')
+            const gdc: WarStats = { attacks: 0, triples: 0 }
+            const ldc: WarStats = { attacks: 0, triples: 0 }
+            const warlog = results[0].status === 'fulfilled' && Array.isArray(results[0].value.items) ? results[0].value.items : []
+            warlog.forEach(war => addMemberStats(war, tag, gdc))
+            const leagueGroup = results[1].status === 'fulfilled' ? results[1].value : null
+            const rounds = Array.isArray(leagueGroup?.rounds) ? leagueGroup.rounds : []
+            const warTags = [...new Set(rounds.flatMap(round => Array.isArray(round.warTags) ? round.warTags : []).filter((value): value is string => typeof value === 'string' && value !== '#0'))]
+            const leagueWars = await Promise.allSettled(warTags.map(warTag => load('leaguewar', warTag)))
+            if (controller.signal.aborted) return
+            const leagueResults = leagueWars.flatMap(result => result.status === 'fulfilled' ? [result.value] : [])
+            leagueResults.forEach(war => addMemberStats(war, tag, ldc))
+            const currentRegular = results[2].status === 'fulfilled' && results[2].value.state === 'inWar' ? timestamp(results[2].value.endTime) : null
+            const currentLeague = leagueResults.find(war => war.state === 'inWar')
+            setTimers({ regular: currentRegular, league: timestamp(currentLeague?.endTime) })
+            setRegular(gdc); setLeague(ldc)
+            if (results.some(result => result.status === 'rejected')) setNotice('Certaines données de guerre sont privées ou indisponibles.')
         }).finally(() => { if (!controller.signal.aborted) setLoading(false) })
-        if (clanTag) {
-            Promise.allSettled([loadClan('warlog', clanTag), loadClan('leaguegroup', clanTag), loadClan('currentwar', clanTag)]).then(async results => {
-                if (controller.signal.aborted) return
-                if (results[0].status === 'fulfilled') {
-                    const items = Array.isArray(results[0].value.items) ? results[0].value.items : []
-                    setRegularWars(items.map(item => memberSummary(item, tag, 'GDC')).filter((item): item is WarSummary => Boolean(item)).slice(0, 5))
-                }
-                let activeLeagueWar: ActivityItem | undefined
-                if (results[1].status === 'fulfilled') {
-                    const rounds = Array.isArray(results[1].value.rounds) ? results[1].value.rounds : []
-                    const warTags = rounds.flatMap(round => Array.isArray(round.warTags) ? round.warTags : []).filter((warTag): warTag is string => typeof warTag === 'string' && warTag !== '#0').slice(-7)
-                    const wars = await Promise.allSettled(warTags.map(warTag => loadClan('leaguewar', warTag)))
-                    if (controller.signal.aborted) return
-                    const leagueResults = wars.flatMap(result => result.status === 'fulfilled' ? [result.value] : [])
-                    setLeagueWars(leagueResults.map(war => memberSummary(war, tag, 'LDC')).filter((item): item is WarSummary => Boolean(item)).slice(0, 7))
-                    activeLeagueWar = leagueResults.find(war => war.state === 'inWar')
-                }
-                const activeRegularWar = results[2].status === 'fulfilled' && results[2].value.state === 'inWar' ? results[2].value : null
-                setWarTimers({ regularEnd: timestamp(activeRegularWar?.endTime), leagueEnd: timestamp(activeLeagueWar?.endTime) })
-            })
-        }
-        return () => { controller.abort(); window.clearInterval(timer) }
+        return () => { controller.abort(); window.clearInterval(interval) }
     }, [tag, clanTag])
-    const renderWars = (items: WarSummary[]) => items.length ? items.map((item, index) => <div className="activity-data-row" key={`${item.title}-${index}`}><div><strong>{item.title}</strong><small>{item.date} · {item.result}</small></div><span>{item.attacks} attaque(s) · {item.stars}★</span></div>) : <p>Aucune attaque trouvée ou journal privé.</p>
-    return <div className="activity-panel-wrap">
-        <div className="automatic-war-timers">{warTimers.regularEnd && warTimers.regularEnd > clock && <div><Timer size={15}/><span>GDC</span><strong>{formatRemaining(warTimers.regularEnd)}</strong></div>}{warTimers.leagueEnd && warTimers.leagueEnd > clock && <div><Timer size={15}/><span>LDC</span><strong>{formatRemaining(warTimers.leagueEnd)}</strong></div>}{!warTimers.regularEnd && !warTimers.leagueEnd && <p>{clanTag ? 'Aucune GDC ou LDC en cours détectée par l’API.' : 'Ajoute un TAG de clan pour activer les minuteurs automatiques.'}</p>}</div>
-        <div className="activity-data-grid">
-            <div className="activity-data-card"><h4><Trophy size={15}/> Historique ranked</h4>{loading ? <p>Chargement…</p> : leagues.length ? leagues.map((item, index) => { const league = item.league as { name?: string } | undefined; return <div className="activity-data-row" key={index}><strong>{league?.name || 'Ligue'}</strong><span>{String(item.seasonId ?? '')}</span></div> }) : <p>{error || 'Aucun historique de ligue disponible.'}</p>}</div>
-            <div className="activity-data-card"><h4><Swords size={15}/> Dernières attaques et défenses</h4>{loading ? <p>Chargement…</p> : battles.length ? battles.map((item, index) => { const battle = item.battle as Record<string, unknown> | undefined; const type = String(item.type ?? 'Combat'); const stars = typeof battle?.stars === 'number' ? battle.stars : null; const percent = typeof battle?.destructionPercentage === 'number' ? `${battle.destructionPercentage}%` : '—'; return <div className="activity-data-row" key={index}><div><strong>{type === 'attack' ? 'Attaque' : type === 'defense' ? 'Défense' : type}</strong><small>{dateLabel(item.battleTime)}</small></div><span>{stars === null ? '' : `${stars}★ · `}{percent}</span></div> }) : <p>{error || 'Aucun combat récent disponible.'}</p>}</div>
-            <div className="activity-data-card"><h4><Shield size={15}/> Attaques en GDC</h4>{clanTag ? renderWars(regularWars) : <p>Le joueur n’est pas actuellement dans un clan accessible via l’API.</p>}</div>
-            <div className="activity-data-card"><h4><Swords size={15}/> Attaques en LDC</h4>{clanTag ? renderWars(leagueWars) : <p>Le TAG du clan est nécessaire pour récupérer les guerres de ligue.</p>}</div>
-        </div>
+
+    const timerItems = useMemo(() => {
+        const items: Array<{ label: 'GDC' | 'LDC'; end: number }> = []
+        if (timers.regular !== null && timers.regular > clock) items.push({ label: 'GDC', end: timers.regular })
+        if (timers.league !== null && timers.league > clock) items.push({ label: 'LDC', end: timers.league })
+        return items
+    }, [timers, clock])
+    const rate = (stats: WarStats) => stats.attacks ? `${Math.round(stats.triples / stats.attacks * 100)} %` : '—'
+    return <div className="profile-war-stats">
+        <div className="profile-war-timers">{timerItems.length ? timerItems.map(({ label, end }) => <div className="profile-war-timer" key={label}><Timer size={14}/><span>{label}</span><strong>{formatRemaining(end)}</strong></div>) : <div className="profile-war-timer muted"><Timer size={14}/><span>{loading ? 'Guerres' : 'Aucune guerre en cours'}</span></div>}</div>
+        <div className="profile-war-rates"><div><span><Swords size={13}/> GDC · attaques 3★</span><strong>{loading ? '…' : rate(regular)}</strong><small>{regular.attacks} attaque(s) accessibles</small></div><div><span><Swords size={13}/> LDC · attaques 3★</span><strong>{loading ? '…' : rate(league)}</strong><small>{league.attacks} attaque(s) accessibles</small></div></div>
+        <small className="profile-war-note">{notice ? `${notice} ` : ''}Taux de 3★ calculé sur les guerres accessibles. L’API ne garantit pas un historique complet sur six mois.</small>
     </div>
 }
