@@ -8,6 +8,7 @@ export interface PlayerProfile {
   xpLevel: number | null
   trophies: number | null
   league: string | null
+  leagueIconUrl?: string | null
   rankedLeague?: string | null
   clanName: string | null
   clanTag?: string | null
