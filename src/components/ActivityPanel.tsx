@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Timer, Swords } from 'lucide-react'
+import { Timer } from 'lucide-react'
 import { formatRemaining } from '../utils/time'
 
 type Item = Record<string, unknown>
@@ -21,6 +21,7 @@ function addMemberStats(war: Item, tag: string, totals: WarStats) {
         if (attack.stars === 3) totals.triples += 1
     }
 }
+
 export function ActivityPanel({ tag, clanTag }: Props) {
     const [clock, setClock] = useState(Date.now())
     const [timers, setTimers] = useState<{ regular: number | null; league: number | null }>({ regular: null, league: null })
@@ -40,24 +41,26 @@ export function ActivityPanel({ tag, clanTag }: Props) {
         }
         if (!clanTag) { setLoading(false); setNotice('Ajoute un TAG de clan pour afficher les guerres et les statistiques.'); return () => { controller.abort(); window.clearInterval(interval) } }
         setLoading(true); setNotice('')
-        Promise.allSettled([load('warlog'), load('leaguegroup'), load('currentwar')]).then(async results => {
+        Promise.allSettled([load('leaguegroup'), load('currentwar')]).then(async results => {
             if (controller.signal.aborted) return
             const gdc: WarStats = { attacks: 0, triples: 0 }
             const ldc: WarStats = { attacks: 0, triples: 0 }
-            const warlog = results[0].status === 'fulfilled' && Array.isArray(results[0].value.items) ? results[0].value.items : []
-            warlog.forEach(war => addMemberStats(war, tag, gdc))
-            const leagueGroup = results[1].status === 'fulfilled' ? results[1].value : null
+            const currentWarResult = results[1]
+            const currentWar = currentWarResult.status === 'fulfilled' ? currentWarResult.value : null
+            // Contrairement au warlog (résultats globaux uniquement), currentwar expose les attaques par joueur.
+            if (currentWar && (currentWar.state === 'inWar' || currentWar.state === 'warEnded')) addMemberStats(currentWar, tag, gdc)
+            const leagueGroup = results[0].status === 'fulfilled' ? results[0].value : null
             const rounds = Array.isArray(leagueGroup?.rounds) ? leagueGroup.rounds : []
             const warTags = [...new Set(rounds.flatMap(round => Array.isArray(round.warTags) ? round.warTags : []).filter((value): value is string => typeof value === 'string' && value !== '#0'))]
             const leagueWars = await Promise.allSettled(warTags.map(warTag => load('leaguewar', warTag)))
             if (controller.signal.aborted) return
             const leagueResults = leagueWars.flatMap(result => result.status === 'fulfilled' ? [result.value] : [])
             leagueResults.forEach(war => addMemberStats(war, tag, ldc))
-            const currentRegular = results[2].status === 'fulfilled' && results[2].value.state === 'inWar' ? timestamp(results[2].value.endTime) : null
+            const currentRegular = currentWar && currentWar.state === 'inWar' ? timestamp(currentWar.endTime) : null
             const currentLeague = leagueResults.find(war => war.state === 'inWar')
             setTimers({ regular: currentRegular, league: timestamp(currentLeague?.endTime) })
             setRegular(gdc); setLeague(ldc)
-            if (results.some(result => result.status === 'rejected')) setNotice('Certaines données de guerre sont privées ou indisponibles.')
+            if (results.some(result => result.status === 'rejected') || leagueWars.some(result => result.status === 'rejected')) setNotice('Certaines données sont privées ou indisponibles.')
         }).finally(() => { if (!controller.signal.aborted) setLoading(false) })
         return () => { controller.abort(); window.clearInterval(interval) }
     }, [tag, clanTag])
@@ -70,8 +73,8 @@ export function ActivityPanel({ tag, clanTag }: Props) {
     }, [timers, clock])
     const rate = (stats: WarStats) => stats.attacks ? `${Math.round(stats.triples / stats.attacks * 100)} %` : '—'
     return <div className="profile-war-stats">
-        <div className="profile-war-timers">{timerItems.length ? timerItems.map(({ label, end }) => <div className="profile-war-timer" key={label}><Timer size={14}/><span>{label}</span><strong>{formatRemaining(end)}</strong></div>) : <div className="profile-war-timer muted"><Timer size={14}/><span>{loading ? 'Guerres' : 'Aucune guerre en cours'}</span></div>}</div>
-        <div className="profile-war-rates"><div><span><Swords size={13}/> GDC · attaques 3★</span><strong>{loading ? '…' : rate(regular)}</strong><small>{regular.attacks} attaque(s) accessibles</small></div><div><span><Swords size={13}/> LDC · attaques 3★</span><strong>{loading ? '…' : rate(league)}</strong><small>{league.attacks} attaque(s) accessibles</small></div></div>
-        <small className="profile-war-note">{notice ? `${notice} ` : ''}Taux de 3★ calculé sur les guerres accessibles. L’API ne garantit pas un historique complet sur six mois.</small>
+        <div className="profile-war-timers">{timerItems.length ? timerItems.map(({ label, end }) => <div className="profile-war-timer" key={label}><img src={label === 'GDC' ? '/images/gdc.webp' : '/images/ldc.webp'} alt=""/><span>{label}</span><strong>{formatRemaining(end)}</strong></div>) : <div className="profile-war-timer muted"><Timer size={14}/><span>{loading ? 'Guerres' : 'Aucune guerre en cours'}</span></div>}</div>
+        <div className="profile-war-rates"><div><span><img src="/images/gdc.webp" alt=""/> GDC · attaques 3★</span><strong>{loading ? '…' : rate(regular)}</strong><small>{regular.attacks} attaque(s) accessibles</small></div><div><span><img src="/images/ldc.webp" alt=""/> LDC · attaques 3★</span><strong>{loading ? '…' : rate(league)}</strong><small>{league.attacks} attaque(s) accessibles</small></div></div>
+        <small className="profile-war-note">{notice ? `${notice} ` : ''}Taux de 3★ calculé sur les attaques individuelles accessibles. L’API ne fournit pas les attaques des anciennes GDC via le journal de guerre ; les données historiques doivent être enregistrées au fil des guerres.</small>
     </div>
 }
