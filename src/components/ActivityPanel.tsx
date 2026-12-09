@@ -4,7 +4,8 @@ import { formatRemaining } from '../utils/time'
 
 type Item = Record<string, unknown>
 type Props = { tag: string; clanTag?: string | null }
-type WarStats = { played: number; wins: number; draws: number; attacks: number; successfulAttacks: number; triples: number }
+type WarStats = { played: number; wins: number; draws: number; defeats: number; attacks: number; successfulAttacks: number; triples: number; wars: Item[] }
+const emptyStats = (): WarStats => ({ played: 0, wins: 0, draws: 0, defeats: 0, attacks: 0, successfulAttacks: 0, triples: 0, wars: [] })
 type WarResponse = Item & { items?: Item[]; error?: string }
 
 function timestamp(value: unknown): number | null {
@@ -15,7 +16,7 @@ function timestamp(value: unknown): number | null {
 }
 
 function summarizeWars(items: Item[]): WarStats {
-    const result: WarStats = { played: 0, wins: 0, draws: 0, attacks: 0, successfulAttacks: 0, triples: 0 }
+    const result = emptyStats()
     for (const war of items) {
         const clan = war.clan as Item | undefined
         const opponent = war.opponent as Item | undefined
@@ -29,12 +30,15 @@ function summarizeWars(items: Item[]): WarStats {
             if (clanStars > opponentStars) result.wins += 1
             else if (clanStars === opponentStars) result.draws += 1
         }
+        result.wars.push(war)
         for (const attack of attacks) {
             result.attacks += 1
             if (typeof attack.stars === 'number' && attack.stars > 0) result.successfulAttacks += 1
             if (attack.stars === 3) result.triples += 1
         }
     }
+    result.defeats = Math.max(0, result.played - result.wins - result.draws)
+    result.wars.sort((a, b) => (timestamp(b.endTime) ?? 0) - (timestamp(a.endTime) ?? 0))
     return result
 }
 
@@ -45,8 +49,9 @@ function percentage(value: number, total: number): string {
 export function ActivityPanel({ tag, clanTag }: Props) {
     const [clock, setClock] = useState(Date.now())
     const [timers, setTimers] = useState<{ regular: number | null; league: number | null }>({ regular: null, league: null })
-    const [regular, setRegular] = useState<WarStats>({ played: 0, wins: 0, draws: 0, attacks: 0, successfulAttacks: 0, triples: 0 })
-    const [league, setLeague] = useState<WarStats>({ played: 0, wins: 0, draws: 0, attacks: 0, successfulAttacks: 0, triples: 0 })
+    const [regular, setRegular] = useState<WarStats>(emptyStats)
+    const [league, setLeague] = useState<WarStats>(emptyStats)
+    const [expanded, setExpanded] = useState<'GDC' | 'LDC' | null>(null)
     const [loading, setLoading] = useState(true)
     const [notice, setNotice] = useState('')
 
@@ -120,16 +125,57 @@ export function ActivityPanel({ tag, clanTag }: Props) {
         return items
     }, [timers, clock])
 
-    const renderStats = (label: 'GDC' | 'LDC', stats: WarStats, image: string) => <div className="profile-war-rate" key={label}>
-        <span><img src={image} alt=""/> {label} · taux de 3★ du joueur</span>
-        <strong>{loading ? '…' : percentage(stats.triples, stats.attacks)}</strong>
-        <small>{stats.triples}/{stats.attacks} attaques à 3★</small>
-        <small className="profile-war-record">Winrate des guerres : <b>{loading ? '…' : percentage(stats.wins, stats.played)}</b> · {stats.wins} victoire(s), {stats.draws} nul(s), {stats.played} guerre(s)</small>
-    </div>
+    const renderStats = (label: 'GDC' | 'LDC', stats: WarStats, image: string) => {
+        const isExpanded = expanded === label
+        return <div className="profile-war-rate" key={label}>
+            <button
+                type="button"
+                className="profile-war-rate-toggle"
+                aria-expanded={isExpanded}
+                onClick={() => setExpanded(current => current === label ? null : label)}
+            >
+                <span><img src={image} alt=""/> {label} · taux de 3★ du joueur</span>
+                <strong>{loading ? '…' : percentage(stats.triples, stats.attacks)}</strong>
+                <small>{stats.triples}/{stats.attacks} attaques à 3★</small>
+                <small className="profile-war-record">
+                    Winrate des guerres : <b>{loading ? '…' : percentage(stats.wins, stats.played)}</b>
+                    {' · '}{stats.wins} victoire(s), {stats.draws} nul(s), {stats.defeats} défaite(s)
+                </small>
+                <small className="profile-war-expand-hint">{isExpanded ? 'Masquer le détail' : 'Cliquer pour voir les attaques'} {isExpanded ? '−' : '+'}</small>
+            </button>
+            {isExpanded && <div className="profile-war-attack-list">
+                {stats.wars.length === 0 ? <small>Aucune attaque détaillée disponible.</small> : stats.wars.slice(0, 10).map((war, warIndex) => {
+                    const opponent = war.opponent as Item | undefined
+                    const attacks = (Array.isArray(war.attacks) ? war.attacks as Item[] : []).slice().sort((a, b) => Number(a.order ?? 0) - Number(b.order ?? 0))
+                    const date = timestamp(war.endTime)
+                    return <section className="profile-war-history-item" key={`${String(war.endTime ?? warIndex)}-${warIndex}`}>
+                        <div className="profile-war-history-heading">
+                            <b>vs {String(opponent?.name ?? 'Adversaire inconnu')}</b>
+                            <span>{date ? new Date(date).toLocaleDateString('fr-FR') : 'Date inconnue'}</span>
+                        </div>
+                        {attacks.map((attack, attackIndex) => {
+                            const target = attack.defender as Item | undefined
+                            const stars = typeof attack.stars === 'number' ? attack.stars : null
+                            const destruction = typeof attack.destructionPercentage === 'number' ? `${Math.round(attack.destructionPercentage)} %` : '—'
+                            const duration = typeof attack.duration === 'number' ? `${attack.duration} s` : null
+                            const position = typeof target?.mapPosition === 'number' ? `#${target.mapPosition}` : typeof attack.order === 'number' ? `Attaque ${attack.order}` : `Attaque ${attackIndex + 1}`
+                            return <div className="profile-war-attack-row" key={`${String(attack.order ?? attackIndex)}-${attackIndex}`}>
+                                <span>{position}{target?.name ? ` · ${String(target.name)}` : ''}</span>
+                                <b>{stars === null ? '—' : `${stars} ★`}</b>
+                                <span>{destruction}</span>
+                                {duration && <span>{duration}</span>}
+                            </div>
+                        })}
+                        {attacks.length === 0 && <small>Aucune attaque enregistrée pour cette guerre.</small>}
+                    </section>
+                })}
+            </div>}
+        </div>
+    }
 
     return <div className="profile-war-stats">
         <div className="profile-war-timers">{timerItems.length ? timerItems.map(({ label, end }) => <div className="profile-war-timer" key={label}><img src={label === 'GDC' ? '/images/gdc.webp' : '/images/ldc.webp'} alt=""/><span>{label}</span><strong>{formatRemaining(end)}</strong></div>) : <div className="profile-war-timer muted"><Timer size={14}/><span>{loading ? 'Guerres' : 'Aucune guerre en cours'}</span></div>}</div>
         <div className="profile-war-rates">{renderStats('GDC', regular, '/images/gdc.webp')}{renderStats('LDC', league, '/images/ldc.webp')}</div>
-        <small className="profile-war-note">{notice ? `${notice} ` : ''}Période : 6 derniers mois. Statistiques historiques fournies par ClashKing (service communautaire alimenté par l’observation de l’API officielle) ; elles peuvent être incomplètes si certaines guerres n’ont pas été archivées.</small>
+        <small className="profile-war-note">{notice ? `${notice} ` : ''}Période : 6 derniers mois. Détail limité aux 10 dernières guerres. Statistiques historiques fournies par ClashKing (service communautaire alimenté par l’observation de l’API officielle) ; elles peuvent être incomplètes si certaines guerres n’ont pas été archivées.</small>
     </div>
 }

@@ -22,7 +22,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return res.status(400).json({ error: 'Type de guerre invalide.' })
     }
 
-    const after = new Date(Date.now() - 183 * 24 * 60 * 60 * 1000).toISOString()
+    const afterDate = new Date()
+    afterDate.setMonth(afterDate.getMonth() - 6)
+    const after = afterDate.toISOString()
     const url = new URL(`https://api.clashk.ing/v2/player/${encodeURIComponent(`#${tag}`)}/war/stats`)
     url.searchParams.set('type', type)
     url.searchParams.set('time[after]', after)

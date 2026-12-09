@@ -427,3 +427,18 @@ button:disabled { opacity: .6; cursor: wait; }
     .helper-select-row { grid-template-columns: 1fr 1fr; }
     .helper-select-row label { grid-column: 1 / -1; }
 }
+
+/* Détails des attaques GDC / LDC */
+.profile-war-rate-toggle { width:100%; display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:2px 8px; padding:0; border:0; background:transparent; color:inherit; text-align:left; cursor:pointer; font:inherit; }
+.profile-war-rate-toggle:focus-visible { outline:2px solid #718096; outline-offset:3px; border-radius:5px; }
+.profile-war-expand-hint { grid-column:1 / -1; color:#879197; font-size:9px; }
+.profile-war-attack-list { grid-column:1 / -1; margin-top:8px; padding-top:7px; border-top:1px solid #e8ebed; }
+.profile-war-history-item + .profile-war-history-item { margin-top:9px; padding-top:8px; border-top:1px solid #edf0f1; }
+.profile-war-history-heading { display:flex; justify-content:space-between; gap:8px; margin-bottom:5px; color:#59656c; font-size:10px; }
+.profile-war-history-heading span { color:#929ba0; white-space:nowrap; }
+.profile-war-attack-row { display:grid; grid-template-columns:minmax(0,1fr) auto auto auto; gap:7px; align-items:center; padding:4px 0; color:#707b81; font-size:10px; }
+.profile-war-attack-row b { color:#3e494f; }
+@media (max-width:380px) { .profile-war-attack-row { gap:4px; font-size:9px; } }
+.profile-war-attack-row > span { display:block; min-width:0; color:#707b81; font-size:10px; }
+.profile-war-attack-row > b { grid-column:auto; grid-row:auto; font-size:10px; }
+.profile-war-attack-list small { color:#879197; font-size:9px; }
