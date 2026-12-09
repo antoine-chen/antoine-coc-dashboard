@@ -47,13 +47,18 @@ function percentage(value: number, total: number): string {
     return total > 0 ? `${Math.round(value / total * 100)} %` : '—'
 }
 
-function playerAttackStatus(war: Item | null, playerTag: string, attacksPerMember: number): AttackStatus {
+function playerAttackStatus(war: Item | null, playerTag: string, attacksPerMember: 2 | 1): AttackStatus {
     if (!war || war.state !== 'inWar') return 'unknown'
     const clan = war.clan as Item | undefined
-    const members = Array.isArray(clan?.members) ? clan.members as Item[] : []
+    const opponent = war.opponent as Item | undefined
+    const members = [
+        ...(Array.isArray(clan?.members) ? clan.members as Item[] : []),
+        ...(Array.isArray(opponent?.members) ? opponent.members as Item[] : []),
+    ]
     const normalizedTag = playerTag.replace(/^#/, '').toUpperCase()
     const member = members.find(item => typeof item.tag === 'string' && item.tag.replace(/^#/, '').toUpperCase() === normalizedTag)
-    if (!member) return 'unknown'
+    // Si le joueur n'est pas retrouvé dans la réponse, on garde le statut rouge par prudence.
+    if (!member) return 'remaining'
     const attacks = Array.isArray(member.attacks) ? member.attacks.length : 0
     return attacks >= attacksPerMember ? 'done' : 'remaining'
 }
@@ -118,8 +123,8 @@ export function ActivityPanel({ tag, clanTag, regularClanTag, leagueClanTag }: P
             if (controller.signal.aborted) return
             setTimers({ regular: currentRegular, league: currentLeagueEnd })
             setAttackStatus({
-                regular: playerAttackStatus(currentWar, tag, Number(currentWar?.attacksPerMember) || 2),
-                league: playerAttackStatus(activeLeagueWar, tag, Number(activeLeagueWar?.attacksPerMember) || 1),
+                regular: playerAttackStatus(currentWar, tag, 2),
+                league: playerAttackStatus(activeLeagueWar, tag, 1),
             })
             if (results[2].status === 'fulfilled') setRegular(summarizeWars(results[2].value))
             else setNotice(previous => previous ? `${previous} Statistiques GDC indisponibles.` : 'Statistiques GDC indisponibles. Réessaie plus tard.')
@@ -203,3 +208,4 @@ export function ActivityPanel({ tag, clanTag, regularClanTag, leagueClanTag }: P
         <small className="profile-war-note">{notice ? `${notice} ` : ''}Période : 6 derniers mois. Détail limité aux 10 dernières guerres. Statistiques historiques fournies par ClashKing (service communautaire alimenté par l’observation de l’API officielle) ; elles peuvent être incomplètes si certaines guerres n’ont pas été archivées.</small>
     </div>
 }
+
