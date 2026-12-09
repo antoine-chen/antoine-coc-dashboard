@@ -352,3 +352,78 @@ button:disabled { opacity: .6; cursor: wait; }
     .helper-select-row { grid-template-columns:auto minmax(0,1fr) minmax(0,1fr); }
     .lab-worker-tile { width:100%; }
 }
+
+/* Responsive mobile polish (phones 320–700px). */
+@media (max-width: 700px) {
+    html, body, #root { width: 100%; max-width: 100%; overflow-x: hidden; }
+    .app-shell { width: calc(100% - 20px); max-width: 560px; padding: 10px 0 24px; }
+    .dashboard-stack { gap: 13px; }
+    .account-panel, .empty-state, .boost-area, .profile-summary { min-width: 0; }
+    .account-heading { flex-wrap: wrap; gap: 9px; }
+    .account-toggle { flex: 1 1 170px; }
+    .account-actions { flex: 0 1 auto; flex-wrap: wrap; }
+    .account-content { min-width: 0; padding: 11px; }
+    .profile-first-row { min-width: 0; }
+    .profile-first-row .profile-main { width: 100%; min-width: 0; }
+    .profile-townhall { gap: 4px; font-size: 11px; }
+    .profile-townhall img { width: 37px; height: 37px; }
+    .profile-name > strong { font-size: 15px; }
+    .profile-quick-stats { min-width: 0; gap: 5px; }
+    .profile-quick-stats > div { flex: 1 1 0; min-width: 0; }
+    .profile-quick-stats strong { font-size: 12px; }
+    .profile-league-stat { gap: 4px !important; }
+    .profile-league-stat > img { width: 25px; height: 25px; }
+    .profile-league-stat > span { min-width: 0; }
+    .profile-league-stat > span strong { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .profile-war-timers { gap: 6px; }
+    .profile-war-timer { max-width: 100%; padding: 6px 7px; font-size: 10px; }
+    .profile-war-rates { grid-template-columns: minmax(0, 1fr); }
+    .profile-war-rates > div { min-width: 0; }
+    .profile-war-rates small { line-height: 1.35; }
+    .profile-war-note { line-height: 1.4; }
+    .worker-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .worker-tile { min-width: 0; min-height: 145px; padding: 9px 7px; }
+    .worker-tile:has(.tile-editor) { grid-column: 1 / -1; }
+    .tile-editor, .lab-editor { width: 100%; max-width: none; min-width: 0; }
+    .upgrade-two-fields { grid-template-columns: minmax(0, 1fr) minmax(92px, .58fr); gap: 7px; }
+    .upgrade-two-fields .field { min-width: 0; }
+    .upgrade-two-fields .field input { min-width: 0; }
+    .compact-boost-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+    .compact-boost-actions .boost-card { min-width: 0; }
+    .compact-boost-actions .compact-helper-card { grid-column: 1 / -1; }
+    .compact-boost-actions .boost-card > span { min-width: 0; overflow-wrap: anywhere; }
+    .helper-card-content { min-width: 0; }
+    .helper-select-row { grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr); gap: 5px; }
+    .helper-select-row > select { min-width: 0; max-width: 100%; }
+    .lab-worker-tile { width: 100%; }
+    .modal-backdrop { align-items: end; padding: 10px; }
+    .modal-card { width: 100%; max-width: 480px; max-height: calc(100dvh - 20px); overflow-y: auto; padding: 16px; }
+    .upgrade-modal { max-height: calc(100dvh - 20px); }
+    .suggestion-list { max-height: min(220px, 35dvh); }
+}
+
+@media (max-width: 390px) {
+    .app-shell { width: calc(100% - 16px); }
+    .account-heading { padding: 10px; }
+    .account-actions { width: 100%; }
+    .account-actions .btn { flex: 1 1 auto; }
+    .profile-summary { padding: 10px; }
+    .profile-quick-stats span { font-size: 9px; }
+    .profile-quick-stats strong { font-size: 11px; }
+    .profile-league-stat > img { width: 22px; height: 22px; }
+    .worker-grid { gap: 7px; }
+    .worker-tile { padding: 8px 5px; }
+    .worker-tile strong { max-width: 100%; overflow-wrap: anywhere; text-align: center; }
+    .worker-action { padding: 5px 6px; font-size: 9px; }
+    .upgrade-two-fields { grid-template-columns: minmax(0, 1fr); }
+    .helper-select-row { grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr); }
+    .boost-heading { gap: 4px; }
+    .boost-heading span { line-height: 1.35; }
+}
+
+@media (max-width: 340px) {
+    .profile-quick-stats { flex-wrap: wrap; }
+    .profile-quick-stats > div { flex: 1 1 28%; }
+    .helper-select-row { grid-template-columns: 1fr 1fr; }
+    .helper-select-row label { grid-column: 1 / -1; }
+}

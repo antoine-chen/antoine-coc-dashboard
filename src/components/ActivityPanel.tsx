@@ -4,7 +4,7 @@ import { formatRemaining } from '../utils/time'
 
 type Item = Record<string, unknown>
 type Props = { tag: string; clanTag?: string | null }
-type WarStats = { played: number; wins: number; draws: number; attacks: number; triples: number }
+type WarStats = { played: number; wins: number; draws: number; attacks: number; successfulAttacks: number; triples: number }
 type WarResponse = Item & { items?: Item[]; error?: string }
 
 function timestamp(value: unknown): number | null {
@@ -15,7 +15,7 @@ function timestamp(value: unknown): number | null {
 }
 
 function summarizeWars(items: Item[]): WarStats {
-    const result: WarStats = { played: 0, wins: 0, draws: 0, attacks: 0, triples: 0 }
+    const result: WarStats = { played: 0, wins: 0, draws: 0, attacks: 0, successfulAttacks: 0, triples: 0 }
     for (const war of items) {
         const clan = war.clan as Item | undefined
         const opponent = war.opponent as Item | undefined
@@ -31,6 +31,7 @@ function summarizeWars(items: Item[]): WarStats {
         }
         for (const attack of attacks) {
             result.attacks += 1
+            if (typeof attack.stars === 'number' && attack.stars > 0) result.successfulAttacks += 1
             if (attack.stars === 3) result.triples += 1
         }
     }
@@ -44,8 +45,8 @@ function percentage(value: number, total: number): string {
 export function ActivityPanel({ tag, clanTag }: Props) {
     const [clock, setClock] = useState(Date.now())
     const [timers, setTimers] = useState<{ regular: number | null; league: number | null }>({ regular: null, league: null })
-    const [regular, setRegular] = useState<WarStats>({ played: 0, wins: 0, draws: 0, attacks: 0, triples: 0 })
-    const [league, setLeague] = useState<WarStats>({ played: 0, wins: 0, draws: 0, attacks: 0, triples: 0 })
+    const [regular, setRegular] = useState<WarStats>({ played: 0, wins: 0, draws: 0, attacks: 0, successfulAttacks: 0, triples: 0 })
+    const [league, setLeague] = useState<WarStats>({ played: 0, wins: 0, draws: 0, attacks: 0, successfulAttacks: 0, triples: 0 })
     const [loading, setLoading] = useState(true)
     const [notice, setNotice] = useState('')
 
@@ -120,10 +121,10 @@ export function ActivityPanel({ tag, clanTag }: Props) {
     }, [timers, clock])
 
     const renderStats = (label: 'GDC' | 'LDC', stats: WarStats, image: string) => <div className="profile-war-rate" key={label}>
-        <span><img src={image} alt=""/> {label} · winrate des guerres jouées</span>
-        <strong>{loading ? '…' : percentage(stats.wins, stats.played)}</strong>
-        <small>{stats.wins} victoire(s) · {stats.draws} nul(s) · {stats.played} guerre(s) jouée(s)</small>
-        <small>{stats.attacks} attaque(s) · {percentage(stats.triples, stats.attacks)} de 3★</small>
+        <span><img src={image} alt=""/> {label} · winrate des attaques</span>
+        <strong>{loading ? '…' : percentage(stats.successfulAttacks, stats.attacks)}</strong>
+        <small>{stats.successfulAttacks}/{stats.attacks} attaques réussies (au moins 1★) · {percentage(stats.triples, stats.attacks)} à 3★</small>
+        <small className="profile-war-record">Winrate des guerres : <b>{loading ? '…' : percentage(stats.wins, stats.played)}</b> · {stats.wins} victoire(s), {stats.draws} nul(s), {stats.played} guerre(s)</small>
     </div>
 
     return <div className="profile-war-stats">
