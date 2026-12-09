@@ -47,19 +47,37 @@ function percentage(value: number, total: number): string {
     return total > 0 ? `${Math.round(value / total * 100)} %` : '—'
 }
 
-function playerAttackStatus(war: Item | null, playerTag: string, attacksPerMember: 2 | 1): AttackStatus {
-    if (!war || war.state !== 'inWar') return 'unknown'
+function normalizePlayerTag(value: unknown): string {
+    return typeof value === 'string' ? value.replace(/[^A-Z0-9]/gi, '').toUpperCase() : ''
+}
+
+function findPlayerMember(war: Item | null, playerTag: string): Item | null {
+    if (!war) return null
     const clan = war.clan as Item | undefined
     const opponent = war.opponent as Item | undefined
     const members = [
         ...(Array.isArray(clan?.members) ? clan.members as Item[] : []),
         ...(Array.isArray(opponent?.members) ? opponent.members as Item[] : []),
     ]
-    const normalizedTag = playerTag.replace(/^#/, '').toUpperCase()
-    const member = members.find(item => typeof item.tag === 'string' && item.tag.replace(/^#/, '').toUpperCase() === normalizedTag)
-    // Si le joueur n'est pas retrouvé dans la réponse, on garde le statut rouge par prudence.
+    const normalizedTag = normalizePlayerTag(playerTag)
+    if (!normalizedTag) return null
+    return members.find(member => normalizePlayerTag(member.tag) === normalizedTag) ?? null
+}
+
+function playerAttackStatus(war: Item | null, playerTag: string, attacksPerMember: 2 | 1): AttackStatus {
+    if (!war || war.state !== 'inWar') return 'unknown'
+    const member = findPlayerMember(war, playerTag)
+    // Le statut est individuel : on ne compte jamais les attaques des autres membres.
+    // Si le joueur ou ses attaques ne sont pas présents dans la réponse, on reste rouge par prudence.
     if (!member) return 'remaining'
-    const attacks = Array.isArray(member.attacks) ? member.attacks.length : 0
+    let attacks = Array.isArray(member.attacks) ? member.attacks.length : 0
+
+    // Certaines réponses/proxys exposent aussi les attaques au niveau de la guerre.
+    // On ne compte alors que celles dont l'attaquant correspond exactement à ce compte.
+    if (attacks === 0 && Array.isArray(war.attacks)) {
+        const normalizedTag = normalizePlayerTag(playerTag)
+        attacks = (war.attacks as Item[]).filter(attack => normalizePlayerTag(attack.attackerTag) === normalizedTag).length
+    }
     return attacks >= attacksPerMember ? 'done' : 'remaining'
 }
 
@@ -112,7 +130,11 @@ export function ActivityPanel({ tag, clanTag, regularClanTag, leagueClanTag }: P
             const warTags = [...new Set(rounds.flatMap(round => Array.isArray(round.warTags) ? round.warTags : []).filter((value): value is string => typeof value === 'string' && value !== '#0'))]
             if (leagueTag && warTags.length) {
                 const leagueWars = await Promise.allSettled(warTags.map(warTag => loadClan('leaguewar', warTag)))
-                const activeResult = leagueWars.find(result => result.status === 'fulfilled' && result.value.state === 'inWar')
+                // Priorité à la guerre en cours qui contient réellement le joueur de ce compte.
+                // Cela évite de lire les attaques d'une autre guerre/équipe si plusieurs réponses sont actives.
+                const activeResult = leagueWars.find(result =>
+                    result.status === 'fulfilled' && result.value.state === 'inWar' && findPlayerMember(result.value, tag)
+                ) ?? leagueWars.find(result => result.status === 'fulfilled' && result.value.state === 'inWar')
                 if (activeResult?.status === 'fulfilled') {
                     activeLeagueWar = activeResult.value
                     currentLeagueEnd = timestamp(activeLeagueWar.endTime)
