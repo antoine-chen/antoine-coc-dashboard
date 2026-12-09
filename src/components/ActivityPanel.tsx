@@ -3,7 +3,7 @@ import { Timer } from 'lucide-react'
 import { formatRemaining } from '../utils/time'
 
 type Item = Record<string, unknown>
-type Props = { tag: string; clanTag?: string | null }
+type Props = { tag: string; clanTag?: string | null; regularClanTag?: string | null; leagueClanTag?: string | null }
 type WarStats = { played: number; wins: number; draws: number; defeats: number; attacks: number; successfulAttacks: number; triples: number; wars: Item[] }
 const emptyStats = (): WarStats => ({ played: 0, wins: 0, draws: 0, defeats: 0, attacks: 0, successfulAttacks: 0, triples: 0, wars: [] })
 type WarResponse = Item & { items?: Item[]; error?: string }
@@ -58,7 +58,7 @@ function playerAttackStatus(war: Item | null, playerTag: string, attacksPerMembe
     return attacks >= attacksPerMember ? 'done' : 'remaining'
 }
 
-export function ActivityPanel({ tag, clanTag }: Props) {
+export function ActivityPanel({ tag, clanTag, regularClanTag, leagueClanTag }: Props) {
     const [clock, setClock] = useState(Date.now())
     const [timers, setTimers] = useState<{ regular: number | null; league: number | null }>({ regular: null, league: null })
     const [attackStatus, setAttackStatus] = useState<{ regular: AttackStatus; league: AttackStatus }>({ regular: 'unknown', league: 'unknown' })
@@ -71,7 +71,7 @@ export function ActivityPanel({ tag, clanTag }: Props) {
     useEffect(() => {
         const interval = window.setInterval(() => setClock(Date.now()), 1000)
         const controller = new AbortController()
-        const loadClan = async (type: string, target = clanTag || '') => {
+        const loadClan = async (type: string, target: string) => {
             const response = await fetch(`/api/clan-activity?tag=${encodeURIComponent(target)}&type=${type}`, { signal: controller.signal })
             const body = await response.json() as WarResponse
             if (!response.ok) throw new Error(body.error || `HTTP ${response.status}`)
@@ -84,43 +84,36 @@ export function ActivityPanel({ tag, clanTag }: Props) {
             return Array.isArray(body.items) ? body.items : []
         }
 
-        if (!clanTag) {
-            setLoading(false)
-            setAttackStatus({ regular: 'unknown', league: 'unknown' })
-            setNotice('Ajoute un TAG de clan pour afficher les minuteurs de guerre.')
-            Promise.allSettled([loadPlayerStats('random'), loadPlayerStats('cwl')]).then(results => {
-                if (controller.signal.aborted) return
-                if (results[0].status === 'fulfilled') setRegular(summarizeWars(results[0].value))
-                if (results[1].status === 'fulfilled') setLeague(summarizeWars(results[1].value))
-                if (results.some(result => result.status === 'rejected')) setNotice('Les statistiques historiques sont momentanément indisponibles.')
-            })
-            return () => { controller.abort(); window.clearInterval(interval) }
-        }
-
+        const regularTag = (regularClanTag ?? clanTag ?? '').trim()
+        const leagueTag = (leagueClanTag ?? clanTag ?? '').trim()
         setLoading(true)
         setNotice('')
+        setTimers({ regular: null, league: null })
+        setAttackStatus({ regular: 'unknown', league: 'unknown' })
+
         Promise.allSettled([
-            loadClan('leaguegroup'),
-            loadClan('currentwar'),
+            regularTag ? loadClan('currentwar', regularTag) : Promise.resolve(null),
+            leagueTag ? loadClan('leaguegroup', leagueTag) : Promise.resolve(null),
             loadPlayerStats('random'),
             loadPlayerStats('cwl'),
         ]).then(async results => {
             if (controller.signal.aborted) return
-            const leagueGroup = results[0].status === 'fulfilled' ? results[0].value : null
-            const currentWar = results[1].status === 'fulfilled' ? results[1].value : null
-            const currentRegular = currentWar && currentWar.state === 'inWar' ? timestamp(currentWar.endTime) : null
+            const currentWar = results[0].status === 'fulfilled' ? results[0].value as WarResponse | null : null
+            const leagueGroup = results[1].status === 'fulfilled' ? results[1].value as WarResponse | null : null
+            const currentRegular = currentWar?.state === 'inWar' ? timestamp(currentWar.endTime) : null
             let currentLeagueEnd: number | null = null
             let activeLeagueWar: Item | null = null
             const rounds = Array.isArray(leagueGroup?.rounds) ? leagueGroup.rounds as Item[] : []
             const warTags = [...new Set(rounds.flatMap(round => Array.isArray(round.warTags) ? round.warTags : []).filter((value): value is string => typeof value === 'string' && value !== '#0'))]
-            if (warTags.length) {
+            if (leagueTag && warTags.length) {
                 const leagueWars = await Promise.allSettled(warTags.map(warTag => loadClan('leaguewar', warTag)))
                 const activeResult = leagueWars.find(result => result.status === 'fulfilled' && result.value.state === 'inWar')
                 if (activeResult?.status === 'fulfilled') {
                     activeLeagueWar = activeResult.value
                     currentLeagueEnd = timestamp(activeLeagueWar.endTime)
+                } else if (leagueWars.every(result => result.status === 'rejected')) {
+                    setNotice('Le minuteur LDC est indisponible pour le moment.')
                 }
-                if (leagueWars.every(result => result.status === 'rejected')) setNotice('Le minuteur LDC est indisponible pour le moment.')
             }
             if (controller.signal.aborted) return
             setTimers({ regular: currentRegular, league: currentLeagueEnd })
@@ -129,16 +122,16 @@ export function ActivityPanel({ tag, clanTag }: Props) {
                 league: playerAttackStatus(activeLeagueWar, tag, Number(activeLeagueWar?.attacksPerMember) || 1),
             })
             if (results[2].status === 'fulfilled') setRegular(summarizeWars(results[2].value))
-            else setNotice('Statistiques GDC indisponibles. Réessaie plus tard.')
+            else setNotice(previous => previous ? `${previous} Statistiques GDC indisponibles.` : 'Statistiques GDC indisponibles. Réessaie plus tard.')
             if (results[3].status === 'fulfilled') setLeague(summarizeWars(results[3].value))
             else setNotice(previous => previous ? `${previous} Statistiques LDC indisponibles.` : 'Statistiques LDC indisponibles. Réessaie plus tard.')
-            if (results[0].status === 'rejected' || results[1].status === 'rejected') {
+            if ((regularTag && results[0].status === 'rejected') || (leagueTag && results[1].status === 'rejected')) {
                 setNotice(previous => previous ? `${previous} Certains minuteurs sont indisponibles.` : 'Certains minuteurs sont indisponibles.')
             }
         }).finally(() => { if (!controller.signal.aborted) setLoading(false) })
 
         return () => { controller.abort(); window.clearInterval(interval) }
-    }, [tag, clanTag])
+    }, [tag, regularClanTag, leagueClanTag])
 
     const timerItems = useMemo(() => {
         const items: Array<{ label: 'GDC' | 'LDC'; end: number }> = []

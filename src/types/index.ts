@@ -45,6 +45,10 @@ export interface Account {
   boosts?: TimedBoost[]
   apprenticeAssignment?: { slot: number; untilFinished: boolean; nextWorkAt?: number } | null
   labAssistantAssignment?: { untilFinished: boolean; nextWorkAt?: number } | null
+  /** TAG du clan dans lequel le joueur participe à la GDC. */
+  regularClanTag?: string
+  /** TAG du clan dans lequel le joueur participe à la LDC. */
+  leagueClanTag?: string
   warTracking?: { regularEnd?: number | null; leagueEnd?: number | null; regularLabel?: string; leagueLabel?: string }
   expanded: boolean
 }
