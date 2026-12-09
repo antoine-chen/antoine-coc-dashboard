@@ -121,9 +121,9 @@ export function ActivityPanel({ tag, clanTag }: Props) {
     }, [timers, clock])
 
     const renderStats = (label: 'GDC' | 'LDC', stats: WarStats, image: string) => <div className="profile-war-rate" key={label}>
-        <span><img src={image} alt=""/> {label} · winrate des attaques</span>
-        <strong>{loading ? '…' : percentage(stats.successfulAttacks, stats.attacks)}</strong>
-        <small>{stats.successfulAttacks}/{stats.attacks} attaques réussies (au moins 1★) · {percentage(stats.triples, stats.attacks)} à 3★</small>
+        <span><img src={image} alt=""/> {label} · taux de 3★ du joueur</span>
+        <strong>{loading ? '…' : percentage(stats.triples, stats.attacks)}</strong>
+        <small>{stats.triples}/{stats.attacks} attaques à 3★</small>
         <small className="profile-war-record">Winrate des guerres : <b>{loading ? '…' : percentage(stats.wins, stats.played)}</b> · {stats.wins} victoire(s), {stats.draws} nul(s), {stats.played} guerre(s)</small>
     </div>
 
