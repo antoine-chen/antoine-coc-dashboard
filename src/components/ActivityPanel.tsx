@@ -37,7 +37,7 @@ export function ActivityPanel({ tag, clanTag }: Props) {
         const timer = window.setInterval(() => setClock(Date.now()), 1000)
         setLoading(true); setError('')
         const loadPlayer = async (type: string) => {
-            const response = await fetch(`/api/player-activity?tag=${encodeURIComponent(tag)}&type=${type}`, { signal: controller.signal })
+            const response = await fetch(`/api/player?tag=${encodeURIComponent(tag)}&type=${type}`, { signal: controller.signal })
             const payload = await response.json() as { items?: ActivityItem[]; error?: string }
             if (!response.ok) throw new Error(payload.error || `Erreur ${response.status}`)
             return Array.isArray(payload.items) ? payload.items : []
