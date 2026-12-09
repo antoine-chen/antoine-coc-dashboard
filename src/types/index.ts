@@ -8,7 +8,9 @@ export interface PlayerProfile {
   xpLevel: number | null
   trophies: number | null
   league: string | null
+  rankedLeague?: string | null
   clanName: string | null
+  clanTag?: string | null
   avatarUrl?: string | null
 }
 
@@ -28,6 +30,8 @@ export interface Upgrade {
   lastReminderAt?: number
 }
 
+export interface TimedBoost { id: string; name: string; kind: 'builder-potion' | 'builder-snack' | 'builder-helper' | 'lab-potion' | 'lab-snack' | 'lab-helper'; group?: 'worker' | 'lab'; multiplier?: number; startedAt: number; endsAt: number }
+
 export interface Account {
   id: string
   profile: PlayerProfile
@@ -36,6 +40,11 @@ export interface Account {
   laboratory: Upgrade | null
   builderApprenticeLevel: number
   labAssistantLevel: number
+  helperReadyAt?: number
+  boosts?: TimedBoost[]
+  apprenticeAssignment?: { slot: number; untilFinished: boolean; nextWorkAt?: number } | null
+  labAssistantAssignment?: { untilFinished: boolean; nextWorkAt?: number } | null
+  warTracking?: { regularEnd?: number | null; leagueEnd?: number | null; regularLabel?: string; leagueLabel?: string }
   expanded: boolean
 }
 

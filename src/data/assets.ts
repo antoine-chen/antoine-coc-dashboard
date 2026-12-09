@@ -1,20 +1,115 @@
 /**
- * Tous les visuels du jeu sont centralisés ici.
- * Dépose tes images dans public/images/ puis modifie les chemins si nécessaire.
- * Formats conseillés : PNG/WebP avec fond transparent, noms simples en minuscules.
+ * Images Clash of Clans.
+ * Les icônes des unités, sorts et bâtiments sont servies par ClashKing Assets.
+ * Crédit : https://github.com/ClashKingInc/ClashKingAssets
+ * Documentation des chemins : https://github.com/ClashKingInc/ClashKingAssets#readme
+ *
+ * Les images d'interface spécifiques au dashboard restent dans public/images/.
  */
+const CDN = 'https://assets.clashk.ing'
+
+type AssetCategory = 'building' | 'hero' | 'troop' | 'spell' | 'siege' | 'brigade'
+
+/** Correspondance entre les noms français du catalogue et les identifiants du CDN. */
+const aliases: Record<string, string> = {
+  // Troupes
+  barbare: 'barbarian', archer: 'archer', geant: 'giant', gobelin: 'goblin',
+  sapeur: 'wall_breaker', ballon: 'balloon', sorcier: 'wizard', guerisseuse: 'healer',
+  dragon: 'dragon', pekka: 'pekka', bebe_dragon: 'baby_dragon', mineur: 'miner',
+  dragon_electrique: 'electro_dragon', electro_dragon: 'electro_dragon', yeti: 'yeti',
+  chevaucheur_de_cochon: 'hog_rider', valkyrie: 'valkyrie', golem: 'golem',
+  sorciere: 'witch', chien_de_lave: 'lava_hound', bowler: 'bowler',
+  golem_de_glace: 'ice_golem', chasseur_de_tetes: 'headhunter',
+  titanide_electrique: 'electro_titan', dragon_rider: 'dragon_rider',
+  apprentie_gardienne: 'apprentice_warden', lancier: 'root_rider',
+
+  // Héros
+  roi_des_barbares: 'barbarian_king', reine_des_archers: 'archer_queen',
+  gardien_eternel: 'grand_warden', championne_royale: 'royal_champion',
+  prince_gargouille: 'minion_prince',
+
+  // Sorts
+  eclair: 'lightning', guerison: 'healing', rage: 'rage', saut: 'jump',
+  gel: 'freeze', clone: 'clone', invisibilite: 'invisibility', rappel: 'recall',
+  poison: 'poison', seisme: 'earthquake', hate: 'haste', chauve_souris: 'bat',
+
+  // Bâtiments
+  canon: 'cannon', tour_d_archers: 'archer_tower', mortier: 'mortar',
+  defense_antiaerienne: 'air_defense', tesla_camouflee: 'hidden_tesla',
+  tour_de_sorciers: 'wizard_tower', tour_de_lenfer: 'inferno_tower', arc_x: 'x_bow',
+  aigle_artilleur: 'eagle_artillery', catapulte_erratique: 'scattershot',
+  monolithe: 'monolith', tour_a_sorts: 'spell_tower', rempart: 'wall',
+  hotel_de_ville: 'town_hall', reserve_d_or: 'gold_storage',
+  reserve_delixir: 'elixir_storage', reserve_delixir_noir: 'dark_elixir_storage',
+  mine_d_or: 'gold_mine', extracteur_delixir: 'elixir_collector',
+  foreuse_delixir_noir: 'dark_elixir_drill', camp_militaire: 'army_camp',
+  caserne: 'barracks', caserne_noire: 'dark_barracks', usine_de_sorts: 'spell_factory',
+  usine_de_sorts_noirs: 'dark_spell_factory', chateau_de_clan: 'clan_castle',
+  atelier: 'workshop', forge: 'forge', maison_des_animaux: 'pet_house',
+  tour_de_bombardier: 'bomb_tower', tour_a_bombes: 'bomb_tower',
+  propulseur_d_air: 'air_sweeper',
+
+  // Engins de siège
+  belier_de_combat: 'battle_ram', dirigeable_de_combat: 'battle_blimp',
+  lance_buches: 'log_launcher', casernes_de_siege: 'siege_barracks',
+  broyeur_de_pierres: 'stone_slammer', foreuse_de_combat: 'flame_flinger',
+}
+
+function slug(value: string): string {
+  const key = value
+      .toLocaleLowerCase('fr')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/œ/g, 'oe')
+      .replace(/æ/g, 'ae')
+      .replace(/[’']/g, '')
+      .replace(/[^a-z0-9]+/g, '_')
+      .replace(/^_+|_+$/g, '')
+
+  return aliases[key] ?? key
+}
+
 export const ASSETS = {
   app: '/icon.svg',
-  townHall: '/images/town-hall.png',
-  workers: '/images/builder.png',
-  clanBanner: '/images/clan-banner.png',
-  laboratory: '/images/laboratory.png',
+  townHall: '/images/town-hall.webp',
+  workers: '/images/helpers/builder.webp',
+  labAssistant: '/images/helpers/lab-assistant.webp',
+  clanBanner: '/images/clan-banner.webp',
+  laboratory: '/images/categories/laboratory.webp',
+  boosts: {
+    builderPotion: '/images/boosts/builder-potion.webp',
+    builderSnack: '/images/boosts/builder-snack.webp',
+    builderHelper: '/images/boosts/builder-helper.webp',
+    researchPotion: '/images/boosts/research-potion.webp',
+    researchSnack: '/images/boosts/research-snack.webp',
+    labHelper: '/images/boosts/lab-helper.webp',
+  },
   categories: {
-    building: '/images/categories/building.png',
-    hero: '/images/categories/hero.png',
-    troop: '/images/categories/troop.png',
-    spell: '/images/categories/spell.png',
-    siege: '/images/categories/siege.png',
-    brigade: '/images/categories/brigade.png',
+    building: '/images/categories/building.webp',
+    hero: '/images/categories/hero.webp',
+    troop: '/images/categories/troop.webp',
+    spell: '/images/categories/spell.webp',
+    siege: '/images/categories/siege.webp',
+    brigade: '/images/categories/brigade.webp',
   },
 } as const
+
+/** Retourne l'icône distante du contenu en cours d'amélioration. */
+export function upgradeImage(name: string, category: AssetCategory): string {
+  const key = slug(name)
+
+  switch (category) {
+    case 'troop':
+    case 'brigade':
+      return `${CDN}/troops/${key}/icon.webp`
+    case 'spell':
+      return `${CDN}/spells/${key}.webp`
+    case 'hero':
+      return `${CDN}/heroes/${key}/icon.webp`
+    case 'siege':
+      return `${CDN}/siege-machines/${key}/icon.webp`
+    case 'building':
+    default:
+      return `${CDN}/buildings/home-village/${key}/level_1.webp`
+  }
+}

@@ -1,36 +1,14 @@
 import { useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { Upgrade, UpgradeCategory } from '../types'
-import { UPGRADE_CATALOG } from '../data/catalog'
+import { UPGRADE_CATALOG, CATEGORY_LABELS } from '../data/catalog'
+import { upgradeImage, ASSETS } from '../data/assets'
 
-type Props = {
-  initial?: Upgrade | null
-  mode: 'worker' | 'laboratory'
-  onSave: (upgrade: Upgrade) => void
-  onCancel: () => void
-}
-
+type Props = { initial?: Upgrade | null; mode: 'worker' | 'laboratory'; onSave: (upgrade: Upgrade) => void; onCancel: () => void }
 const WORKER_CATEGORIES: UpgradeCategory[] = ['building', 'hero']
 const LAB_CATEGORIES: UpgradeCategory[] = ['troop', 'spell', 'siege', 'brigade']
-
-function parseDuration(value: string): number {
-  const text = value.toLowerCase().replace(/\s+/g, '')
-  const matches = [...text.matchAll(/(\d+(?:[.,]\d+)?)(j|d|h|m)/g)]
-  if (!matches.length || matches.map(match => match[0]).join('') !== text) return 0
-  return matches.reduce((total, match) => {
-    const amount = Number(match[1].replace(',', '.'))
-    return total + amount * (match[2] === 'j' || match[2] === 'd' ? 1440 : match[2] === 'h' ? 60 : 1)
-  }, 0)
-}
-
-function initialDuration(minutes?: number) {
-  if (!minutes) return ''
-  const days = Math.floor(minutes / 1440)
-  const hours = Math.floor((minutes % 1440) / 60)
-  const mins = minutes % 60
-  return [days ? `${days}j` : '', hours ? `${hours}h` : '', mins ? `${mins}m` : ''].filter(Boolean).join(' ') || '1m'
-}
-
+const units = [{ value: 1, label: 'minutes' }, { value: 60, label: 'heures' }, { value: 1440, label: 'jours' }]
+function initialDuration(minutes?: number) { if (!minutes) return { amount: '', unit: 60 }; if (minutes % 1440 === 0) return { amount: String(minutes / 1440), unit: 1440 }; if (minutes % 60 === 0) return { amount: String(minutes / 60), unit: 60 }; return { amount: String(minutes), unit: 1 } }
 export function UpgradeForm({ initial, mode, onSave, onCancel }: Props) {
   const allowed = mode === 'worker' ? WORKER_CATEGORIES : LAB_CATEGORIES
   const [category, setCategory] = useState<UpgradeCategory>(initial?.category && allowed.includes(initial.category) ? initial.category : allowed[0])
@@ -40,48 +18,25 @@ export function UpgradeForm({ initial, mode, onSave, onCancel }: Props) {
   const [from, setFrom] = useState(initial?.levelFrom?.toString() ?? '')
   const [to, setTo] = useState(initial?.levelTo?.toString() ?? '')
   const [error, setError] = useState('')
-
-  const suggestions = useMemo(() => UPGRADE_CATALOG.filter(item =>
-      item.category === category && item.name.toLocaleLowerCase('fr').includes(search.toLocaleLowerCase('fr'))
-  ), [category, search])
-  const minutes = parseDuration(duration)
-
+  const suggestions = useMemo(() => UPGRADE_CATALOG.filter(item => item.category === category && item.name.toLocaleLowerCase('fr').includes(search.toLocaleLowerCase('fr'))), [category, search])
+  const minutes = Number(duration.amount) * duration.unit
   function submit(event: FormEvent) {
     event.preventDefault()
-    if (!selected) { setError('Choisis un élément dans les suggestions.'); return }
-    if (!minutes || minutes < 1) { setError('Saisis une durée valide, par exemple 2j 14h.'); return }
+    if (!selected) { setError('Sélectionne un élément dans la liste.'); return }
+    if (!Number.isFinite(minutes) || minutes < 1) { setError('Indique une durée valide.'); return }
     const now = Date.now()
-    onSave({
-      id: initial?.id ?? crypto.randomUUID(), name: selected, category,
-      levelFrom: from ? Number(from) : undefined, levelTo: to ? Number(to) : undefined,
-      durationMinutes: minutes, startedAt: initial?.startedAt ?? now,
-      endsAt: now + minutes * 60000, status: 'active', manualDuration: true,
-    })
+    onSave({ id: initial?.id ?? crypto.randomUUID(), name: selected, category, levelFrom: from ? Number(from) : undefined, levelTo: to ? Number(to) : undefined, durationMinutes: minutes, startedAt: initial?.startedAt ?? now, endsAt: now + minutes * 60000, status: 'active', manualDuration: true })
   }
-
-  return <form className="upgrade-form" onSubmit={submit}>
-    <label className="field">Type d'amélioration
-      <select value={category} onChange={event => { setCategory(event.target.value as UpgradeCategory); setSearch(''); setSelected('') }}>
-        {allowed.map(value => <option key={value} value={value}>{({building:'Bâtiment',hero:'Héros',troop:'Troupe',spell:'Sort',siege:'Engin de siège',brigade:'Brigade'})[value]}</option>)}
-      </select>
-    </label>
-    <div className="field">
-      <label htmlFor="upgrade-search">Rechercher un élément</label>
-      <input id="upgrade-search" autoComplete="off" value={search} onChange={event => { setSearch(event.target.value); setSelected('') }} placeholder={mode === 'worker' ? 'Ex. : reine, canon, tour…' : 'Ex. : cochon, barbare, rage…'} />
-      {search && !selected && <div className="suggestion-list" role="listbox">
-        {suggestions.length ? suggestions.slice(0, 8).map(item => <button type="button" key={item.name} onClick={() => { setSelected(item.name); setSearch(item.name); setError('') }}>{item.name}</button>) : <span>Aucun résultat dans cette catégorie.</span>}
-      </div>}
-      {selected && <p className="selected-item">Sélection : <strong>{selected}</strong></p>}
+  return <form className="upgrade-form inline-upgrade-form" onSubmit={submit}>
+    <div className="upgrade-picker-row">
+      <label className="field upgrade-category-field">Catégorie<select value={category} onChange={event => { setCategory(event.target.value as UpgradeCategory); setSearch(''); setSelected('') }}>{allowed.map(value => <option key={value} value={value}>{CATEGORY_LABELS[value]}</option>)}</select></label>
+      <div className="field upgrade-search-field"><label htmlFor="upgrade-search">Rechercher ou sélectionner</label><input id="upgrade-search" autoComplete="off" value={search} onChange={event => { setSearch(event.target.value); setSelected('') }} placeholder={mode === 'worker' ? 'Ex. : reine, canon, tour…' : 'Ex. : cochon, barbare, rage…'} />
+        {search && !selected && <div className="suggestion-list" role="listbox">{suggestions.length ? suggestions.slice(0, 10).map(item => <button type="button" key={`${item.category}-${item.name}`} onClick={() => { setSelected(item.name); setSearch(item.name); setCategory(item.category); setError('') }}><img src={upgradeImage(item.name, item.category as keyof typeof ASSETS.categories)} onError={e => { e.currentTarget.src = ASSETS.categories[item.category] }} alt=""/><span>{item.name}</span><small>{CATEGORY_LABELS[item.category]}</small></button>) : <span>Aucun résultat. Essaie un autre nom.</span>}</div>}
+      </div>
     </div>
-    <div className="form-grid">
-      <label className="field">Niveau actuel<input type="number" min="1" value={from} onChange={event => setFrom(event.target.value)} placeholder="Facultatif"/></label>
-      <label className="field">Niveau cible<input type="number" min="1" value={to} onChange={event => setTo(event.target.value)} placeholder="Facultatif"/></label>
-    </div>
-    <label className="field">Durée de l'amélioration
-      <input required value={duration} onChange={event => setDuration(event.target.value)} placeholder="Ex. : 2j 14h ou 5h 30m"/>
-    </label>
-    <p className="helper-text">Formats acceptés : 2j, 14h, 30m ou une combinaison comme 2j 14h.</p>
+    {selected && <div className="selected-upgrade"><img src={upgradeImage(selected, category)} onError={e => { e.currentTarget.src = ASSETS.categories[category] }} alt=""/><strong>{selected}</strong><span>{CATEGORY_LABELS[category]}</span></div>}
+    <div className="upgrade-fields-row"><label className="field">Niveau actuel<input type="number" min="1" value={from} onChange={e => setFrom(e.target.value)} placeholder="Facultatif"/></label><label className="field">Niveau cible<input type="number" min="1" value={to} onChange={e => setTo(e.target.value)} placeholder="Facultatif"/></label><label className="field duration-field">Durée<input required type="number" min="1" step="any" value={duration.amount} onChange={e => setDuration(v => ({ ...v, amount: e.target.value }))} placeholder="Ex. 12"/></label><label className="field duration-unit-field"><span>Unité</span><select value={duration.unit} onChange={e => setDuration(v => ({ ...v, unit: Number(e.target.value) }))}>{units.map(unit => <option key={unit.value} value={unit.value}>{unit.label}</option>)}</select></label></div>
     {error && <p className="error-message" role="alert">{error}</p>}
-    <div className="modal-actions"><button className="btn-primary" type="submit">Enregistrer</button><button className="btn" type="button" onClick={onCancel}>Annuler</button></div>
+    <div className="inline-form-actions"><button className="btn-primary" type="submit">{initial ? 'Enregistrer' : 'Démarrer'}</button><button className="btn" type="button" onClick={onCancel}>Fermer</button></div>
   </form>
 }

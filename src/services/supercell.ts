@@ -7,7 +7,9 @@ interface SupercellPlayer {
   expLevel?: number
   trophies?: number
   league?: { name?: string }
-  clan?: { name?: string }
+  leagueTier?: { name?: string }
+  rankedLeague?: { name?: string }
+  clan?: { name?: string; tag?: string }
   [key: string]: unknown
 }
 
@@ -36,7 +38,9 @@ export async function fetchPlayerProfile(tag: string): Promise<PlayerProfile> {
     townHallLevel: typeof player.townHallLevel === 'number' ? player.townHallLevel : null,
     xpLevel: typeof player.expLevel === 'number' ? player.expLevel : null,
     trophies: typeof player.trophies === 'number' ? player.trophies : null,
-    league: player.league?.name ?? null,
+    league: player.leagueTier?.name ?? player.rankedLeague?.name ?? player.league?.name ?? null,
+    rankedLeague: player.leagueTier?.name ?? player.rankedLeague?.name ?? null,
     clanName: player.clan?.name ?? null,
+    clanTag: player.clan?.tag ?? null,
   }
 }

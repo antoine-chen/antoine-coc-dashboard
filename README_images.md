@@ -1,12 +1,22 @@
-# Images Clash of Clans
+# Images du dashboard
 
-Place ici les images du projet. Les chemins sont centralisés dans `src/data/assets.ts`.
+Les chemins locaux du projet sont centralisés dans `src/data/assets.ts`.
 
-Fichiers attendus :
-- `builder.png` : ouvrier (PNG/WebP transparent)
-- `laboratory.png` : laboratoire
-- `town-hall.png` : hôtel de ville (facultatif)
-- `categories/building.png`, `hero.png`, `troop.png`, `spell.png`, `siege.png`, `brigade.png`
+## Images du jeu
 
-Tu peux remplacer les images en gardant exactement les mêmes noms, sans modifier les composants.
-Les captures d’écran de maquette servent de références visuelles, elles ne contiennent pas les fichiers détourés des personnages/bâtiments.
+Pour les icônes de troupes, sorts, héros, engins et bâtiments, le projet utilise automatiquement le CDN communautaire ClashKing Assets : `https://assets.clashk.ing`. Les chemins sont construits depuis le nom de l'élément dans `upgradeImage()` ; un fallback local dans `public/images/categories/` est utilisé si l'image n'est pas disponible.
+
+Source et crédit à conserver dans le projet : https://github.com/ClashKingInc/ClashKingAssets
+
+## Images locales optionnelles
+
+Dépose les images personnalisées dans `public/images/` :
+
+- `town-hall.svg`
+- le visuel ouvrier est fourni par `helpers/builder-apprentice.svg`
+- `categories/laboratory.svg`
+- `categories/building.svg`, `categories/hero.svg`, `categories/troop.svg`, `categories/spell.svg`, `categories/siege.svg`, `categories/brigade.svg`, `categories/laboratory.svg`
+- `boosts/builder-potion.svg`, `boosts/magic-snack.svg`, `boosts/research-potion.svg`
+- `helpers/builder-apprentice.svg`, `helpers/lab-assistant.svg`
+
+Les illustrations des boosts et des assistants sont fournies en SVG dans le projet. Les icônes de jeu des unités et bâtiments restent récupérées par le CDN.
