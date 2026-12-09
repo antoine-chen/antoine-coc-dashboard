@@ -439,6 +439,12 @@ button:disabled { opacity: .6; cursor: wait; }
 .profile-war-attack-row { display:grid; grid-template-columns:minmax(0,1fr) auto auto auto; gap:7px; align-items:center; padding:4px 0; color:#707b81; font-size:10px; }
 .profile-war-attack-row b { color:#3e494f; }
 @media (max-width:380px) { .profile-war-attack-row { gap:4px; font-size:9px; } }
-.profile-war-attack-row > span { display:block; min-width:0; color:#707b81; font-size:10px; }
-.profile-war-attack-row > b { grid-column:auto; grid-row:auto; font-size:10px; }
-.profile-war-attack-list small { color:#879197; font-size:9px; }
+
+/* Statut des attaques personnelles pendant les guerres en cours */
+.profile-war-attack-status { display:inline-flex; align-items:center; gap:5px; font-size:10px; font-weight:650; white-space:nowrap; }
+.profile-war-attack-status i { width:7px; height:7px; border-radius:50%; display:inline-block; background:#9aa3a8; }
+.profile-war-attack-status.done { color:#23834d; }
+.profile-war-attack-status.done i { background:#2eaa65; }
+.profile-war-attack-status.remaining { color:#c44747; }
+.profile-war-attack-status.remaining i { background:#dc5555; }
+.profile-war-attack-status.unknown { color:#7b858b; }

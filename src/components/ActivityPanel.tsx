@@ -7,6 +7,7 @@ type Props = { tag: string; clanTag?: string | null }
 type WarStats = { played: number; wins: number; draws: number; defeats: number; attacks: number; successfulAttacks: number; triples: number; wars: Item[] }
 const emptyStats = (): WarStats => ({ played: 0, wins: 0, draws: 0, defeats: 0, attacks: 0, successfulAttacks: 0, triples: 0, wars: [] })
 type WarResponse = Item & { items?: Item[]; error?: string }
+type AttackStatus = 'done' | 'remaining' | 'unknown'
 
 function timestamp(value: unknown): number | null {
     if (typeof value !== 'string') return null
@@ -46,9 +47,21 @@ function percentage(value: number, total: number): string {
     return total > 0 ? `${Math.round(value / total * 100)} %` : '—'
 }
 
+function playerAttackStatus(war: Item | null, playerTag: string, attacksPerMember: number): AttackStatus {
+    if (!war || war.state !== 'inWar') return 'unknown'
+    const clan = war.clan as Item | undefined
+    const members = Array.isArray(clan?.members) ? clan.members as Item[] : []
+    const normalizedTag = playerTag.replace(/^#/, '').toUpperCase()
+    const member = members.find(item => typeof item.tag === 'string' && item.tag.replace(/^#/, '').toUpperCase() === normalizedTag)
+    if (!member) return 'unknown'
+    const attacks = Array.isArray(member.attacks) ? member.attacks.length : 0
+    return attacks >= attacksPerMember ? 'done' : 'remaining'
+}
+
 export function ActivityPanel({ tag, clanTag }: Props) {
     const [clock, setClock] = useState(Date.now())
     const [timers, setTimers] = useState<{ regular: number | null; league: number | null }>({ regular: null, league: null })
+    const [attackStatus, setAttackStatus] = useState<{ regular: AttackStatus; league: AttackStatus }>({ regular: 'unknown', league: 'unknown' })
     const [regular, setRegular] = useState<WarStats>(emptyStats)
     const [league, setLeague] = useState<WarStats>(emptyStats)
     const [expanded, setExpanded] = useState<'GDC' | 'LDC' | null>(null)
@@ -73,6 +86,7 @@ export function ActivityPanel({ tag, clanTag }: Props) {
 
         if (!clanTag) {
             setLoading(false)
+            setAttackStatus({ regular: 'unknown', league: 'unknown' })
             setNotice('Ajoute un TAG de clan pour afficher les minuteurs de guerre.')
             Promise.allSettled([loadPlayerStats('random'), loadPlayerStats('cwl')]).then(results => {
                 if (controller.signal.aborted) return
@@ -96,16 +110,24 @@ export function ActivityPanel({ tag, clanTag }: Props) {
             const currentWar = results[1].status === 'fulfilled' ? results[1].value : null
             const currentRegular = currentWar && currentWar.state === 'inWar' ? timestamp(currentWar.endTime) : null
             let currentLeagueEnd: number | null = null
+            let activeLeagueWar: Item | null = null
             const rounds = Array.isArray(leagueGroup?.rounds) ? leagueGroup.rounds as Item[] : []
             const warTags = [...new Set(rounds.flatMap(round => Array.isArray(round.warTags) ? round.warTags : []).filter((value): value is string => typeof value === 'string' && value !== '#0'))]
             if (warTags.length) {
                 const leagueWars = await Promise.allSettled(warTags.map(warTag => loadClan('leaguewar', warTag)))
-                const activeLeagueWar = leagueWars.find(result => result.status === 'fulfilled' && result.value.state === 'inWar')
-                if (activeLeagueWar?.status === 'fulfilled') currentLeagueEnd = timestamp(activeLeagueWar.value.endTime)
-                if (leagueWars.some(result => result.status === 'rejected')) setNotice('Certains minuteurs LDC sont indisponibles.')
+                const activeResult = leagueWars.find(result => result.status === 'fulfilled' && result.value.state === 'inWar')
+                if (activeResult?.status === 'fulfilled') {
+                    activeLeagueWar = activeResult.value
+                    currentLeagueEnd = timestamp(activeLeagueWar.endTime)
+                }
+                if (leagueWars.every(result => result.status === 'rejected')) setNotice('Le minuteur LDC est indisponible pour le moment.')
             }
             if (controller.signal.aborted) return
             setTimers({ regular: currentRegular, league: currentLeagueEnd })
+            setAttackStatus({
+                regular: playerAttackStatus(currentWar, tag, Number(currentWar?.attacksPerMember) || 2),
+                league: playerAttackStatus(activeLeagueWar, tag, Number(activeLeagueWar?.attacksPerMember) || 1),
+            })
             if (results[2].status === 'fulfilled') setRegular(summarizeWars(results[2].value))
             else setNotice('Statistiques GDC indisponibles. Réessaie plus tard.')
             if (results[3].status === 'fulfilled') setLeague(summarizeWars(results[3].value))
@@ -174,7 +196,16 @@ export function ActivityPanel({ tag, clanTag }: Props) {
     }
 
     return <div className="profile-war-stats">
-        <div className="profile-war-timers">{timerItems.length ? timerItems.map(({ label, end }) => <div className="profile-war-timer" key={label}><img src={label === 'GDC' ? '/images/gdc.webp' : '/images/ldc.webp'} alt=""/><span>{label}</span><strong>{formatRemaining(end)}</strong></div>) : <div className="profile-war-timer muted"><Timer size={14}/><span>{loading ? 'Guerres' : 'Aucune guerre en cours'}</span></div>}</div>
+        <div className="profile-war-timers">{timerItems.length ? timerItems.map(({ label, end }) => {
+            const status = label === 'GDC' ? attackStatus.regular : attackStatus.league
+            return <div className="profile-war-timer" key={label}>
+                <img src={label === 'GDC' ? '/images/gdc.webp' : '/images/ldc.webp'} alt=""/>
+                <span>{label}</span><strong>{formatRemaining(end)}</strong>
+                <span className={`profile-war-attack-status ${status}`}>
+          <i aria-hidden="true" />{status === 'done' ? 'Attaques terminées' : status === 'remaining' ? 'Attaques restantes' : 'Attaques —'}
+        </span>
+            </div>
+        }) : <div className="profile-war-timer muted"><Timer size={14}/><span>{loading ? 'Guerres' : 'Aucune guerre en cours'}</span></div>}</div>
         <div className="profile-war-rates">{renderStats('GDC', regular, '/images/gdc.webp')}{renderStats('LDC', league, '/images/ldc.webp')}</div>
         <small className="profile-war-note">{notice ? `${notice} ` : ''}Période : 6 derniers mois. Détail limité aux 10 dernières guerres. Statistiques historiques fournies par ClashKing (service communautaire alimenté par l’observation de l’API officielle) ; elles peuvent être incomplètes si certaines guerres n’ont pas été archivées.</small>
     </div>
