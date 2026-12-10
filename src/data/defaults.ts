@@ -8,6 +8,8 @@ export const createAccount = (profile: PlayerProfile): Account => ({
   laboratory: null,
   builderApprenticeLevel: 1,
   labAssistantLevel: 1,
+  builderHelperReadyAt: undefined,
+  labHelperReadyAt: undefined,
   expanded: true,
 })
 

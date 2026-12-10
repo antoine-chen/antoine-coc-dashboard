@@ -91,6 +91,12 @@ export function ActivityPanel({ tag, clanTag, regularClanTag, leagueClanTag }: P
     const [loading, setLoading] = useState(true)
     const [notice, setNotice] = useState('')
     const [raidStatus, setRaidStatus] = useState<{ attacks: number; total: number } | null>(null)
+    const [refreshKey, setRefreshKey] = useState(0)
+
+    useEffect(() => {
+        const refresh = window.setInterval(() => setRefreshKey(value => value + 1), 5 * 60_000)
+        return () => window.clearInterval(refresh)
+    }, [])
 
     useEffect(() => {
         const interval = window.setInterval(() => setClock(Date.now()), 1000)
@@ -173,7 +179,7 @@ export function ActivityPanel({ tag, clanTag, regularClanTag, leagueClanTag }: P
         }).finally(() => { if (!controller.signal.aborted) setLoading(false) })
 
         return () => { controller.abort(); window.clearInterval(interval) }
-    }, [tag, regularClanTag, leagueClanTag])
+    }, [tag, regularClanTag, leagueClanTag, refreshKey])
 
     useEffect(() => {
         if (typeof Notification === 'undefined' || Notification.permission !== 'granted' || localStorage.getItem('coc-notifications-enabled') !== 'true') return
@@ -183,7 +189,7 @@ export function ActivityPanel({ tag, clanTag, regularClanTag, leagueClanTag }: P
             { label: 'LDC', end: timers.league, status: attackStatus.league },
         ]
         for (const item of checks) {
-            if (!item.end || item.status === 'done') continue
+            if (!item.end || item.status !== 'remaining' || item.end <= clock) continue
             for (const hours of [2, 1]) {
                 const key = `${tag}:${item.label}:${item.end}:${hours}h`
                 if (item.end - clock <= hours * 3600000 && item.end - clock > (hours - 1) * 3600000 && !sent[key]) {

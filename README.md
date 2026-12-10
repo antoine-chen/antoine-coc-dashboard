@@ -28,3 +28,9 @@ Dépose les images dans `public/images/`. Les chemins sont centralisés dans `sr
 ## Données
 
 Les comptes, ouvriers et améliorations sont stockés localement dans IndexedDB. L'export/import JSON reste disponible. Les données ne sont pas envoyées à un serveur, à l'exception du TAG envoyé au endpoint serveur pour demander le profil public Supercell.
+
+## Données de progression Clash of Clans
+
+Les durées, niveaux maximums et conditions d'hôtel de ville sont chargés depuis le dépôt public [GoblinsFarm/clash-of-clans-data](https://github.com/GoblinsFarm/clash-of-clans-data), qui retranscrit les fichiers du jeu. Les données sont utilisées via la fonction serveur `api/game-data.ts`, limitée à une liste blanche de fichiers statiques. Attribution : Goblins Farm, licence CC BY 4.0. Ces données communautaires ne sont pas affiliées à Supercell ; vérifie en jeu avant de lancer une amélioration.
+
+Les niveaux du profil (troupes, sorts et héros) viennent de l'API Clash of Clans. Les niveaux de bâtiments ne sont pas fournis par cette API ; le dashboard continue de proposer l'import de l'export JSON du village pour les récupérer.

@@ -18,6 +18,7 @@ export interface PlayerProfile {
   troops?: PlayerItemLevel[]
   heroes?: PlayerItemLevel[]
   spells?: PlayerItemLevel[]
+  squads?: PlayerItemLevel[]
   buildingLevels?: PlayerItemLevel[]
   avatarUrl?: string | null
 }
@@ -48,7 +49,7 @@ export interface Account {
   laboratory: Upgrade | null
   builderApprenticeLevel: number
   labAssistantLevel: number
-  /** Ancien champ commun conservé pour migrer les sauvegardes. */
+  /** Ancien cooldown partagé, conservé pour migrer les sauvegardes. */
   helperReadyAt?: number
   builderHelperReadyAt?: number
   labHelperReadyAt?: number

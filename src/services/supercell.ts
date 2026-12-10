@@ -13,6 +13,7 @@ interface SupercellPlayer {
   troops?: PlayerItemLevel[]
   heroes?: PlayerItemLevel[]
   spells?: PlayerItemLevel[]
+  squads?: PlayerItemLevel[]
   [key: string]: unknown
 }
 
@@ -50,5 +51,9 @@ export async function fetchPlayerProfile(tag: string): Promise<PlayerProfile> {
     troops: Array.isArray(player.troops) ? player.troops.filter(item => item.village !== 'builderBase') : [],
     heroes: Array.isArray(player.heroes) ? player.heroes.filter(item => item.village !== 'builderBase') : [],
     spells: Array.isArray(player.spells) ? player.spells.filter(item => item.village !== 'builderBase') : [],
+    squads: [
+      ...(Array.isArray(player.squads) ? player.squads.filter(item => item.village !== 'builderBase') : []),
+      ...(Array.isArray(player.troops) ? player.troops.filter(item => item.village !== 'builderBase' && /squad/i.test(item.name)) : []),
+    ],
   }
 }

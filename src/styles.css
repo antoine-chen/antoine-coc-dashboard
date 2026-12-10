@@ -505,16 +505,20 @@ button:disabled { opacity: .6; cursor: wait; }
 .village-import-field { display:block; margin-top:14px; }
 .village-import-field input { margin-top:7px; font-size:11px; }
 
-/* Résumé du village replié : HDV et emblème de clan visibles sans ouvrir la fiche. */
-.account-toggle .townhall-avatar { object-fit: contain; padding: 2px; background: transparent; }
-.collapsed-clan-badge { width: 15px; height: 15px; object-fit: contain; vertical-align: middle; margin-right: 3px; }
+/* Sélecteur d'amélioration : le panneau doit dépasser la carte et rester au-dessus des ouvriers suivants. */
+.account-panel:has(.suggestion-list) { position:relative; z-index:30; overflow:visible; }
+.account-panel:has(.suggestion-list) .account-content { overflow:visible; }
+.worker-tile:has(.suggestion-list) { position:relative; z-index:35; }
+.search-select-wrap { position:relative; z-index:36; }
+.suggestion-list { z-index:80; max-height:min(320px, 55vh); }
+.suggestion-image-wrap { background:transparent; }
+.unknown-image { flex:0 0 28px; }
+/* GDC et LDC commencent au même niveau, même lorsque les deux panneaux sont ouverts. */
+.profile-war-rates > div { align-items:start; align-content:start; }
+.profile-war-attack-list { align-self:start; }
+.village-import-field textarea { display:block; width:100%; min-height:72px; margin-top:7px; border:1px solid #d5dce0; border-radius:8px; background:#fff; padding:9px 10px; color:#354047; font-family:inherit; font-size:11px; line-height:1.45; resize:vertical; }
+.village-import-actions { display:flex; flex-wrap:wrap; gap:7px; margin-top:7px; }
+.village-file-button { position:relative; overflow:hidden; cursor:pointer; }
+.village-file-button input { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; }
 
-.account-toggle .account-title-wrap small { line-height: 1.45; }
-@media (max-width: 700px) { .account-toggle .townhall-avatar { width: 42px; height: 42px; flex: 0 0 42px; } .account-toggle .account-title-wrap small { white-space: normal; } }
-.background-activity { display: none; }
-/* Tuiles d'affectation plus compactes, sans sacrifier la zone de dépôt des assistants. */
-.worker-tile { min-height: 116px; padding: 8px 7px; }
-.worker-tile > img { width: 38px; height: 38px; margin-bottom: 3px; }
-.worker-tile > img.worker-upgrade-image { width: 40px; height: 40px; }
-.lab-worker-tile { min-height: 120px; }
-@media (max-width: 700px) { .worker-tile { min-height: 124px; } .lab-worker-tile { min-height: 124px; } }
+.activity-background-runner { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); pointer-events:none; opacity:0; }
