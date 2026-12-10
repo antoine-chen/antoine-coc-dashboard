@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { PlayerItemLevel, Upgrade, UpgradeCategory } from '../types'
 import { UPGRADE_CATALOG } from '../data/catalog'
-import { upgradeImageCandidates } from '../data/assets'
+import { categoryFallback, upgradeImageCandidates } from '../data/assets'
 import { findUpgradeGameInfo, hasGameDataEntry, loadGameData } from '../services/gameData'
 import type { GameDataFile, GameDataKind } from '../services/gameData'
 
@@ -188,7 +188,7 @@ export function UpgradeForm({ initial, mode, townHallLevel, playerLevels = [], o
               const info = known ? findUpgradeGameInfo(gameData[dataKind(item.category, item.name)], dataName(item.name, item.category), known.level) : null
               const max = known?.maxLevel ?? info?.maxLevel
               return <button type="button" className="upgrade-option" role="option" aria-selected={selected === item.category && search === item.name} key={`${item.category}-${item.name}`} onClick={() => { void selectItem(item) }}>
-                <span className="catalog-level-image"><CatalogImage name={item.name} category={item.category} fallback={fallback}/>{known ? <b>{known.level}/{max ?? '—'}</b> : null}</span><span className="upgrade-option-name">{item.name}</span>
+                <span className="catalog-level-image"><CatalogImage name={item.name} category={item.category} fallback={categoryFallback(item.category, item.name) || fallback}/>{known ? <b>{known.level}/{max ?? '—'}</b> : null}</span><span className="upgrade-option-name">{item.name}</span>
               </button>
             })}</> : <span>Aucun résultat. Essaie un autre nom.</span>}
 
@@ -201,4 +201,3 @@ export function UpgradeForm({ initial, mode, townHallLevel, playerLevels = [], o
     <div className="inline-form-actions"><button className="btn-primary" type="submit">{initial ? 'Enregistrer' : 'Démarrer'}</button><button className="btn" type="button" onClick={onCancel}>Fermer</button></div>
   </form>
 }
-
