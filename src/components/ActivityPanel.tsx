@@ -3,7 +3,7 @@ import { Timer } from 'lucide-react'
 import { formatAttackDuration, formatRemaining } from '../utils/time'
 
 type Item = Record<string, unknown>
-type Props = { tag: string; clanTag?: string | null; regularClanTag?: string | null; leagueClanTag?: string | null }
+type Props = { tag: string; clanTag?: string | null; regularClanTag?: string | null; leagueClanTag?: string | null; mode?: 'all' | 'timers' }
 type WarStats = { played: number; wins: number; draws: number; defeats: number; attacks: number; successfulAttacks: number; triples: number; wars: Item[] }
 const emptyStats = (): WarStats => ({ played: 0, wins: 0, draws: 0, defeats: 0, attacks: 0, successfulAttacks: 0, triples: 0, wars: [] })
 type WarResponse = Item & { items?: Item[]; error?: string }
@@ -81,7 +81,7 @@ function playerAttackStatus(war: Item | null, playerTag: string, attacksPerMembe
     return attacks >= attacksPerMember ? 'done' : 'remaining'
 }
 
-export function ActivityPanel({ tag, clanTag, regularClanTag, leagueClanTag }: Props) {
+export function ActivityPanel({ tag, clanTag, regularClanTag, leagueClanTag, mode = 'all' }: Props) {
     const [clock, setClock] = useState(Date.now())
     const [timers, setTimers] = useState<{ regular: number | null; league: number | null }>({ regular: null, league: null })
     const [attackStatus, setAttackStatus] = useState<{ regular: AttackStatus; league: AttackStatus }>({ regular: 'unknown', league: 'unknown' })
@@ -263,8 +263,8 @@ export function ActivityPanel({ tag, clanTag, regularClanTag, leagueClanTag }: P
         </div>
     }
 
-    return <div className="profile-war-stats">
-        <div className="profile-war-timers">{raidStatus && <div className={`profile-war-timer raid-weekend ${raidStatus.attacks >= raidStatus.total ? 'done' : 'remaining'}`}><span>Raids de clan</span><strong>{raidStatus.attacks}/{raidStatus.total}</strong><span className="profile-war-attack-status"><i aria-hidden="true"/>{raidStatus.attacks >= raidStatus.total ? 'Terminés' : 'Attaques à faire'}</span></div>}{timerItems.length ? timerItems.map(({ label, end }) => {
+    return <div className={`profile-war-stats ${mode === 'timers' ? 'collapsed-account-timers' : ''}`}>
+        <div className="profile-war-timers">{raidStatus && mode === 'all' && <div className={`profile-war-timer raid-weekend ${raidStatus.attacks >= raidStatus.total ? 'done' : 'remaining'}`}><span>Raids de clan</span><strong>{raidStatus.attacks}/{raidStatus.total}</strong><span className="profile-war-attack-status"><i aria-hidden="true"/>{raidStatus.attacks >= raidStatus.total ? 'Terminés' : 'Attaques à faire'}</span></div>}{timerItems.length ? timerItems.map(({ label, end }) => {
             const status = label === 'GDC' ? attackStatus.regular : attackStatus.league
             return <div className="profile-war-timer" key={label}>
                 <img src={label === 'GDC' ? '/images/gdc.webp' : '/images/ldc.webp'} alt=""/>
@@ -274,7 +274,8 @@ export function ActivityPanel({ tag, clanTag, regularClanTag, leagueClanTag }: P
         </span>
             </div>
         }) : <div className="profile-war-timer muted"><Timer size={14}/><span>{loading ? 'Guerres' : 'Aucune guerre en cours'}</span></div>}</div>
-        <div className="profile-war-rates">{renderStats('GDC', regular, '/images/gdc.webp')}{renderStats('LDC', league, '/images/ldc.webp')}</div>
-        <small className="profile-war-note">{notice ? `${notice} ` : ''}Période : 6 derniers mois. Détail limité aux 10 dernières guerres. Statistiques historiques fournies par ClashKing (service communautaire alimenté par l’observation de l’API officielle) ; elles peuvent être incomplètes si certaines guerres n’ont pas été archivées.</small>
+        {mode === 'all' && <><div className="profile-war-rates">{renderStats('GDC', regular, '/images/gdc.webp')}{renderStats('LDC', league, '/images/ldc.webp')}</div>
+            <small className="profile-war-note">{notice ? `${notice} ` : ''}Période : 6 derniers mois. Détail limité aux 10 dernières guerres. Statistiques historiques fournies par ClashKing (service communautaire alimenté par l’observation de l’API officielle) ; elles peuvent être incomplètes si certaines guerres n’ont pas été archivées.</small></>}
     </div>
 }
+

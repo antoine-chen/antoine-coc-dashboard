@@ -586,3 +586,15 @@ button:disabled { opacity: .6; cursor: wait; }
     .header-actions .btn-primary { flex: 1 1 100%; }
     .header-sync-button { flex: 1 1 auto; }
 }
+
+/* Minuteurs GDC/LDC visibles uniquement lorsque le compte est replié. */
+.account-collapsed-timers { flex: 1 1 auto; min-width: 0; display: flex; justify-content: flex-end; }
+.collapsed-account-timers { margin: 0; padding: 0; border: 0; width: 100%; }
+.collapsed-account-timers .profile-war-timers { justify-content: flex-end; align-items: center; gap: 7px; }
+.collapsed-account-timers .profile-war-timer { padding: 6px 9px; }
+.collapsed-account-timers .profile-war-timer .profile-war-attack-status { font-size: 10px; }
+@media (max-width: 760px) {
+    .account-heading { flex-wrap: wrap; }
+    .account-collapsed-timers { order: 3; flex: 1 1 100%; justify-content: flex-start; padding-left: 31px; }
+    .collapsed-account-timers .profile-war-timers { justify-content: flex-start; }
+}
