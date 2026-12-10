@@ -27,12 +27,12 @@ export function loadGameData(kind: GameDataKind): Promise<GameDataFile> {
 }
 
 export function hasGameDataEntry(file: GameDataFile | undefined, englishName: string): boolean {
-    return Boolean(file?.entries.some(item => fold(item.name) === fold(englishName)))
+    return Boolean(file?.entries.some(item => sameGameName(item.name, englishName)))
 }
 
 export function findUpgradeGameInfo(file: GameDataFile | undefined, englishName: string, currentLevel: number): UpgradeGameInfo | null {
     if (!file || currentLevel < 1) return null
-    const entry = file.entries.find(item => fold(item.name) === fold(englishName))
+    const entry = file.entries.find(item => sameGameName(item.name, englishName))
     if (!entry) return null
     const records = (entry.tables ?? []).flatMap(table => table.records ?? []).filter(record => Number.isFinite(record.level))
     const levels = [...new Map(records.map(record => [record.level, record])).values()].sort((a, b) => a.level - b.level)
@@ -43,6 +43,11 @@ export function findUpgradeGameInfo(file: GameDataFile | undefined, englishName:
     const rawTime = next.research_time_seconds ?? next.upgrade_time_seconds ?? next.build_time_seconds ?? null
     const rawTownHall = typeof next.town_hall === 'number' ? next.town_hall : Number(String(next.town_hall ?? '').replace(/\D/g, '')) || undefined
     return { level: currentLevel, maxLevel, durationSeconds: typeof rawTime === 'number' && rawTime > 0 ? rawTime : null, townHallRequired: rawTownHall }
+}
+
+function sameGameName(left: string, right: string) {
+    const normalize = (value: string) => fold(value).replace(/spell$/, '')
+    return normalize(left) === normalize(right)
 }
 
 function fold(value: string) {
