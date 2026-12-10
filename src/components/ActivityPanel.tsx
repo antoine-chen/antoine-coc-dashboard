@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Timer } from 'lucide-react'
-import { formatRemaining } from '../utils/time'
+import { formatWarCountdown } from '../utils/time'
 
 type Item = Record<string, unknown>
 type Props = { tag: string; clanTag?: string | null; regularClanTag?: string | null; leagueClanTag?: string | null }
@@ -133,9 +133,12 @@ export function ActivityPanel({ tag, clanTag, regularClanTag, leagueClanTag }: P
             const raidMember = raidMembers.find(member => normalizePlayerTag(member.tag) === normalizePlayerTag(tag))
             const today = new Date()
             const raidDay = today.getDay()
-            if (raidSeason?.state === 'ongoing' && raidStart && raidEnd && Date.now() >= raidStart && Date.now() <= raidEnd && [5, 6, 0].includes(raidDay) && raidMember) {
-                const attacks = typeof raidMember.attacks === 'number' ? raidMember.attacks : 0
-                const total = (typeof raidMember.attackLimit === 'number' ? raidMember.attackLimit : 0) + (typeof raidMember.bonusAttackLimit === 'number' ? raidMember.bonusAttackLimit : 0)
+            if (raidSeason?.state === 'ongoing' && raidStart && raidEnd && Date.now() >= raidStart && Date.now() <= raidEnd && [5, 6, 0].includes(raidDay)) {
+                // Les membres qui n'ont pas encore attaqué peuvent être absents de `members` : on les affiche donc en rouge à 0/5.
+                const attacks = typeof raidMember?.attacks === 'number' ? raidMember.attacks : 0
+                const attackLimit = typeof raidMember?.attackLimit === 'number' ? raidMember.attackLimit : 5
+                const bonusLimit = typeof raidMember?.bonusAttackLimit === 'number' ? raidMember.bonusAttackLimit : 0
+                const total = Math.max(1, attackLimit + bonusLimit)
                 setRaidStatus({ attacks, total })
             } else setRaidStatus(null)
             const currentRegular = currentWar?.state === 'inWar' ? timestamp(currentWar.endTime) : null
@@ -173,7 +176,7 @@ export function ActivityPanel({ tag, clanTag, regularClanTag, leagueClanTag }: P
         }).finally(() => { if (!controller.signal.aborted) setLoading(false) })
 
         return () => { controller.abort(); window.clearInterval(interval) }
-    }, [tag, regularClanTag, leagueClanTag])
+    }, [tag, clanTag, regularClanTag, leagueClanTag])
 
     useEffect(() => {
         if (typeof Notification === 'undefined' || Notification.permission !== 'granted' || localStorage.getItem('coc-notifications-enabled') !== 'true') return
@@ -255,7 +258,7 @@ export function ActivityPanel({ tag, clanTag, regularClanTag, leagueClanTag }: P
             const status = label === 'GDC' ? attackStatus.regular : attackStatus.league
             return <div className="profile-war-timer" key={label}>
                 <img src={label === 'GDC' ? '/images/gdc.webp' : '/images/ldc.webp'} alt=""/>
-                <span>{label}</span><strong>{formatRemaining(end)}</strong>
+                <span>{label}</span><strong>{formatWarCountdown(end)}</strong>
                 <span className={`profile-war-attack-status ${status}`}>
           <i aria-hidden="true" />{status === 'done' ? 'Attaques terminées' : status === 'remaining' ? 'Attaques restantes' : 'Attaques —'}
         </span>

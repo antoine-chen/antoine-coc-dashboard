@@ -34,7 +34,7 @@ const aliases: Record<string, string> = {
   poison: 'poison', seisme: 'earthquake', hate: 'haste', chauve_souris: 'bat',
 
   // Bâtiments
-  canon: 'cannon', canon_a_ricochet: 'ricochet_cannon', tour_multi_archeres: 'multi_archer_tower', tour_multi_equipee: 'multi_gear_tower', artillerie_infernale: 'inferno_artillery', tour_de_super_sorciers: 'super_wizard_tower', tour_artificiere: 'firecracker_tower', cracheur_de_feu: 'firespitter', tour_vengeuse: 'revenge_tower', tour_a_piques: 'spiky_tower', tour_runique: 'spell_tower', tour_d_archers: 'archer_tower', mortier: 'mortar',
+  canon: 'cannon', canon_a_ricochet: 'ricochet_cannon', tour_multi_archeres: 'multi_archer_tower', tour_multi_equipee: 'multi_gear_tower', artillerie_infernale: 'inferno_artillery', tour_de_super_sorciers: 'super_wizard_tower', tour_artificiere: 'firecracker_tower', cracheur_de_feu: 'firespitter', tour_vengeuse: 'revenge_tower', tour_a_piques: 'spiky_tower', sanctuaire_des_gardiens: 'guardian_shrine', caserne_des_brigades: 'squad_barracks', salle_des_heros: 'hero_hall', tour_runique: 'spell_tower', tour_d_archers: 'archer_tower', mortier: 'mortar',
   defense_antiaerienne: 'air_defense', tesla_camouflee: 'hidden_tesla',
   tour_de_sorciers: 'wizard_tower', tour_de_lenfer: 'inferno_tower', arc_x: 'x_bow',
   aigle_artilleur: 'eagle_artillery', catapulte_erratique: 'scattershot',
@@ -71,11 +71,11 @@ function slug(value: string): string {
 
 export const ASSETS = {
   app: '/icon.svg',
-  townHall: '/images/town-hall.webp',
+  townHall: '/images/categories/town-hall.svg',
   workers: '/images/helpers/builder.webp',
   labAssistant: '/images/helpers/lab-assistant.webp',
   clanBanner: '/images/clan-banner.webp',
-  laboratory: '/images/categories/laboratory.webp',
+  laboratory: '/images/categories/spell.svg',
   boosts: {
     builderPotion: '/images/boosts/builder-potion.webp',
     builderSnack: '/images/boosts/builder-snack.webp',
@@ -85,12 +85,12 @@ export const ASSETS = {
     labHelper: '/images/boosts/lab-helper.webp',
   },
   categories: {
-    building: '/images/categories/building.webp',
-    hero: '/images/categories/hero.webp',
-    troop: '/images/categories/troop.webp',
-    spell: '/images/categories/spell.webp',
-    siege: '/images/categories/siege.webp',
-    brigade: '/images/categories/brigade.webp',
+    building: '/images/categories/building.svg',
+    hero: '/images/categories/hero.svg',
+    troop: '/images/categories/troop.svg',
+    spell: '/images/categories/spell.svg',
+    siege: '/images/categories/siege.svg',
+    brigade: '/images/categories/brigade.svg',
   },
 } as const
 
