@@ -160,6 +160,26 @@ export function ActivityPanel({ tag, clanTag, regularClanTag, leagueClanTag }: P
         return () => { controller.abort(); window.clearInterval(interval) }
     }, [tag, regularClanTag, leagueClanTag])
 
+    useEffect(() => {
+        if (typeof Notification === 'undefined' || Notification.permission !== 'granted' || localStorage.getItem('coc-notifications-enabled') !== 'true') return
+        const sent = JSON.parse(localStorage.getItem('coc-war-notification-sent') || '{}') as Record<string, boolean>
+        const checks: Array<{ label: 'GDC' | 'LDC'; end: number | null; status: AttackStatus }> = [
+            { label: 'GDC', end: timers.regular, status: attackStatus.regular },
+            { label: 'LDC', end: timers.league, status: attackStatus.league },
+        ]
+        for (const item of checks) {
+            if (!item.end || item.status === 'done') continue
+            for (const hours of [2, 1]) {
+                const key = `${tag}:${item.label}:${item.end}:${hours}h`
+                if (item.end - clock <= hours * 3600000 && item.end - clock > (hours - 1) * 3600000 && !sent[key]) {
+                    new Notification(`${item.label} : attaques restantes`, { body: `Il reste des attaques à effectuer. Fin dans moins de ${hours} h.` })
+                    sent[key] = true
+                }
+            }
+        }
+        localStorage.setItem('coc-war-notification-sent', JSON.stringify(sent))
+    }, [clock, timers.regular, timers.league, attackStatus.regular, attackStatus.league, tag])
+
     const timerItems = useMemo(() => {
         const items: Array<{ label: 'GDC' | 'LDC'; end: number }> = []
         if (timers.regular !== null && timers.regular > clock) items.push({ label: 'GDC', end: timers.regular })

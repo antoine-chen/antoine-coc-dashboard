@@ -9,7 +9,7 @@ interface SupercellPlayer {
   league?: { name?: string; iconUrls?: { small?: string; medium?: string; large?: string } }
   leagueTier?: { name?: string; iconUrls?: { small?: string; medium?: string; large?: string } }
   rankedLeague?: { name?: string; iconUrls?: { small?: string; medium?: string; large?: string } }
-  clan?: { name?: string; tag?: string }
+  clan?: { name?: string; tag?: string; badgeUrls?: { small?: string; medium?: string; large?: string } }
   [key: string]: unknown
 }
 
@@ -43,5 +43,6 @@ export async function fetchPlayerProfile(tag: string): Promise<PlayerProfile> {
     leagueIconUrl: player.leagueTier?.iconUrls?.small ?? player.rankedLeague?.iconUrls?.small ?? player.league?.iconUrls?.small ?? null,
     clanName: player.clan?.name ?? null,
     clanTag: player.clan?.tag ?? null,
+    clanBadgeUrl: player.clan?.badgeUrls?.large ?? player.clan?.badgeUrls?.medium ?? null,
   }
 }

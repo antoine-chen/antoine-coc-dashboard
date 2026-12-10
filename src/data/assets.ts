@@ -96,6 +96,8 @@ export const ASSETS = {
 
 /** Retourne l'icône distante du contenu en cours d'amélioration. */
 export function upgradeImage(name: string, category: AssetCategory): string {
+  if (name === 'Bâtiment non trouvé') return '/images/unknown-building.svg'
+  if (name === 'Élément de labo non trouvé') return '/images/unknown-lab.svg'
   const key = slug(name)
 
   switch (category) {

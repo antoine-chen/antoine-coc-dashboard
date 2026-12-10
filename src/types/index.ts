@@ -12,6 +12,7 @@ export interface PlayerProfile {
   leagueIconUrl?: string | null
   clanName: string | null
   clanTag?: string | null
+  clanBadgeUrl?: string | null
   avatarUrl?: string | null
 }
 

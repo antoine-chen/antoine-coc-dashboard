@@ -448,3 +448,29 @@ button:disabled { opacity: .6; cursor: wait; }
 .profile-war-attack-status.remaining { color:#c44747; }
 .profile-war-attack-status.remaining i { background:#dc5555; }
 .profile-war-attack-status.unknown { color:#7b858b; }
+
+/* Navigation mobile, durée jours.heures et sélecteur d'images */
+.bottom-navigation { position:fixed; z-index:40; right:0; bottom:0; left:0; display:flex; justify-content:center; gap:8px; border-top:1px solid #dce1e3; background:rgb(247 248 248 / 96%); padding:8px max(16px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); backdrop-filter:blur(14px); }
+.bottom-navigation button { display:flex; min-width:112px; align-items:center; justify-content:center; gap:7px; border:0; border-radius:10px; background:transparent; padding:9px 16px; color:#7b858b; font-size:12px; font-weight:700; }
+.bottom-navigation button.active { background:#e8ecec; color:#414c52; }
+.dashboard-stack { padding-bottom:78px; }
+.news-page { display:flex; flex-direction:column; gap:12px; border:1px solid #dfe3e5; border-radius:13px; background:#f7f8f8; padding:18px; }
+.news-page h2 { margin:0; color:#343b41; font-size:17px; }
+.news-page p { margin:0; color:#7f8990; font-size:12px; line-height:1.5; }
+.news-page a { color:#526a76; font-size:13px; font-weight:700; text-decoration:none; }
+.news-page a:hover { text-decoration:underline; }
+.notification-state { margin:12px 0; color:#657078; font-size:12px; }
+.duration-hint { margin-top:-2px; }
+.suggestion-image-wrap { position:relative; display:grid; width:30px; height:30px; flex:0 0 30px; place-items:center; }
+.suggestion-image-wrap img { width:28px; height:28px; object-fit:contain; }
+.image-spinner { position:absolute; width:18px; height:18px; border:2px solid #d9dfe1; border-top-color:#a17a2b; border-radius:50%; animation:coc-spin .7s linear infinite; }
+@keyframes coc-spin { to { transform:rotate(360deg); } }
+.unknown-image { display:grid; width:28px; height:28px; place-items:center; border:1px dashed #aeb8bd; border-radius:7px; color:#748087; font-size:18px; font-weight:800; }
+.not-found-option { border-top:1px solid #e1e5e6 !important; }
+@media(max-width:700px) { .bottom-navigation { justify-content:space-around; } .bottom-navigation button { flex:1; } .dashboard-stack { padding-bottom:84px; } }
+.clan-badge-inline { display:inline-block; width:19px; height:19px; margin-right:4px; vertical-align:middle; object-fit:contain; }
+.worker-tile { min-height:128px; padding:9px; }
+.worker-tile > img { width:43px; height:43px; margin-bottom:4px; }
+.worker-tile > img.worker-upgrade-image { width:46px; height:46px; }
+.worker-tile-actions { display:flex; flex-wrap:wrap; justify-content:center; gap:4px; }
+.worker-action { margin-top:6px; padding:4px 7px; }
