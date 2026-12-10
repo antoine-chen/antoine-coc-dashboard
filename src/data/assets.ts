@@ -13,14 +13,14 @@ type AssetCategory = 'building' | 'hero' | 'troop' | 'spell' | 'siege' | 'brigad
 /** Correspondance entre les noms français du catalogue et les identifiants du CDN. */
 const aliases: Record<string, string> = {
   // Troupes
-  barbare: 'barbarian', archer: 'archer', geant: 'giant', gobelin: 'goblin',
+  barbare: 'barbarian', archer: 'archer', archere: 'archer', geant: 'giant', gobelin: 'goblin',
   sapeur: 'wall_breaker', ballon: 'balloon', sorcier: 'wizard', guerisseuse: 'healer',
   dragon: 'dragon', pekka: 'pekka', bebe_dragon: 'baby_dragon', mineur: 'miner',
   dragon_electrique: 'electro_dragon', electro_dragon: 'electro_dragon', yeti: 'yeti',
   chevaucheur_de_cochon: 'hog_rider', valkyrie: 'valkyrie', golem: 'golem',
   sorciere: 'witch', molosse_de_lave: 'lava_hound', chien_de_lave: 'lava_hound', bowler: 'bowler',
-  golem_de_glace: 'ice_golem', gargouille: 'minion', chasseur_de_tetes: 'headhunter',
-  electro_titanide: 'electro_titan', titanide_electrique: 'electro_titan', dragon_rider: 'dragon_rider', lanceur: 'thrower', golem_meteorique: 'meteor_golem', sorciere_des_ruines: 'ruin_witch', rubble_riser: 'rubble_riser', fournaise: 'furnace',
+  golem_de_glace: 'ice_golem', gargouille: 'minion', chasseur_de_tetes: 'headhunter', chasseuse_de_tete: 'headhunter',
+  electro_titanide: 'electro_titan', titanide_electrique: 'electro_titan', dragon_rider: 'dragon_rider', chevaucheur_de_dragon: 'dragon_rider', druide: 'druid', lanceur: 'cyclops', cyclope: 'cyclops', golem_meteorique: 'meteor_golem', sorciere_des_ruines: 'ruin_witch', rubble_riser: 'rubble_riser', fournaise: 'furnace',
   apprentie_gardienne: 'apprentice_warden', lancier: 'root_rider',
 
   // Héros
@@ -29,9 +29,9 @@ const aliases: Record<string, string> = {
   prince_gargouille: 'minion_prince', duc_draconique: 'dragon_duke',
 
   // Sorts
-  sort_de_foudre: 'lightning', eclair: 'lightning', guerison: 'healing', rage: 'rage', saut: 'jump',
+  sort_de_foudre: 'lightning', eclair: 'lightning', guerison: 'healing', sort_de_guerison: 'healing', rage: 'rage', saut: 'jump',
   gel: 'freeze', clone: 'clone', invisibilite: 'invisibility', rappel: 'recall',
-  poison: 'poison', seisme: 'earthquake', sort_de_hate: 'haste', hate: 'haste', chauve_souris: 'bat', bucher: 'overgrowth', sort_heroique: 'heroic_spell', sort_de_floraison: 'bloom', sort_de_totem: 'totem', sort_bloc_de_glace: 'ice_block', sort_squelettique: 'skeleton',
+  poison: 'poison', seisme: 'earthquake', sort_de_hate: 'haste', hate: 'haste', chauve_souris: 'bat', bucher: 'overgrowth', surcroissance: 'overgrowth', sort_heroique: 'heroic_spell', sort_de_floraison: 'bloom', floraison: 'bloom', totem: 'totem', sort_de_totem: 'totem', sort_bloc_de_glace: 'ice_block', sort_squelettique: 'skeleton',
 
   // Bâtiments
   canon: 'cannon', canon_a_ricochet: 'ricochet_cannon', tour_multi_archeres: 'multi_archer_tower', tour_multi_equipee: 'multi_gear_tower', artillerie_infernale: 'inferno_artillery', tour_de_super_sorciers: 'super_wizard_tower', tour_artificiere: 'firecracker_tower', cracheur_de_feu: 'firespitter', tour_vengeuse: 'revenge_tower', tour_a_piques: 'spiky_tower', sanctuaire_des_gardiens: 'guardian_shrine', caserne_des_brigades: 'squad_barracks', salle_des_heros: 'hero_hall', tour_runique: 'spell_tower', tour_d_archers: 'archer_tower', mortier: 'mortar',
