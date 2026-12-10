@@ -215,7 +215,14 @@ export function ActivityPanel({ tag, clanTag, regularClanTag, leagueClanTag }: P
                 type="button"
                 className="profile-war-rate-toggle"
                 aria-expanded={isExpanded}
-                onClick={() => setExpanded(current => current === label ? null : label)}
+                onClick={event => {
+                    // Un seul panneau de détail peut être ouvert à la fois.
+                    // Recliquer sur le même bouton ferme le panneau ; cliquer sur l'autre
+                    // remplace immédiatement le détail affiché.
+                    event.preventDefault()
+                    event.stopPropagation()
+                    setExpanded(isExpanded ? null : label)
+                }}
             >
                 <span><img src={image} alt=""/> {label} · taux de 3★ du joueur</span>
                 <strong>{loading ? '…' : percentage(stats.triples, stats.attacks)}</strong>
@@ -226,7 +233,7 @@ export function ActivityPanel({ tag, clanTag, regularClanTag, leagueClanTag }: P
                 </small>
                 <small className="profile-war-expand-hint">{isExpanded ? 'Masquer le détail' : 'Cliquer pour voir les attaques'} {isExpanded ? '−' : '+'}</small>
             </button>
-            {isExpanded && <div className="profile-war-attack-list">
+            <div className="profile-war-attack-list" hidden={!isExpanded}>
                 {stats.wars.length === 0 ? <small>Aucune attaque détaillée disponible.</small> : stats.wars.slice(0, 10).map((war, warIndex) => {
                     const opponent = war.opponent as Item | undefined
                     const attacks = (Array.isArray(war.attacks) ? war.attacks as Item[] : []).slice().sort((a, b) => Number(a.order ?? 0) - Number(b.order ?? 0))
@@ -252,7 +259,7 @@ export function ActivityPanel({ tag, clanTag, regularClanTag, leagueClanTag }: P
                         {attacks.length === 0 && <small>Aucune attaque enregistrée pour cette guerre.</small>}
                     </section>
                 })}
-            </div>}
+            </div>
         </div>
     }
 
@@ -271,4 +278,3 @@ export function ActivityPanel({ tag, clanTag, regularClanTag, leagueClanTag }: P
         <small className="profile-war-note">{notice ? `${notice} ` : ''}Période : 6 derniers mois. Détail limité aux 10 dernières guerres. Statistiques historiques fournies par ClashKing (service communautaire alimenté par l’observation de l’API officielle) ; elles peuvent être incomplètes si certaines guerres n’ont pas été archivées.</small>
     </div>
 }
-
