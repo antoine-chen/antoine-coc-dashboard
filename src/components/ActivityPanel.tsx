@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Timer } from 'lucide-react'
-import { formatWarCountdown } from '../utils/time'
+import { formatAttackDuration, formatRemaining } from '../utils/time'
 
 type Item = Record<string, unknown>
 type Props = { tag: string; clanTag?: string | null; regularClanTag?: string | null; leagueClanTag?: string | null }
@@ -87,7 +87,7 @@ export function ActivityPanel({ tag, clanTag, regularClanTag, leagueClanTag }: P
     const [attackStatus, setAttackStatus] = useState<{ regular: AttackStatus; league: AttackStatus }>({ regular: 'unknown', league: 'unknown' })
     const [regular, setRegular] = useState<WarStats>(emptyStats)
     const [league, setLeague] = useState<WarStats>(emptyStats)
-    const [expanded, setExpanded] = useState<'GDC' | 'LDC' | null>(null)
+    const [expanded, setExpanded] = useState(false)
     const [loading, setLoading] = useState(true)
     const [notice, setNotice] = useState('')
     const [raidStatus, setRaidStatus] = useState<{ attacks: number; total: number } | null>(null)
@@ -133,12 +133,9 @@ export function ActivityPanel({ tag, clanTag, regularClanTag, leagueClanTag }: P
             const raidMember = raidMembers.find(member => normalizePlayerTag(member.tag) === normalizePlayerTag(tag))
             const today = new Date()
             const raidDay = today.getDay()
-            if (raidSeason?.state === 'ongoing' && raidStart && raidEnd && Date.now() >= raidStart && Date.now() <= raidEnd && [5, 6, 0].includes(raidDay)) {
-                // Les membres qui n'ont pas encore attaqué peuvent être absents de `members` : on les affiche donc en rouge à 0/5.
-                const attacks = typeof raidMember?.attacks === 'number' ? raidMember.attacks : 0
-                const attackLimit = typeof raidMember?.attackLimit === 'number' ? raidMember.attackLimit : 5
-                const bonusLimit = typeof raidMember?.bonusAttackLimit === 'number' ? raidMember.bonusAttackLimit : 0
-                const total = Math.max(1, attackLimit + bonusLimit)
+            if (raidSeason?.state === 'ongoing' && raidStart && raidEnd && Date.now() >= raidStart && Date.now() <= raidEnd && [5, 6, 0].includes(raidDay) && raidMember) {
+                const attacks = typeof raidMember.attacks === 'number' ? raidMember.attacks : 0
+                const total = (typeof raidMember.attackLimit === 'number' ? raidMember.attackLimit : 0) + (typeof raidMember.bonusAttackLimit === 'number' ? raidMember.bonusAttackLimit : 0)
                 setRaidStatus({ attacks, total })
             } else setRaidStatus(null)
             const currentRegular = currentWar?.state === 'inWar' ? timestamp(currentWar.endTime) : null
@@ -176,7 +173,7 @@ export function ActivityPanel({ tag, clanTag, regularClanTag, leagueClanTag }: P
         }).finally(() => { if (!controller.signal.aborted) setLoading(false) })
 
         return () => { controller.abort(); window.clearInterval(interval) }
-    }, [tag, clanTag, regularClanTag, leagueClanTag])
+    }, [tag, regularClanTag, leagueClanTag])
 
     useEffect(() => {
         if (typeof Notification === 'undefined' || Notification.permission !== 'granted' || localStorage.getItem('coc-notifications-enabled') !== 'true') return
@@ -206,13 +203,13 @@ export function ActivityPanel({ tag, clanTag, regularClanTag, leagueClanTag }: P
     }, [timers, clock])
 
     const renderStats = (label: 'GDC' | 'LDC', stats: WarStats, image: string) => {
-        const isExpanded = expanded === label
+        const isExpanded = expanded
         return <div className="profile-war-rate" key={label}>
             <button
                 type="button"
                 className="profile-war-rate-toggle"
                 aria-expanded={isExpanded}
-                onClick={() => setExpanded(current => current === label ? null : label)}
+                onClick={() => setExpanded(current => !current)}
             >
                 <span><img src={image} alt=""/> {label} · taux de 3★ du joueur</span>
                 <strong>{loading ? '…' : percentage(stats.triples, stats.attacks)}</strong>
@@ -237,7 +234,7 @@ export function ActivityPanel({ tag, clanTag, regularClanTag, leagueClanTag }: P
                             const target = attack.defender as Item | undefined
                             const stars = typeof attack.stars === 'number' ? attack.stars : null
                             const destruction = typeof attack.destructionPercentage === 'number' ? `${Math.round(attack.destructionPercentage)} %` : '—'
-                            const duration = typeof attack.duration === 'number' ? `${attack.duration} s` : null
+                            const duration = typeof attack.duration === 'number' ? formatAttackDuration(attack.duration) : null
                             const position = typeof target?.mapPosition === 'number' ? `#${target.mapPosition}` : typeof attack.order === 'number' ? `Attaque ${attack.order}` : `Attaque ${attackIndex + 1}`
                             return <div className="profile-war-attack-row" key={`${String(attack.order ?? attackIndex)}-${attackIndex}`}>
                                 <span>{position}{target?.name ? ` · ${String(target.name)}` : ''}</span>
@@ -258,7 +255,7 @@ export function ActivityPanel({ tag, clanTag, regularClanTag, leagueClanTag }: P
             const status = label === 'GDC' ? attackStatus.regular : attackStatus.league
             return <div className="profile-war-timer" key={label}>
                 <img src={label === 'GDC' ? '/images/gdc.webp' : '/images/ldc.webp'} alt=""/>
-                <span>{label}</span><strong>{formatWarCountdown(end)}</strong>
+                <span>{label}</span><strong>{formatRemaining(end)}</strong>
                 <span className={`profile-war-attack-status ${status}`}>
           <i aria-hidden="true" />{status === 'done' ? 'Attaques terminées' : status === 'remaining' ? 'Attaques restantes' : 'Attaques —'}
         </span>
