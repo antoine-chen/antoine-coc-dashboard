@@ -1,4 +1,4 @@
-import type { PlayerProfile } from '../types'
+import type { PlayerItemLevel, PlayerProfile } from '../types'
 
 interface SupercellPlayer {
   name: string
@@ -10,6 +10,9 @@ interface SupercellPlayer {
   leagueTier?: { name?: string; iconUrls?: { small?: string; medium?: string; large?: string } }
   rankedLeague?: { name?: string; iconUrls?: { small?: string; medium?: string; large?: string } }
   clan?: { name?: string; tag?: string; badgeUrls?: { small?: string; medium?: string; large?: string } }
+  troops?: PlayerItemLevel[]
+  heroes?: PlayerItemLevel[]
+  spells?: PlayerItemLevel[]
   [key: string]: unknown
 }
 
@@ -43,6 +46,9 @@ export async function fetchPlayerProfile(tag: string): Promise<PlayerProfile> {
     leagueIconUrl: player.leagueTier?.iconUrls?.small ?? player.rankedLeague?.iconUrls?.small ?? player.league?.iconUrls?.small ?? null,
     clanName: player.clan?.name ?? null,
     clanTag: player.clan?.tag ?? null,
-    clanBadgeUrl: player.clan?.badgeUrls?.large ?? player.clan?.badgeUrls?.medium ?? null,
+    clanBadgeUrl: player.clan?.badgeUrls?.large ?? player.clan?.badgeUrls?.medium ?? player.clan?.badgeUrls?.small ?? null,
+    troops: Array.isArray(player.troops) ? player.troops.filter(item => item.village !== 'builderBase') : [],
+    heroes: Array.isArray(player.heroes) ? player.heroes.filter(item => item.village !== 'builderBase') : [],
+    spells: Array.isArray(player.spells) ? player.spells.filter(item => item.village !== 'builderBase') : [],
   }
 }

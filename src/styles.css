@@ -474,3 +474,33 @@ button:disabled { opacity: .6; cursor: wait; }
 .worker-tile > img.worker-upgrade-image { width:46px; height:46px; }
 .worker-tile-actions { display:flex; flex-wrap:wrap; justify-content:center; gap:4px; }
 .worker-action { margin-top:6px; padding:4px 7px; }
+
+/* Sélecteurs, images de secours et affectation directe */
+.worker-free-clickable { cursor:pointer; transition:transform .14s,border-color .14s,background .14s; }
+.worker-free-clickable:hover { transform:translateY(-1px); border-color:#c8d0d4; background:#f0f3f3; }
+.suggestion-image-wrap { position:relative; display:grid; width:34px; height:34px; flex:0 0 34px; place-items:center; overflow:hidden; border-radius:7px; background:#edf0f1; }
+.suggestion-image-wrap img { width:30px; height:30px; object-fit:contain; }
+.image-spinner { position:absolute; width:16px; height:16px; border:2px solid #d5dcdf; border-top-color:#87959c; border-radius:50%; animation:coc-spin .75s linear infinite; }
+@keyframes coc-spin { to { transform:rotate(360deg); } }
+.unknown-option-image { width:32px; height:32px; flex:0 0 32px; object-fit:contain; }
+.duration-hint { line-height:1.45; }
+.news-link-card { display:flex; flex-direction:column; gap:7px; border:1px solid #e0e4e6; border-radius:10px; background:#fff; padding:12px; }
+.news-link-card strong { color:#4e5960; font-size:12px; }
+.news-link-card small { color:#899198; font-size:10px; }
+.news-creators { display:grid; grid-template-columns:repeat(auto-fit,minmax(145px,1fr)); gap:8px; }
+.news-creators a { display:flex; flex-direction:column; gap:4px; border:1px solid #e0e4e6; border-radius:9px; background:#f0f2f3; padding:11px; text-decoration:none; }
+.news-creators a b { color:#48545b; }
+.news-creators a span { color:#849097; font-size:10px; }
+
+.raid-weekend { border:1px solid #dfe3e5; border-radius:10px; padding:9px 11px; }
+.raid-weekend.done { background:#e9f1eb; }
+.raid-weekend.remaining { background:#f7eaea; }
+.raid-weekend.done .profile-war-attack-status { color:#547d61; }
+.raid-weekend.remaining .profile-war-attack-status { color:#a45b5b; }
+
+.assistant-boost-card[draggable="true"] { cursor:grab; }
+.assistant-boost-card[draggable="true"]:active { cursor:grabbing; }
+.worker-free-clickable { outline-offset:2px; }
+
+.village-import-field { display:block; margin-top:14px; }
+.village-import-field input { margin-top:7px; font-size:11px; }

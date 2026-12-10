@@ -1,6 +1,8 @@
 export type UpgradeCategory = 'building' | 'hero' | 'troop' | 'spell' | 'siege' | 'brigade'
 export type UpgradeStatus = 'active' | 'completed'
 
+export interface PlayerItemLevel { name: string; level: number; maxLevel?: number; village?: string }
+
 export interface PlayerProfile {
   name: string
   tag: string
@@ -13,6 +15,10 @@ export interface PlayerProfile {
   clanName: string | null
   clanTag?: string | null
   clanBadgeUrl?: string | null
+  troops?: PlayerItemLevel[]
+  heroes?: PlayerItemLevel[]
+  spells?: PlayerItemLevel[]
+  buildingLevels?: PlayerItemLevel[]
   avatarUrl?: string | null
 }
 

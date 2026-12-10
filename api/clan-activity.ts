@@ -12,6 +12,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         leaguegroup: `/clans/%23${encodeURIComponent(tag)}/currentwar/leaguegroup`,
         currentwar: `/clans/%23${encodeURIComponent(tag)}/currentwar`,
         leaguewar: `/clanwarleagues/wars/%23${encodeURIComponent(tag)}`,
+        capitalraids: `/clans/%23${encodeURIComponent(tag)}/capitalraidseasons?limit=1`,
     }
     if (!paths[type]) return res.status(400).json({ error: 'Type d’activité invalide.' })
     try {

@@ -90,6 +90,7 @@ export function ActivityPanel({ tag, clanTag, regularClanTag, leagueClanTag }: P
     const [expanded, setExpanded] = useState<'GDC' | 'LDC' | null>(null)
     const [loading, setLoading] = useState(true)
     const [notice, setNotice] = useState('')
+    const [raidStatus, setRaidStatus] = useState<{ attacks: number; total: number } | null>(null)
 
     useEffect(() => {
         const interval = window.setInterval(() => setClock(Date.now()), 1000)
@@ -119,10 +120,24 @@ export function ActivityPanel({ tag, clanTag, regularClanTag, leagueClanTag }: P
             leagueTag ? loadClan('leaguegroup', leagueTag) : Promise.resolve(null),
             loadPlayerStats('random'),
             loadPlayerStats('cwl'),
+            regularTag ? loadClan('capitalraids', regularTag) : Promise.resolve(null),
         ]).then(async results => {
             if (controller.signal.aborted) return
             const currentWar = results[0].status === 'fulfilled' ? results[0].value as WarResponse | null : null
             const leagueGroup = results[1].status === 'fulfilled' ? results[1].value as WarResponse | null : null
+            const raidResponse = results[4].status === 'fulfilled' ? results[4].value as WarResponse | null : null
+            const raidSeason = Array.isArray(raidResponse?.items) ? raidResponse!.items![0] as Item : null
+            const raidStart = raidSeason ? timestamp(raidSeason.startTime) : null
+            const raidEnd = raidSeason ? timestamp(raidSeason.endTime) : null
+            const raidMembers = Array.isArray(raidSeason?.members) ? raidSeason!.members as Item[] : []
+            const raidMember = raidMembers.find(member => normalizePlayerTag(member.tag) === normalizePlayerTag(tag))
+            const today = new Date()
+            const raidDay = today.getDay()
+            if (raidSeason?.state === 'ongoing' && raidStart && raidEnd && Date.now() >= raidStart && Date.now() <= raidEnd && [5, 6, 0].includes(raidDay) && raidMember) {
+                const attacks = typeof raidMember.attacks === 'number' ? raidMember.attacks : 0
+                const total = (typeof raidMember.attackLimit === 'number' ? raidMember.attackLimit : 0) + (typeof raidMember.bonusAttackLimit === 'number' ? raidMember.bonusAttackLimit : 0)
+                setRaidStatus({ attacks, total })
+            } else setRaidStatus(null)
             const currentRegular = currentWar?.state === 'inWar' ? timestamp(currentWar.endTime) : null
             let currentLeagueEnd: number | null = null
             let activeLeagueWar: Item | null = null
@@ -236,7 +251,7 @@ export function ActivityPanel({ tag, clanTag, regularClanTag, leagueClanTag }: P
     }
 
     return <div className="profile-war-stats">
-        <div className="profile-war-timers">{timerItems.length ? timerItems.map(({ label, end }) => {
+        <div className="profile-war-timers">{raidStatus && <div className={`profile-war-timer raid-weekend ${raidStatus.attacks >= raidStatus.total ? 'done' : 'remaining'}`}><span>Raids de clan</span><strong>{raidStatus.attacks}/{raidStatus.total}</strong><span className="profile-war-attack-status"><i aria-hidden="true"/>{raidStatus.attacks >= raidStatus.total ? 'Terminés' : 'Attaques à faire'}</span></div>}{timerItems.length ? timerItems.map(({ label, end }) => {
             const status = label === 'GDC' ? attackStatus.regular : attackStatus.league
             return <div className="profile-war-timer" key={label}>
                 <img src={label === 'GDC' ? '/images/gdc.webp' : '/images/ldc.webp'} alt=""/>

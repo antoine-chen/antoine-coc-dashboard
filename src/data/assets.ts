@@ -34,7 +34,7 @@ const aliases: Record<string, string> = {
   poison: 'poison', seisme: 'earthquake', hate: 'haste', chauve_souris: 'bat',
 
   // Bâtiments
-  canon: 'cannon', tour_d_archers: 'archer_tower', mortier: 'mortar',
+  canon: 'cannon', canon_a_ricochet: 'ricochet_cannon', tour_multi_archeres: 'multi_archer_tower', tour_multi_equipee: 'multi_gear_tower', artillerie_infernale: 'inferno_artillery', tour_de_super_sorciers: 'super_wizard_tower', tour_artificiere: 'firecracker_tower', cracheur_de_feu: 'firespitter', tour_vengeuse: 'revenge_tower', tour_a_piques: 'spiky_tower', tour_runique: 'spell_tower', tour_d_archers: 'archer_tower', mortier: 'mortar',
   defense_antiaerienne: 'air_defense', tesla_camouflee: 'hidden_tesla',
   tour_de_sorciers: 'wizard_tower', tour_de_lenfer: 'inferno_tower', arc_x: 'x_bow',
   aigle_artilleur: 'eagle_artillery', catapulte_erratique: 'scattershot',
