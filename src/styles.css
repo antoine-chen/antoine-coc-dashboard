@@ -563,3 +563,26 @@ button:disabled { opacity: .6; cursor: wait; }
     .profile-quick-stats { justify-content: flex-start; }
     .profile-war-timers { justify-content: flex-start; }
 }
+
+/* Actions globales multi-comptes et sélection de suppression */
+.header-actions { flex-wrap: wrap; justify-content: flex-end; }
+.header-sync-button { min-height: 38px; }
+.clan-banner-avatar { padding: 3px; border: 1px solid #dfe3e5; border-radius: 12px; background: #e8ebed; }
+.spin { animation: coc-spin .9s linear infinite; }
+@keyframes coc-spin { to { transform: rotate(360deg); } }
+.account-delete-modal { width: min(100%, 470px); }
+.delete-account-list { display: flex; max-height: min(52vh, 390px); flex-direction: column; gap: 5px; overflow-y: auto; margin-top: 14px; }
+.delete-account-option { display: flex; min-height: 48px; align-items: center; gap: 10px; border: 1px solid #dfe3e5; border-radius: 9px; background: #f8f9f9; padding: 8px 10px; cursor: pointer; }
+.delete-account-option input { width: 16px; height: 16px; accent-color: #b98524; }
+.delete-account-option > img, .delete-account-avatar { width: 30px; height: 30px; flex: 0 0 30px; border-radius: 8px; object-fit: contain; }
+.delete-account-avatar { display: grid; place-items: center; background: #e4e8e9; color: #68737a; font-size: 12px; font-weight: 800; }
+.delete-account-option > span:not(.delete-account-avatar) { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 2px; }
+.delete-account-option strong { color: #3b4349; font-size: 12px; }
+.delete-account-option small { color: #879097; font-size: 10px; }
+.delete-account-select-all { justify-content: flex-start; background: #eceff0; }
+.delete-account-select-all small { margin-left: auto; }
+@media (max-width: 700px) {
+    .header-actions { width: 100%; justify-content: flex-start; }
+    .header-actions .btn-primary { flex: 1 1 100%; }
+    .header-sync-button { flex: 1 1 auto; }
+}
