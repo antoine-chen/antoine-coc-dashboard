@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { PlayerItemLevel, Upgrade, UpgradeCategory } from '../types'
 import { UPGRADE_CATALOG } from '../data/catalog'
-import { categoryFallback, upgradeImageCandidates } from '../data/assets'
+import { upgradeImageCandidates } from '../data/assets'
 import { findUpgradeGameInfo, hasGameDataEntry, loadGameData } from '../services/gameData'
 import type { GameDataFile, GameDataKind } from '../services/gameData'
 
@@ -10,14 +10,14 @@ type Props = { initial?: Upgrade | null; mode: 'worker' | 'laboratory'; townHall
 const WORKER_CATEGORIES: UpgradeCategory[] = ['building', 'hero']
 const LAB_CATEGORIES: UpgradeCategory[] = ['troop', 'spell', 'siege', 'brigade']
 
-function CatalogImage({ name, category, fallback }: { name: string; category: UpgradeCategory; fallback: string }) {
-  const candidates = [...upgradeImageCandidates(name, category), fallback]
+function CatalogImage({ name, category }: { name: string; category: UpgradeCategory }) {
+  const candidates = upgradeImageCandidates(name, category)
   const [loading, setLoading] = useState(true)
   const [imageIndex, setImageIndex] = useState(0)
-  const [failed, setFailed] = useState(false)
+  const [failed, setFailed] = useState(candidates.length === 0)
   return <span className="suggestion-image-wrap">
     {loading && !failed && <span className="image-spinner"/>}
-    {failed ? <span className="unknown-image">?</span> : <img src={candidates[Math.min(imageIndex, candidates.length - 1)]} alt="" onLoad={() => setLoading(false)} onError={() => { if (imageIndex < candidates.length - 1) setImageIndex(current => current + 1); else { setLoading(false); setFailed(true) } }} />}
+    {failed ? <span className="unknown-image">?</span> : <img src={candidates[imageIndex]} alt="" onLoad={() => setLoading(false)} onError={() => { if (imageIndex < candidates.length - 1) setImageIndex(current => current + 1); else { setLoading(false); setFailed(true) } }} />}
     </span>
 }
 
@@ -173,7 +173,6 @@ export function UpgradeForm({ initial, mode, townHallLevel, playerLevels = [], o
     onSave({ id: initial?.id ?? crypto.randomUUID(), name: item.name, category: item.category, levelFrom: selectedLevels.from, levelTo: selectedLevels.to, durationMinutes: minutes, startedAt: initial?.startedAt ?? now, endsAt: now + minutes * 60000, status: 'active', manualDuration: durationEdited })
   }
 
-  const fallback = mode === 'worker' ? '/images/unknown-building.svg' : '/images/unknown-lab.svg'
   return <form className="upgrade-form inline-upgrade-form compact-two-field-form" onSubmit={submit}>
     <div className="upgrade-two-fields">
       <div className="field upgrade-search-field">
@@ -182,13 +181,13 @@ export function UpgradeForm({ initial, mode, townHallLevel, playerLevels = [], o
           <input id={`upgrade-search-${mode}`} autoComplete="off" role="combobox" aria-expanded={open} aria-controls={`upgrade-options-${mode}`} value={search} onFocus={() => setOpen(true)} onChange={event => { setSearch(event.target.value); setSelected(null); setSelectedLevels({}); setOpen(true); setError('') }} placeholder={mode === 'worker' ? 'Rechercher un bâtiment…' : 'Rechercher une troupe, un sort…'} />
           <button type="button" className="search-select-toggle" aria-label="Afficher la liste" onClick={() => setOpen(value => !value)}><span>▾</span></button>
           {open && <div className="suggestion-list compact-suggestion-list" id={`upgrade-options-${mode}`} role="listbox">
-            <button type="button" className="not-found-option" onClick={() => { const name = mode === 'worker' ? 'Bâtiment non trouvé' : 'Élément de labo non trouvé'; setSearch(name); setSelected(mode === 'worker' ? 'building' : 'troop'); setSelectedLevels({}); setOpen(false); setError('') }}><img className="unknown-option-image" src={fallback} alt="?"/><span>{mode === 'worker' ? 'Bâtiment non trouvé' : 'Élément de labo non trouvé'}</span></button>
+            <button type="button" className="not-found-option" onClick={() => { const name = mode === 'worker' ? 'Bâtiment non trouvé' : 'Élément de labo non trouvé'; setSearch(name); setSelected(mode === 'worker' ? 'building' : 'troop'); setSelectedLevels({}); setOpen(false); setError('') }}><span className="unknown-image unknown-option-image">?</span><span>{mode === 'worker' ? 'Bâtiment non trouvé' : 'Élément de labo non trouvé'}</span></button>
             {suggestions.length ? <>{suggestions.slice(0, 40).map(item => {
               const known = getLevel(item.name, playerLevels, item.category)
               const info = known ? findUpgradeGameInfo(gameData[dataKind(item.category, item.name)], dataName(item.name, item.category), known.level) : null
               const max = known?.maxLevel ?? info?.maxLevel
               return <button type="button" className="upgrade-option" role="option" aria-selected={selected === item.category && search === item.name} key={`${item.category}-${item.name}`} onClick={() => { void selectItem(item) }}>
-                <span className="catalog-level-image"><CatalogImage name={item.name} category={item.category} fallback={categoryFallback(item.category, item.name) || fallback}/>{known ? <b>{known.level}/{max ?? '—'}</b> : null}</span><span className="upgrade-option-name">{item.name}</span>
+                <span className="catalog-level-image"><CatalogImage name={item.name} category={item.category}/>{known ? <b>{known.level}/{max ?? '—'}</b> : null}</span><span className="upgrade-option-name">{item.name}</span>
               </button>
             })}</> : <span>Aucun résultat. Essaie un autre nom.</span>}
 
@@ -201,3 +200,4 @@ export function UpgradeForm({ initial, mode, townHallLevel, playerLevels = [], o
     <div className="inline-form-actions"><button className="btn-primary" type="submit">{initial ? 'Enregistrer' : 'Démarrer'}</button><button className="btn" type="button" onClick={onCancel}>Fermer</button></div>
   </form>
 }
+

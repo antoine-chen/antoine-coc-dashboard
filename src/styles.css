@@ -613,3 +613,6 @@ button:disabled { opacity: .6; cursor: wait; }
 .worker-tile { transition:opacity .15s ease, transform .15s ease, background .15s ease, outline-color .15s ease; }
 
 .suggestion-list .upgrade-option > .catalog-level-image { flex:0 0 36px; width:36px; }
+
+/* Fallback texte quand aucune illustration ClashKing n'est disponible */
+.worker-image-fallback { width:46px; height:46px; margin:0 auto 4px; border-radius:10px; font-size:25px; }

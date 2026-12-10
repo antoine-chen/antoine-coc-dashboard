@@ -14,7 +14,7 @@ const aliases: Record<string, string> = {
   // Sorts : les variantes *_spell servent de repli pour les nouvelles icônes.
   sort_de_foudre:'lightning', guerison:'healing', rage:'rage', saut:'jump', gel:'freeze', clone:'clone', invisibilite:'invisibility', rappel:'recall', poison:'poison', seisme:'earthquake', precipitation:'haste', hate:'haste', sort_de_hate:'haste', sort_de_precipitation:'haste', squelettes:'skeleton', sort_squelettique:'skeleton', chauve_souris:'bat', surcroissance:'overgrowth', bucher:'overgrowth', resurrection:'revive', totem:'totem', sort_de_totem:'totem', floraison:'bloom', sort_de_floraison:'bloom', bloc_de_glace_squelettique:'ice_block', sort_heroique:'heroic_spell', bloc_de_glace:'ice_block', sort_bloc_de_glace:'ice_block',
   // Bâtiments et défenses
-  canon:'cannon', canon_a_ricochet:'ricochet_cannon', tour_multi_archeres:'multi_archer_tower', tour_multi_equipee:'multi_gear_tower', artillerie_infernale:'inferno_artillery', tour_de_super_sorciers:'super_wizard_tower', tour_artificiere:'firecracker_tower', cracheur_de_feu:'firespitter', tour_vengeuse:'revenge_tower', tour_a_piques:'spiky_tower', autel_des_gardiens:'guardian_shrine', sanctuaire_des_gardiens:'guardian_shrine', caserne_des_brigades:'squad_barracks', batiment_de_heros:'hero_hall', tour_runique:'spell_tower', tour_d_archers:'archer_tower', tour_darchers:'archer_tower', mortier:'mortar', defense_antiaerienne:'air_defense', tesla_camouflee:'hidden_tesla', tour_de_sorciers:'wizard_tower', tour_de_lenfer:'inferno_tower', arc_x:'x_bow', aigle_artilleur:'eagle_artillery', catapulte_erratique:'scattershot', monolithe:'monolith', rempart:'wall', hotel_de_ville:'town_hall', reserve_d_or:'gold_storage', reserve_dor:'gold_storage', reserve_delixir:'elixir_storage', reserve_delixir_noir:'dark_elixir_storage', mine_d_or:'gold_mine', mine_dor:'gold_mine', extracteur_delixir:'elixir_collector', foreuse_delixir_noir:'dark_elixir_drill', camp_militaire:'army_camp', caserne:'barracks', caserne_noire:'dark_barracks', usine_de_sorts:'spell_factory', usine_de_sorts_noirs:'dark_spell_factory', chateau_de_clan:'clan_castle', atelier:'workshop', forge:'forge', maison_des_animaux:'pet_house', tour_a_bombes:'bomb_tower', tour_de_bombardier:'bomb_tower', propulseur_d_air:'air_sweeper', propulseur_dair:'air_sweeper', cabane_d_ouvrier:'builder_hut', cabane_douvrier:'builder_hut',
+  canon:'cannon', canon_a_ricochet:'ricochet_cannon', tour_multi_archeres:'multi_archer_tower', tour_multi_equipee:'multi_gear_tower', artillerie_infernale:'inferno_artillery', tour_de_super_sorciers:'super_wizard_tower', tour_artificiere:'firecracker_tower', cracheur_de_feu:'firespitter', tour_vengeuse:'revenge_tower', tour_a_piques:'spiky_tower', autel_des_gardiens:'guardian_shrine', sanctuaire_des_gardiens:'guardian_shrine', caserne_des_brigades:'squad_barracks', batiment_de_heros:'hero_hall', tour_runique:'spell_tower', tour_d_archers:'archer_tower', tour_darchers:'archer_tower', mortier:'mortar', defense_antiaerienne:'air_defense', tesla_camouflee:'hidden_tesla', tour_de_sorciers:'wizard_tower', tour_de_lenfer:'inferno_tower', arc_x:'arc_x', aigle_artilleur:'eagle_artillery', catapulte_erratique:'scattershot', monolithe:'monolith', rempart:'wall', hotel_de_ville:'town_hall', reserve_d_or:'gold_storage', reserve_dor:'gold_storage', reserve_delixir:'elixir_storage', reserve_delixir_noir:'dark_elixir_storage', mine_d_or:'gold_mine', mine_dor:'gold_mine', extracteur_delixir:'elixir_collector', foreuse_delixir_noir:'dark_elixir_drill', camp_militaire:'army_camp', caserne:'barracks', caserne_noire:'dark_barracks', usine_de_sorts:'spell_factory', usine_de_sorts_noirs:'dark_spell_factory', chateau_de_clan:'clan_castle', atelier:'workshop', forge:'forge', maison_des_animaux:'pet_house', tour_a_bombes:'bomb_tower', tour_de_bombardier:'bomb_tower', propulseur_d_air:'air_sweeper', propulseur_dair:'air_sweeper', cabane_d_ouvrier:'builder_hut', cabane_douvrier:'builder_hut',
   // Pièges : les noms canoniques des assets peuvent être publiés dans /traps ou /buildings.
   bombe:'bomb', bombe_geante:'giant_bomb', bombe_aerienne:'air_bomb', mine_chercheuse:'seeking_air_mine', piege_a_ressort:'spring_trap', piege_squelettique:'skeleton_trap', cabane_de_gobelin:'goblin_trap', piege_tornade:'tornado_trap', bombe_giga:'giga_bomb',
   // Engins de siège
@@ -27,73 +27,61 @@ function slug(value: string) {
   return aliases[key] ?? key
 }
 export const ASSETS = {
-  app:'/icon.svg', townHall:'/images/categories/town-hall.svg', workers:'/images/helpers/builder.webp', labAssistant:'/images/helpers/lab-assistant.webp', clanBanner:'/images/clan-banner.webp', laboratory:'/images/categories/spell.svg',
+  app:'/icon.svg', workers:'/images/helpers/builder.webp', labAssistant:'/images/helpers/lab-assistant.webp', clanBanner:'/images/clan-banner.webp',
   boosts:{ builderPotion:'/images/boosts/builder-potion.webp', builderSnack:'/images/boosts/builder-snack.webp', builderHelper:'/images/boosts/builder-helper.webp', researchPotion:'/images/boosts/research-potion.webp', researchSnack:'/images/boosts/research-snack.webp', labHelper:'/images/boosts/lab-helper.webp' },
-  categories:{ building:'/images/categories/building.svg', hero:'/images/categories/hero.svg', troop:'/images/categories/troop.svg', spell:'/images/categories/spell.svg', siege:'/images/categories/siege.svg', brigade:'/images/categories/brigade.svg' },
 } as const
 const trapNames = new Set([
   'Bombe', 'Bombe géante', 'Bombe aérienne', 'Mine chercheuse', 'Piège à ressort',
   'Piège squelettique', 'Piège tornade', 'Bombe giga', 'Cabane de gobelin',
 ])
 
-export function categoryFallback(category: AssetCategory, name?: string): string {
-  if (category === 'building' && name && trapNames.has(name)) return '/images/categories/trap.svg'
-  const fallback: Record<AssetCategory, string> = {
-    building: '/images/categories/building.svg',
-    hero: '/images/categories/hero.svg',
-    troop: '/images/categories/troop.svg',
-    spell: '/images/categories/spell.svg',
-    siege: '/images/categories/siege.svg',
-    brigade: '/images/categories/brigade.svg',
-  }
-  return fallback[category]
-}
-
+// Aucun SVG de remplacement : si ClashKing ne fournit pas l'image, l'interface affiche « ? ».
 export function upgradeImageCandidates(name: string, category: AssetCategory): string[] {
-  if (name === 'Bâtiment non trouvé') return ['/images/unknown-building.svg']
-  if (name === 'Élément de labo non trouvé') return ['/images/unknown-lab.svg']
+  if (name === 'Bâtiment non trouvé' || name === 'Élément de labo non trouvé') return []
   const key = slug(name)
   let candidates: string[]
 
   if (category === 'spell') {
-    candidates = [
-      `${CDN}/spells/${key}.webp`,
-      `${CDN}/spells/${key}_spell.webp`,
-      `${CDN}/spells/${key}/icon.webp`,
-    ]
+    candidates = [`${CDN}/spells/${key}.webp`, `${CDN}/spells/${key}_spell.webp`, `${CDN}/spells/${key}/icon.webp`]
   } else if (category === 'hero') {
     candidates = [`${CDN}/heroes/${key}/icon.webp`, `${CDN}/heroes/${key}.webp`]
   } else if (category === 'brigade') {
-    // Les brigades récentes n'ont pas toujours leur propre illustration publiée :
-    // on tente d'abord l'asset de brigade, puis l'unité représentative.
     const representative: Record<string, string[]> = {
       pekka_titan_squad: ['pekka', 'electro_titan'],
       dragon_squad: ['dragon'],
       baby_dragon_squad: ['baby_dragon'],
     }
     candidates = [
-      `${CDN}/squads/${key}/icon.webp`, `${CDN}/troops/${key}/icon.webp`,
-      `${CDN}/squads/${key}.webp`, `${CDN}/troops/${key}.webp`,
+      `${CDN}/squads/${key}/icon.webp`, `${CDN}/squads/${key}.webp`,
+      `${CDN}/troops/${key}/icon.webp`, `${CDN}/troops/${key}.webp`,
       ...(representative[key] ?? []).flatMap(unit => [`${CDN}/troops/${unit}/icon.webp`, `${CDN}/troops/${unit}.webp`]),
     ]
   } else if (category === 'troop' || category === 'siege') {
     candidates = [`${CDN}/troops/${key}/icon.webp`, `${CDN}/troops/${key}.webp`]
   } else if (trapNames.has(name)) {
     candidates = [
-      `${CDN}/traps/home-village/${key}/level_1.webp`,
       `${CDN}/traps/${key}/icon.webp`, `${CDN}/traps/${key}.webp`,
-      `${CDN}/buildings/home-village/${key}/level_1.webp`,
-      `${CDN}/buildings/home-village/${key}/icon.webp`,
+      `${CDN}/traps/home-village/${key}/level_1.webp`,
+      `${CDN}/buildings/home-village/${key}/level_1.webp`, `${CDN}/buildings/home-village/${key}/icon.webp`,
     ]
   } else {
-    candidates = [
-      `${CDN}/buildings/home-village/${key}/level_1.webp`,
-      `${CDN}/buildings/home-village/${key}/icon.webp`,
-      `${CDN}/buildings/${key}/icon.webp`,
-      `${CDN}/buildings/${key}.webp`,
-    ]
+    // Les noms ClashKing conservent les tirets : x-bow, multi-archer_tower, multi-gear_tower.
+    const specialSlugs: Record<string, string[]> = {
+      forge: ['forge', 'blacksmith'],
+      blacksmith: ['blacksmith', 'forge'],
+      arc_x: ['x-bow', 'x_bow'],
+      x_bow: ['x-bow', 'x_bow'],
+      multi_archer_tower: ['multi-archer_tower', 'multi_archer_tower'],
+      multi_gear_tower: ['multi-gear_tower', 'multi_gear_tower'],
+    }
+    const variants = specialSlugs[key] ?? [key]
+    candidates = variants.flatMap(slugName => [
+      `${CDN}/buildings/home-village/${slugName}/level_1.webp`,
+      `${CDN}/buildings/home-village/${slugName}/icon.webp`,
+      `${CDN}/buildings/${slugName}/icon.webp`, `${CDN}/buildings/${slugName}.webp`,
+    ])
   }
-
-  return [...new Set([...candidates, categoryFallback(category, name)])]
+  return [...new Set(candidates)]
 }
 export function upgradeImage(name: string, category: AssetCategory): string { return upgradeImageCandidates(name, category)[0] }
+
