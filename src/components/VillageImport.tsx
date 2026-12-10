@@ -3,7 +3,7 @@ import type { ChangeEvent } from 'react'
 import type { PlayerItemLevel } from '../types'
 import { UPGRADE_CATALOG } from '../data/catalog'
 
-type Props = { onImport: (levels: PlayerItemLevel[]) => void }
+type Props = { expectedTag: string; onImport: (levels: PlayerItemLevel[]) => void }
 
 const BUILDING_DATA_IDS: Record<string, string> = {
     '1000000': 'Army Camp', '1000001': 'Town Hall', '1000002': 'Elixir Collector', '1000003': 'Elixir Storage',
@@ -20,6 +20,28 @@ const BUILDING_DATA_IDS: Record<string, string> = {
 const KNOWN_BUILDINGS = new Set([...Object.values(BUILDING_DATA_IDS), 'Squad Barracks', 'Spirit Launcher', 'Multi Gear Tower', 'Multi-Gear Tower', 'Multi-Archer Tower', 'Ricochet Cannon', 'Firespitter', 'Crafting Station', 'Builder Hut', "Builder's Hut", 'Firecracker Tower', 'Revenge Tower', 'Super Wizard Tower', 'Spiky Tower', 'Inferno Artillery', 'Bomb', 'Giant Bomb', 'Air Bomb', 'Seeking Air Mine', 'Spring Trap', 'Skeleton Trap', 'Tornado Trap', 'Giga Bomb', ...UPGRADE_CATALOG.filter(item => item.category === 'building').map(item => item.name)].map(fold))
 
 function fold(value: string) { return value.toLocaleLowerCase('fr').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '') }
+
+
+export function extractPlayerTag(value: unknown): string | null {
+    const playerTags: string[] = []
+    const contextualTags: string[] = []
+    const visit = (node: unknown, parentKey = '') => {
+        if (Array.isArray(node)) { node.forEach(item => visit(item, parentKey)); return }
+        if (!node || typeof node !== 'object') return
+        const record = node as Record<string, unknown>
+        for (const [childKey, child] of Object.entries(record)) {
+            if (typeof child === 'string' && /^#?[0289PYLQGRJCUV]{5,15}$/i.test(child.trim())) {
+                if (/^(playerTag|player_tag)$/i.test(childKey)) playerTags.push(child.trim().replace(/^#/, '').toUpperCase())
+                else if (/^tag$/i.test(childKey) && /^(player|profile|account|root)$/i.test(parentKey || 'root')) contextualTags.push(child.trim().replace(/^#/, '').toUpperCase())
+            }
+            visit(child, childKey)
+        }
+    }
+    visit(value)
+    const candidates = playerTags.length ? playerTags : contextualTags
+    const unique = [...new Set(candidates)]
+    return unique.length === 1 ? unique[0] : null
+}
 
 export function extractBuildingLevels(value: unknown): PlayerItemLevel[] {
     const found: PlayerItemLevel[] = []
@@ -46,32 +68,34 @@ export function extractBuildingLevels(value: unknown): PlayerItemLevel[] {
     return [...new Map(found.map(item => [fold(item.name), item])).values()]
 }
 
-export function VillageImport({ onImport }: Props) {
+export function VillageImport({ expectedTag, onImport }: Props) {
     const [raw, setRaw] = useState('')
     const [message, setMessage] = useState('')
     const apply = (text: string) => {
         try {
             const parsed = JSON.parse(text) as unknown
+            const jsonTag = extractPlayerTag(parsed)
+            const normalizedExpected = expectedTag.trim().replace(/^#/, '').replace(/\s+/g, '').toUpperCase()
+            if (jsonTag && jsonTag !== normalizedExpected) throw new Error(`Ce JSON appartient au joueur #${jsonTag}, pas au compte #${normalizedExpected}. Aucun changement effectué.`)
+            if (!jsonTag && !window.confirm('Le JSON ne contient pas de TAG de joueur identifiable. Vérifie que tu as bien exporté le village du compte actuellement ouvert. Continuer quand même ?')) return
             const levels = extractBuildingLevels(parsed)
             if (!levels.length) throw new Error('Aucun niveau de bâtiment reconnu. Vérifie que tu as copié l’export JSON du village depuis le jeu.')
             onImport(levels)
-            setMessage(`${levels.length} bâtiments reconnus. Import effectué sur cet appareil.`)
+            setMessage(`${levels.length} niveaux de bâtiments importés${jsonTag ? ` pour #${jsonTag}` : ''}. Les ouvriers et le laboratoire restent gérés par le dashboard.`)
         } catch (error) {
             setMessage(error instanceof Error ? error.message : 'JSON invalide.')
         }
     }
     const onFile = async (event: ChangeEvent<HTMLInputElement>) => {
-        const file = event.currentTarget.files?.[0]
+        const input = event.currentTarget
+        const file = input.files?.[0]
         if (!file) return
-        const text = await file.text()
-        setRaw(text)
-        apply(text)
-        event.currentTarget.value = ''
+        try { const text = await file.text(); setRaw(text); apply(text) } catch { setMessage('Impossible de lire ce fichier JSON.') } finally { input.value = '' }
     }
     return <section className="village-import-field">
         <label className="field"><span>Importer les niveaux du village (export JSON)</span><textarea rows={3} value={raw} onChange={event => setRaw(event.target.value)} placeholder="Colle ici le JSON copié dans Clash of Clans…" /></label>
         <div className="village-import-actions"><button className="btn btn-small" type="button" disabled={!raw.trim()} onClick={() => apply(raw)}>Importer le JSON</button><label className="btn btn-small village-file-button">Choisir un fichier JSON<input type="file" accept=".json,application/json" onChange={onFile}/></label></div>
         {message && <p className="helper-text" role="status">{message}</p>}
-        <p className="helper-text">Dans le jeu : Paramètres → Plus de paramètres → Exporter les données du village. Le JSON est lu dans ton navigateur et n’est pas envoyé à un service externe.</p>
+        <p className="helper-text">Dans le jeu : Paramètres → Plus de paramètres → Exporter les données du village. Le JSON est lu dans ton navigateur et n’est pas envoyé à un service externe. Si le TAG est présent dans le fichier, il est vérifié avant import.</p>
     </section>
 }

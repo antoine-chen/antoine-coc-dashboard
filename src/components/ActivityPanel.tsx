@@ -3,7 +3,7 @@ import { Timer } from 'lucide-react'
 import { formatAttackDuration, formatRemaining } from '../utils/time'
 
 type Item = Record<string, unknown>
-type Props = { tag: string; clanTag?: string | null; regularClanTag?: string | null; leagueClanTag?: string | null }
+type Props = { tag: string; clanTag?: string | null; regularClanTag?: string | null; leagueClanTag?: string | null; compact?: boolean }
 type WarStats = { played: number; wins: number; draws: number; defeats: number; attacks: number; successfulAttacks: number; triples: number; wars: Item[] }
 const emptyStats = (): WarStats => ({ played: 0, wins: 0, draws: 0, defeats: 0, attacks: 0, successfulAttacks: 0, triples: 0, wars: [] })
 type WarResponse = Item & { items?: Item[]; error?: string }
@@ -81,7 +81,7 @@ function playerAttackStatus(war: Item | null, playerTag: string, attacksPerMembe
     return attacks >= attacksPerMember ? 'done' : 'remaining'
 }
 
-export function ActivityPanel({ tag, clanTag, regularClanTag, leagueClanTag }: Props) {
+export function ActivityPanel({ tag, clanTag, regularClanTag, leagueClanTag, compact = false }: Props) {
     const [clock, setClock] = useState(Date.now())
     const [timers, setTimers] = useState<{ regular: number | null; league: number | null }>({ regular: null, league: null })
     const [attackStatus, setAttackStatus] = useState<{ regular: AttackStatus; league: AttackStatus }>({ regular: 'unknown', league: 'unknown' })
@@ -255,6 +255,8 @@ export function ActivityPanel({ tag, clanTag, regularClanTag, leagueClanTag }: P
             </div>}
         </div>
     }
+
+    if (compact) return <div className="profile-war-stats profile-war-compact"><div className="profile-war-timers">{timerItems.length ? timerItems.map(({ label, end }) => { const status = label === 'GDC' ? attackStatus.regular : attackStatus.league; return <div className="profile-war-timer" key={label}><img src={label === 'GDC' ? '/images/gdc.webp' : '/images/ldc.webp'} alt=""/><span>{label}</span><strong>{formatRemaining(end)}</strong><span className={`profile-war-attack-status ${status}`}><i aria-hidden="true"/>{status === 'done' ? 'Terminées' : status === 'remaining' ? 'Attaques restantes' : 'Attaques —'}</span></div> }) : <div className="profile-war-timer muted"><Timer size={14}/><span>{loading ? 'Guerres en chargement…' : 'Aucune GDC / LDC en cours'}</span></div>}</div></div>
 
     return <div className="profile-war-stats">
         <div className="profile-war-timers">{raidStatus && <div className={`profile-war-timer raid-weekend ${raidStatus.attacks >= raidStatus.total ? 'done' : 'remaining'}`}><span>Raids de clan</span><strong>{raidStatus.attacks}/{raidStatus.total}</strong><span className="profile-war-attack-status"><i aria-hidden="true"/>{raidStatus.attacks >= raidStatus.total ? 'Terminés' : 'Attaques à faire'}</span></div>}{timerItems.length ? timerItems.map(({ label, end }) => {

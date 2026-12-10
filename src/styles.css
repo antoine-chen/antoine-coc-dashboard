@@ -522,3 +522,36 @@ button:disabled { opacity: .6; cursor: wait; }
 .village-file-button input { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; }
 
 .activity-background-runner { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); pointer-events:none; opacity:0; }
+
+/* Ajustements UX : hiérarchie du profil, réorganisation et gestion des comptes. */
+.account-title-wrap .collapsed-war-info { display:flex; flex-wrap:wrap; gap:7px 14px; margin-top:2px; }
+.collapsed-war-info span { display:inline-flex; align-items:center; gap:5px; }
+.collapsed-war-info img { width:15px; height:15px; object-fit:contain; }
+.townhall-avatar { padding:3px; background:#eef0f1; }
+.worker-tile[draggable="true"] { cursor:grab; transition:transform .18s ease, box-shadow .18s ease, border-color .18s ease; }
+.worker-tile[draggable="true"]:active { cursor:grabbing; }
+.worker-tile[draggable="true"]:hover { border-color:#c5cdd1; box-shadow:0 5px 16px #202a3212; transform:translateY(-2px); }
+.helper-cancel { margin-top:5px; }
+.not-found-option { order:-1; border:1px dashed #cbd1d4 !important; background:#f4f6f6 !important; }
+.not-found-option .unknown-option-image { width:28px; height:28px; }
+.delete-account-list { display:grid; gap:7px; max-height:310px; overflow:auto; margin:14px 0; }
+.delete-account-list label { display:flex; align-items:center; gap:10px; padding:10px 12px; border:1px solid #e1e5e7; border-radius:9px; cursor:pointer; }
+.delete-account-list label span { display:flex; flex-direction:column; gap:2px; }
+.delete-account-list small { color:#7a858c; font-size:11px; }
+.profile-summary { background:linear-gradient(145deg,#fbfcfc,#f2f5f5); }
+.profile-first-row { align-items:stretch; flex-direction:column; gap:13px; }
+.profile-first-row .profile-main { display:flex; align-items:center; gap:15px; width:100%; }
+.profile-first-row .profile-quick-stats { width:100%; justify-content:space-between; padding-top:11px; border-top:1px solid #e1e5e6; }
+.profile-townhall { min-width:90px; min-height:90px; display:flex; flex-direction:column; align-items:center; justify-content:center; border-radius:12px; background:#fff; }
+.profile-townhall img { width:64px; height:64px; object-fit:contain; }
+.profile-townhall strong { font-size:12px; }
+@media (prefers-reduced-motion: reduce) { .worker-tile[draggable="true"] { transition:none; } }
+.collapsed-war-panel { padding:0 18px 12px 77px; }
+.profile-war-compact .profile-war-timers { display:flex; flex-wrap:wrap; gap:7px; }
+.profile-war-compact .profile-war-timer { display:flex; align-items:center; gap:6px; min-height:29px; padding:5px 8px; border:1px solid #e1e5e7; border-radius:8px; background:#f8f9f9; font-size:10px; }
+.profile-war-compact .profile-war-timer img { width:16px; height:16px; object-fit:contain; }
+.profile-war-compact .profile-war-timer strong { font-variant-numeric:tabular-nums; }
+.profile-war-compact .profile-war-attack-status { font-size:9px; }
+@media (max-width:640px) { .collapsed-war-panel { padding:0 10px 10px; } }
+.worker-tile.worker-dragging { opacity:.48; transform:scale(.97); }
+.worker-tile.worker-drop-target { border:2px dashed #7b929c; background:#edf2f3; transform:scale(1.025); }

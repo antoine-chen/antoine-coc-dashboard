@@ -36,6 +36,8 @@ export async function fetchPlayerProfile(tag: string): Promise<PlayerProfile> {
   }
 
   const player = payload as SupercellPlayer
+  const returnedTag = player.tag.trim().replace(/^#/, '').replace(/\s+/g, '').toUpperCase()
+  if (returnedTag !== normalized) throw new Error(`Supercell a renvoyé le joueur #${returnedTag}, alors que le compte demandé est #${normalized}.`)
   return {
     name: player.name,
     tag: player.tag,

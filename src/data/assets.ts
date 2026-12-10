@@ -18,20 +18,20 @@ const aliases: Record<string, string> = {
   dragon: 'dragon', pekka: 'pekka', bebe_dragon: 'baby_dragon', mineur: 'miner',
   dragon_electrique: 'electro_dragon', electro_dragon: 'electro_dragon', yeti: 'yeti',
   chevaucheur_de_cochon: 'hog_rider', valkyrie: 'valkyrie', golem: 'golem',
-  sorciere: 'witch', chien_de_lave: 'lava_hound', bowler: 'bowler',
-  golem_de_glace: 'ice_golem', chasseur_de_tetes: 'headhunter',
-  titanide_electrique: 'electro_titan', dragon_rider: 'dragon_rider',
+  sorciere: 'witch', molosse_de_lave: 'lava_hound', chien_de_lave: 'lava_hound', bowler: 'bowler',
+  golem_de_glace: 'ice_golem', gargouille: 'minion', chasseur_de_tetes: 'headhunter',
+  electro_titanide: 'electro_titan', titanide_electrique: 'electro_titan', dragon_rider: 'dragon_rider', lanceur: 'thrower', golem_meteorique: 'meteor_golem', sorciere_des_ruines: 'ruin_witch', rubble_riser: 'rubble_riser', fournaise: 'furnace',
   apprentie_gardienne: 'apprentice_warden', lancier: 'root_rider',
 
   // Héros
   roi_des_barbares: 'barbarian_king', reine_des_archers: 'archer_queen',
   gardien_eternel: 'grand_warden', championne_royale: 'royal_champion',
-  prince_gargouille: 'minion_prince',
+  prince_gargouille: 'minion_prince', duc_draconique: 'dragon_duke',
 
   // Sorts
-  eclair: 'lightning', guerison: 'healing', rage: 'rage', saut: 'jump',
+  sort_de_foudre: 'lightning', eclair: 'lightning', guerison: 'healing', rage: 'rage', saut: 'jump',
   gel: 'freeze', clone: 'clone', invisibilite: 'invisibility', rappel: 'recall',
-  poison: 'poison', seisme: 'earthquake', hate: 'haste', chauve_souris: 'bat',
+  poison: 'poison', seisme: 'earthquake', sort_de_hate: 'haste', hate: 'haste', chauve_souris: 'bat', bucher: 'overgrowth', sort_heroique: 'heroic_spell', sort_de_floraison: 'bloom', sort_de_totem: 'totem', sort_bloc_de_glace: 'ice_block', sort_squelettique: 'skeleton',
 
   // Bâtiments
   canon: 'cannon', canon_a_ricochet: 'ricochet_cannon', tour_multi_archeres: 'multi_archer_tower', tour_multi_equipee: 'multi_gear_tower', artillerie_infernale: 'inferno_artillery', tour_de_super_sorciers: 'super_wizard_tower', tour_artificiere: 'firecracker_tower', cracheur_de_feu: 'firespitter', tour_vengeuse: 'revenge_tower', tour_a_piques: 'spiky_tower', sanctuaire_des_gardiens: 'guardian_shrine', caserne_des_brigades: 'squad_barracks', salle_des_heros: 'hero_hall', tour_runique: 'spell_tower', tour_d_archers: 'archer_tower', mortier: 'mortar',
@@ -50,9 +50,9 @@ const aliases: Record<string, string> = {
   propulseur_d_air: 'air_sweeper',
 
   // Engins de siège
-  belier_de_combat: 'battle_ram', dirigeable_de_combat: 'battle_blimp',
+  demolisseur: 'wall_wrecker', belier_de_combat: 'battle_ram', dirigeable_de_combat: 'battle_blimp', broyeur_de_pierres: 'stone_slammer',
   lance_buches: 'log_launcher', casernes_de_siege: 'siege_barracks',
-  broyeur_de_pierres: 'stone_slammer', foreuse_de_combat: 'flame_flinger',
+  catapulte_d_esprits: 'flame_flinger', foreuse_de_combat: 'battle_drill', lance_troupes: 'troop_launcher', fourgon_celeste: 'sky_wagon',
 }
 
 function slug(value: string): string {
@@ -109,7 +109,7 @@ export function upgradeImage(name: string, category: AssetCategory): string {
     case 'hero':
       return `${CDN}/heroes/${key}/icon.webp`
     case 'siege':
-      return `${CDN}/siege-machines/${key}/icon.webp`
+      return `${CDN}/troops/${key}/icon.webp`
     case 'building':
     default:
       return `${CDN}/buildings/home-village/${key}/level_1.webp`
