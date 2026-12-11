@@ -1107,3 +1107,12 @@ button:disabled { opacity: .6; cursor: wait; }
     .upgrade-helper-assignment { gap:8px; padding:8px; }
     .upgrade-helper-assignment > img { width:32px; height:32px; flex-basis:32px; }
 }
+
+.notification-settings-block { border:1px solid #dfe4e1; border-radius:11px; background:#fff; padding:13px; display:flex; flex-direction:column; gap:10px; }
+.notification-setting-toggle { display:flex; align-items:center; gap:9px; color:#354047; font-size:13px; font-weight:600; }
+.notification-setting-toggle input { accent-color:#b58a35; width:16px; height:16px; }
+.notification-setting-options { display:grid; gap:10px; padding:11px; border-radius:9px; background:#f6f8f7; }
+.notification-setting-options[aria-disabled="true"] { opacity:.58; }
+.notification-setting-options .field select:disabled { opacity:.55; }
+.notification-setting-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
+@media (max-width:480px) { .notification-setting-grid { grid-template-columns:1fr 1fr; } }

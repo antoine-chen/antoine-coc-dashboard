@@ -8,7 +8,7 @@ Le serveur Vite démarre aussi les routes du dossier `api/` grâce au middleware
 
 ```bash
 npm install
-cp ..env.example .env.local
+cp ...env.example .env.local
 # Renseigner SUPERCELL_API_TOKEN dans .env.local si tu veux synchroniser les profils
 npm run dev
 ```

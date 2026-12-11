@@ -41,9 +41,14 @@ export interface Upgrade {
 
 export interface TimedBoost { id: string; name: string; kind: 'builder-potion' | 'builder-snack' | 'builder-helper' | 'lab-potion' | 'lab-snack' | 'lab-helper'; group?: 'worker' | 'lab'; multiplier?: number; startedAt: number; endsAt: number }
 
+export interface UpgradeNotificationSettings { enabled: boolean; beforeEnabled: boolean; beforeMinutes: number; endEnabled: boolean; remindersEnabled: boolean; reminderCount: number; reminderIntervalMinutes: number }
+
+export const DEFAULT_NOTIFICATION_SETTINGS: UpgradeNotificationSettings = { enabled: false, beforeEnabled: true, beforeMinutes: 15, endEnabled: true, remindersEnabled: true, reminderCount: 5, reminderIntervalMinutes: 5 }
+
 export interface Account {
   id: string
   profile: PlayerProfile
+  notifications?: UpgradeNotificationSettings
   workerCount: number
   workers: (Upgrade | null)[]
   laboratory: Upgrade | null

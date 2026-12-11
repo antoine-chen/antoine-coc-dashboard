@@ -3,6 +3,7 @@ import type { Account, PlayerProfile } from '../types'
 export const createAccount = (profile: PlayerProfile): Account => ({
   id: crypto.randomUUID(),
   profile,
+  notifications: { enabled: false, beforeEnabled: true, beforeMinutes: 15, endEnabled: true, remindersEnabled: true, reminderCount: 5, reminderIntervalMinutes: 5 },
   workerCount: 6,
   workers: Array.from({ length: 6 }, () => null),
   laboratory: null,

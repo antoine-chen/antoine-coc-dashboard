@@ -46,7 +46,7 @@ notepad .env.local
 **macOS / Linux :**
 
 ```bash
-cp ..env.example .env.local
+cp ...env.example .env.local
 nano .env.local
 ```
 
