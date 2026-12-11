@@ -2,32 +2,40 @@
 
 Application React + TypeScript + Vite, avec stockage local IndexedDB.
 
-## Développement
+## Développement local
+
+Le serveur Vite démarre aussi les routes du dossier `api/` grâce au middleware défini dans `vite.config.ts`.
 
 ```bash
 npm install
+cp ..env.example .env.local
+# Renseigner SUPERCELL_API_TOKEN dans .env.local si tu veux synchroniser les profils
 npm run dev
 ```
 
-## API Supercell (profil joueur)
+Ouvre l'adresse affichée par Vite, généralement `http://localhost:5173`.
 
-La clé Supercell ne doit jamais être placée dans le code React ni dans une variable `VITE_*`.
+**Configuration détaillée :** consulte [`README_LOCAL.md`](./README_LOCAL.md) pour les commandes Windows/macOS/Linux, la configuration de la clé, les tests de compilation et le dépannage.
 
-1. Crée une clé API depuis le portail développeur Clash of Clans.
-2. Dans Vercel : Project → Settings → Environment Variables, ajoute `SUPERCELL_API_TOKEN` avec la clé.
-3. Redéploie le projet.
+## Clé API Supercell et sécurité
 
-Le endpoint serveur `api/player.ts` appelle l'API officielle et renvoie uniquement les données publiques du joueur. Supercell contrôle également l'adresse IP autorisée pour la clé : si Vercel renvoie une erreur 403, vérifie la liste d'IP autorisées dans le portail Supercell et la configuration réseau de l'hébergement.
+La clé doit rester côté serveur. Ne la place jamais dans un fichier React/TypeScript, dans le dépôt Git, ni dans une variable `VITE_*`.
 
-Pour tester l'endpoint localement, utilise `vercel dev` après avoir installé la CLI Vercel et défini `SUPERCELL_API_TOKEN` dans ton environnement. `npm run dev` seul lance Vite et ne démarre pas le dossier `api/`.
+- **En local :** utilise uniquement `SUPERCELL_API_TOKEN` dans `.env.local`.
+- **Sur Vercel :** configure `SUPERCELL_API_TOKEN` dans Project → Settings → Environment Variables, puis redéploie.
+- Le fichier `.gitignore` ignore `.env.local` et les autres fichiers `.env.*`, tout en autorisant `.env.example` qui ne contient aucun secret.
+
+Les routes serveur `api/player.ts` et `api/clan-activity.ts` lisent la clé via `process.env.SUPERCELL_API_TOKEN`. Le navigateur appelle les routes `/api/...` et ne reçoit jamais la clé.
+
+Supercell contrôle également l'adresse IP autorisée pour la clé. En cas d'erreur 403, vérifie les IP autorisées dans le portail développeur Supercell et la configuration réseau de l'hébergement.
 
 ## Images
 
-Dépose les images dans `public/images/`. Les chemins sont centralisés dans `src/data/assets.ts`. Voir `public/images/README.md` pour les noms attendus.
+Dépose les images dans `public/images/`. Les chemins sont centralisés dans `src/data/assets.ts`. Voir `README_images.md` pour les noms attendus et les règles de remplacement.
 
 ## Données
 
-Les comptes, ouvriers et améliorations sont stockés localement dans IndexedDB. L'export/import JSON reste disponible. Les données ne sont pas envoyées à un serveur, à l'exception du TAG envoyé au endpoint serveur pour demander le profil public Supercell.
+Les comptes, ouvriers et améliorations sont stockés localement dans IndexedDB. Les données ne sont pas envoyées à un serveur, à l'exception des tags de joueurs/clans nécessaires aux routes API pour récupérer les données publiques demandées.
 
 ## Données de progression Clash of Clans
 
