@@ -940,3 +940,170 @@ button:disabled { opacity: .6; cursor: wait; }
     .workers-heading-title { gap: 6px; }
     .workers-heading-copy h3 { font-size: 14px; }
 }
+
+
+/* Refonte de la gestion des ouvriers et du laboratoire */
+.workers-heading { display:grid; grid-template-columns:minmax(210px, .8fr) minmax(0, 1.6fr); align-items:center; gap:16px; }
+.workers-title-row { min-width:0; }
+.heading-boosts { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; width:100%; }
+.heading-boosts .mini-boost-card { min-width:0; }
+.worker-tile[role="button"] { cursor:pointer; transition:transform .16s ease,border-color .16s ease,box-shadow .16s ease; }
+.worker-tile[role="button"]:hover { transform:translateY(-2px); border-color:#b9c9c1; box-shadow:0 6px 16px rgba(34,48,42,.08); }
+.upgrade-management-modal { width:min(1120px,calc(100vw - 36px)); max-height:calc(100vh - 34px); overflow:auto; padding:26px; }
+.upgrade-management-modal .modal-heading { margin-bottom:22px; }
+.upgrade-management-modal .modal-heading .eyebrow { margin:0 0 7px; color:#a17a28; font-size:11px; font-weight:850; letter-spacing:.14em; }
+.upgrade-management-modal .modal-heading h2 { font-size:25px; }
+.upgrade-workspace { display:grid; grid-template-columns:minmax(280px,.9fr) minmax(350px,1.1fr); gap:18px; align-items:stretch; }
+.upgrade-catalog-sidebar { display:flex; min-height:480px; flex-direction:column; gap:12px; padding:16px; border:1px solid #e0e5e5; border-radius:15px; background:#f7f9f8; }
+.upgrade-catalog-heading { display:flex; flex-direction:column; gap:3px; }
+.upgrade-catalog-heading strong { color:#35413c; font-size:14px; }
+.upgrade-catalog-heading small { color:#84908a; font-size:11px; }
+.upgrade-catalog-sidebar .field input { width:100%; min-height:42px; border:1px solid #dce3df; border-radius:10px; background:#fff; padding:0 12px; }
+.upgrade-catalog-list { position:static; display:flex; max-height:390px; flex:1; gap:4px; border:0; border-radius:10px; background:transparent; box-shadow:none; padding:0 4px 0 0; }
+.upgrade-catalog-list .upgrade-option { display:flex; min-height:54px; align-items:center; gap:10px; border:1px solid transparent; border-radius:9px; padding:6px 9px; }
+.upgrade-catalog-list .upgrade-option:hover,.upgrade-catalog-list .upgrade-option.selected { border-color:#c8d9ce; background:#eaf2ed; }
+.upgrade-catalog-list .upgrade-option-name { font-size:12px; font-weight:700; }
+.upgrade-catalog-list .catalog-level-image { display:flex; width:38px; height:38px; flex:0 0 38px; align-items:center; justify-content:center; }
+.upgrade-catalog-list .suggestion-image-wrap { width:34px; height:34px; }
+.upgrade-selection-panel { display:flex; flex-direction:column; gap:18px; padding:20px; border:1px solid #e0e5e5; border-radius:15px; background:#fff; }
+.upgrade-selection-preview { display:flex; min-height:112px; align-items:center; gap:16px; padding:15px; border-radius:12px; background:linear-gradient(135deg,#f4f6f5,#edf2ef); }
+.upgrade-selection-preview > .suggestion-image-wrap,.upgrade-selection-preview > .unknown-image { display:grid; width:82px; height:82px; flex:0 0 82px; place-items:center; }
+.upgrade-selection-preview img { width:78px; height:78px; object-fit:contain; }
+.upgrade-selection-preview small { color:#8a9690; font-size:10px; font-weight:800; letter-spacing:.1em; text-transform:uppercase; }
+.upgrade-selection-preview h3 { margin:5px 0; color:#303a35; font-size:19px; }
+.upgrade-selection-preview span { color:#7a8780; font-size:11px; }
+.upgrade-selection-panel .duration-field { display:flex; flex-direction:column; gap:7px; }
+.upgrade-selection-panel .duration-field span { color:#56625b; font-size:12px; font-weight:750; }
+.upgrade-selection-panel .duration-field input { min-height:45px; border:1px solid #dce3df; border-radius:10px; padding:0 12px; }
+.upgrade-duration-hint { margin:0; color:#8a9690; font-size:11px; }
+.upgrade-selection-panel .inline-form-actions { display:flex; gap:9px; margin-top:auto; }
+.upgrade-active-layout { display:flex; flex-direction:column; gap:17px; }
+.upgrade-active-summary { display:flex; align-items:center; gap:22px; padding:22px; border:1px solid #e0e6e2; border-radius:15px; background:linear-gradient(135deg,#f8faf8,#edf2ef); }
+.upgrade-active-image { width:112px; height:112px; object-fit:contain; flex:0 0 112px; }
+.upgrade-active-info { display:flex; min-width:0; flex-direction:column; gap:5px; }
+.upgrade-state-label { color:#9b762d; font-size:10px; font-weight:850; letter-spacing:.12em; }
+.upgrade-active-info h3 { margin:0; color:#303a35; font-size:22px; }
+.upgrade-active-info small { color:#7d8982; font-size:12px; }
+.upgrade-active-timer { margin-top:5px; color:#986d20; font-size:24px; font-variant-numeric:tabular-nums; }
+.upgrade-active-actions { display:flex; flex-wrap:wrap; gap:9px; }
+.upgrade-edit-details { border:1px solid #e0e5e2; border-radius:12px; padding:13px 15px; }
+.upgrade-edit-details summary { color:#526057; cursor:pointer; font-size:12px; font-weight:750; }
+.upgrade-edit-details[open] { padding-bottom:18px; }
+.upgrade-edit-details .upgrade-workspace { margin-top:14px; }
+.helper-status-panel { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:18px; padding:13px 15px; border:1px solid #e1e7e3; border-radius:12px; background:#f6f8f6; }
+.helper-status-panel > div { display:flex; flex-direction:column; gap:4px; }
+.helper-status-panel strong { color:#435048; font-size:12px; }
+.helper-status-panel small { color:#87928b; font-size:11px; }
+@media(max-width:850px) {
+    .workers-heading { grid-template-columns:1fr; gap:10px; }
+    .upgrade-management-modal { width:min(720px,calc(100vw - 22px)); padding:18px; }
+    .upgrade-workspace { grid-template-columns:1fr; }
+    .upgrade-catalog-sidebar { min-height:280px; }
+    .upgrade-catalog-list { max-height:230px; }
+}
+@media(max-width:560px) {
+    .heading-boosts { grid-template-columns:1fr; }
+    .upgrade-management-modal { max-height:calc(100vh - 16px); padding:14px; }
+    .upgrade-active-summary { align-items:flex-start; gap:12px; padding:14px; }
+    .upgrade-active-image { width:76px; height:76px; flex-basis:76px; }
+    .upgrade-active-info h3 { font-size:17px; }
+    .upgrade-active-timer { font-size:20px; }
+    .upgrade-active-actions { flex-direction:column; }
+    .upgrade-active-actions button { width:100%; justify-content:center; }
+    .helper-status-panel { align-items:flex-start; flex-direction:column; }
+}
+
+
+/* Refonte des onglets de gestion des ouvriers et du catalogue d'améliorations. */
+.upgrade-management-modal {
+    width:min(1120px, calc(100vw - 36px));
+    max-height:calc(100dvh - 34px);
+    overflow-y:auto;
+    scrollbar-width:none;
+    -ms-overflow-style:none;
+}
+.upgrade-management-modal::-webkit-scrollbar,
+.upgrade-catalog-list::-webkit-scrollbar { display:none; width:0; height:0; }
+.upgrade-modal-topbar { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:18px; }
+.worker-modal-tabs { display:flex; flex:1; min-width:0; flex-wrap:wrap; gap:8px; }
+.worker-modal-tab {
+    display:flex; min-width:112px; flex:1 1 112px; flex-direction:column; align-items:flex-start; gap:4px;
+    border:1px solid #dfe5e1; border-radius:12px; background:#f7f9f7; padding:10px 13px;
+    color:#47534c; cursor:pointer; transition:background .16s,border-color .16s,transform .16s;
+}
+.worker-modal-tab:hover { border-color:#c5d6ca; transform:translateY(-1px); }
+.worker-modal-tab.active { border-color:#a9c5b2; background:#e9f2ec; box-shadow:inset 0 0 0 1px #d3e3d8; }
+.worker-modal-tab span { font-size:12px; font-weight:800; }
+.worker-modal-tab small { color:#839087; font-size:10px; }
+.worker-modal-tab.active small { color:#4f795e; }
+.lab-modal-title { display:flex; align-items:center; gap:10px; color:#52645a; font-size:18px; }
+.upgrade-workspace { grid-template-columns:minmax(290px,.92fr) minmax(390px,1.08fr); gap:16px; }
+.upgrade-catalog-sidebar { min-height:560px; }
+.upgrade-category-filters { display:flex; flex-wrap:wrap; gap:6px; margin-top:-3px; }
+.upgrade-category-filters button {
+    border:1px solid #e0e6e2; border-radius:999px; background:#fff; padding:6px 10px;
+    color:#738078; font-size:10px; font-weight:750; cursor:pointer; transition:all .15s;
+}
+.upgrade-category-filters button:hover { border-color:#c7d9cd; color:#4e6d59; }
+.upgrade-category-filters button.active { border-color:#b6cfbf; background:#eaf3ed; color:#42664e; }
+.upgrade-catalog-list { overflow-y:auto; scrollbar-width:none; -ms-overflow-style:none; }
+.upgrade-selection-panel { min-height:560px; }
+@media(max-width:850px) {
+    .upgrade-management-modal { width:calc(100vw - 20px); max-height:calc(100dvh - 20px); padding:16px; }
+    .upgrade-workspace { grid-template-columns:1fr; }
+    .upgrade-catalog-sidebar { min-height:300px; }
+    .upgrade-catalog-list { max-height:270px; }
+    .upgrade-selection-panel { min-height:360px; }
+    .worker-modal-tab { min-width:calc(33.333% - 6px); flex-basis:calc(33.333% - 6px); }
+}
+@media(max-width:520px) {
+    .worker-modal-tabs { gap:5px; }
+    .worker-modal-tab { min-width:calc(50% - 4px); flex-basis:calc(50% - 4px); padding:8px 9px; }
+    .upgrade-category-filters { gap:5px; }
+    .upgrade-category-filters button { padding:6px 8px; }
+}
+
+
+/* Carte compacte de l'apprenti affecté à une amélioration. */
+.upgrade-helper-assignment {
+    display:flex;
+    align-items:center;
+    gap:10px;
+    width:100%;
+    min-width:0;
+    margin:12px 0;
+    padding:9px 12px;
+    border:1px solid #dfe7e2;
+    border-radius:10px;
+    background:#f6f9f7;
+}
+.upgrade-helper-assignment > img {
+    display:block;
+    width:38px;
+    height:38px;
+    flex:0 0 38px;
+    object-fit:contain;
+}
+.upgrade-helper-assignment > span {
+    display:flex;
+    min-width:0;
+    flex:1;
+    flex-direction:column;
+    gap:3px;
+}
+.upgrade-helper-assignment > span strong {
+    color:#435149;
+    font-size:11px;
+    line-height:1.25;
+}
+.upgrade-helper-assignment > span small {
+    color:#78857e;
+    font-size:10px;
+    line-height:1.25;
+    font-variant-numeric:tabular-nums;
+}
+.upgrade-helper-assignment .btn { flex:0 0 auto; }
+@media(max-width:520px) {
+    .upgrade-helper-assignment { gap:8px; padding:8px; }
+    .upgrade-helper-assignment > img { width:32px; height:32px; flex-basis:32px; }
+}

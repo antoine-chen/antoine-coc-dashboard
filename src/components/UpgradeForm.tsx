@@ -75,11 +75,12 @@ function dataName(name: string, category: UpgradeCategory): string {
 export function UpgradeForm({ initial, mode, townHallLevel, playerLevels = [], onSave, onCancel }: Props) {
   const allowed = mode === 'worker' ? WORKER_CATEGORIES : LAB_CATEGORIES
   const [search, setSearch] = useState(initial?.name ?? '')
-  const [selected, setSelected] = useState<UpgradeCategory | null>(initial?.category ?? null)
+  const [selectedItem, setSelectedItem] = useState<{ name: string; category: UpgradeCategory } | null>(initial ? { name: initial.name, category: initial.category } : null)
+  const [categoryFilter, setCategoryFilter] = useState<UpgradeCategory | 'all'>('all')
   const [duration, setDuration] = useState(minutesToDuration(initial?.durationMinutes))
   const [durationEdited, setDurationEdited] = useState(Boolean(initial?.manualDuration))
   const [selectedLevels, setSelectedLevels] = useState<{ from?: number; to?: number }>({ from: initial?.levelFrom, to: initial?.levelTo })
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(true)
   const [error, setError] = useState('')
   const [gameData, setGameData] = useState<Partial<Record<GameDataKind, GameDataFile>>>({})
   const selectWrapRef = useRef<HTMLDivElement>(null)
@@ -104,7 +105,7 @@ export function UpgradeForm({ initial, mode, townHallLevel, playerLevels = [], o
   }, [mode])
 
   const suggestions = useMemo(() => UPGRADE_CATALOG.filter(item => {
-    if (!allowed.includes(item.category) || !item.name.toLocaleLowerCase('fr').includes(search.toLocaleLowerCase('fr'))) return false
+    if (!allowed.includes(item.category) || (categoryFilter !== 'all' && item.category !== categoryFilter) || !item.name.toLocaleLowerCase('fr').includes(search.toLocaleLowerCase('fr'))) return false
     if (item.name === 'Rempart' || item.name === 'Sorcier de glace' || item.name === 'Tour de bombardier') return false
     // Les brigades/squads se débloquent de TH8 à TH19, mais leurs améliorations labo commencent uniquement à TH19.
     if (item.category === 'brigade' && (townHallLevel ?? 0) < 19) return false
@@ -141,11 +142,11 @@ export function UpgradeForm({ initial, mode, townHallLevel, playerLevels = [], o
     if (item.name === 'Monolithe' && (townHallLevel ?? 0) < 15) return false
     if (item.name === 'Tour à sorts' && (townHallLevel ?? 0) < 15) return false
     return true
-  }), [allowed, search, townHallLevel, playerLevels, mode, gameData])
+  }), [allowed, categoryFilter, search, townHallLevel, playerLevels, mode, gameData])
 
   async function selectItem(item: typeof UPGRADE_CATALOG[number]) {
-    setSearch(item.name)
-    setSelected(item.category)
+    // La sélection du catalogue ne modifie pas le texte de recherche.
+    setSelectedItem({ name: item.name, category: item.category })
     setOpen(false)
     setError('')
     const known = getLevel(item.name, playerLevels, item.category)
@@ -165,7 +166,7 @@ export function UpgradeForm({ initial, mode, townHallLevel, playerLevels = [], o
 
   function submit(event: FormEvent) {
     event.preventDefault()
-    const item = UPGRADE_CATALOG.find(entry => entry.name === search && entry.category === selected) ?? (search === 'Bâtiment non trouvé' && selected === 'building' ? { name: search, category: 'building' as const } : search === 'Élément de labo non trouvé' && selected === 'troop' ? { name: search, category: 'troop' as const } : undefined)
+    const item = selectedItem
     const minutes = durationToMinutes(duration)
     if (!item) { setError('Choisis un élément dans la liste ou « élément non trouvé ».'); return }
     if (!Number.isFinite(minutes) || minutes < 1) { setError('Durée invalide. Exemple : 3 = 3 jours, 3.14 = 3 jours et 14 h, 0.6 = 6 h (maximum 23 h après le point).'); return }
@@ -173,31 +174,40 @@ export function UpgradeForm({ initial, mode, townHallLevel, playerLevels = [], o
     onSave({ id: initial?.id ?? crypto.randomUUID(), name: item.name, category: item.category, levelFrom: selectedLevels.from, levelTo: selectedLevels.to, durationMinutes: minutes, startedAt: initial?.startedAt ?? now, endsAt: now + minutes * 60000, status: 'active', manualDuration: durationEdited })
   }
 
-  return <form className="upgrade-form inline-upgrade-form compact-two-field-form" onSubmit={submit}>
-    <div className="upgrade-two-fields">
+  return <form className="upgrade-form upgrade-workspace" onSubmit={submit}>
+    <aside className="upgrade-catalog-sidebar">
+      <div className="upgrade-catalog-heading"><strong>Choisir une amélioration</strong><small>{suggestions.length} éléments disponibles</small></div>
       <div className="field upgrade-search-field">
-        <label htmlFor={`upgrade-search-${mode}`}>{mode === 'worker' ? 'Bâtiment à améliorer' : 'Troupe / sort à améliorer'}</label>
-        <div className="search-select-wrap" ref={selectWrapRef}>
-          <input id={`upgrade-search-${mode}`} autoComplete="off" role="combobox" aria-expanded={open} aria-controls={`upgrade-options-${mode}`} value={search} onFocus={() => setOpen(true)} onChange={event => { setSearch(event.target.value); setSelected(null); setSelectedLevels({}); setOpen(true); setError('') }} placeholder={mode === 'worker' ? 'Rechercher un bâtiment…' : 'Rechercher une troupe, un sort…'} />
-          <button type="button" className="search-select-toggle" aria-label="Afficher la liste" onClick={() => setOpen(value => !value)}><span>▾</span></button>
-          {open && <div className="suggestion-list compact-suggestion-list" id={`upgrade-options-${mode}`} role="listbox">
-            <button type="button" className="not-found-option" onClick={() => { const name = mode === 'worker' ? 'Bâtiment non trouvé' : 'Élément de labo non trouvé'; setSearch(name); setSelected(mode === 'worker' ? 'building' : 'troop'); setSelectedLevels({}); setOpen(false); setError('') }}><span className="unknown-image unknown-option-image">?</span><span>{mode === 'worker' ? 'Bâtiment non trouvé' : 'Élément de labo non trouvé'}</span></button>
-            {suggestions.length ? <>{suggestions.slice(0, 40).map(item => {
-              const known = getLevel(item.name, playerLevels, item.category)
-              const info = known ? findUpgradeGameInfo(gameData[dataKind(item.category, item.name)], dataName(item.name, item.category), known.level) : null
-              const max = known?.maxLevel ?? info?.maxLevel
-              return <button type="button" className="upgrade-option" role="option" aria-selected={selected === item.category && search === item.name} key={`${item.category}-${item.name}`} onClick={() => { void selectItem(item) }}>
-                <span className="catalog-level-image"><CatalogImage name={item.name} category={item.category}/>{known ? <b>{known.level}/{max ?? '—'}</b> : null}</span><span className="upgrade-option-name">{item.name}</span>
-              </button>
-            })}</> : <span>Aucun résultat. Essaie un autre nom.</span>}
-
-          </div>}
-        </div>
+        <input id={`upgrade-search-${mode}`} autoComplete="off" role="combobox" aria-expanded={open} aria-controls={`upgrade-options-${mode}`} value={search} onFocus={() => setOpen(true)} onChange={event => { setSearch(event.target.value); setSelectedItem(null); setSelectedLevels({}); setOpen(true); setError('') }} placeholder={mode === 'worker' ? 'Rechercher un bâtiment…' : 'Rechercher une troupe, un sort…'} />
+      </div>
+      <div className="upgrade-category-filters" aria-label="Filtrer par catégorie">
+        <button type="button" className={categoryFilter === 'all' ? 'active' : ''} onClick={() => setCategoryFilter('all')}>Tout</button>
+        {(mode === 'worker'
+                ? [{ value: 'building' as const, label: 'Bâtiments' }, { value: 'hero' as const, label: 'Héros' }]
+                : [{ value: 'troop' as const, label: 'Troupes' }, { value: 'spell' as const, label: 'Sorts' }, { value: 'siege' as const, label: 'Siège' }, { value: 'brigade' as const, label: 'Brigades' }]
+        ).map(item => <button type="button" key={item.value} className={categoryFilter === item.value ? 'active' : ''} onClick={() => setCategoryFilter(item.value)}>{item.label}</button>)}
+      </div>
+      <div className="suggestion-list upgrade-catalog-list" id={`upgrade-options-${mode}`} role="listbox">
+        <button type="button" className="not-found-option" onClick={() => { const name = mode === 'worker' ? 'Bâtiment non trouvé' : 'Élément de labo non trouvé'; const category = mode === 'worker' ? 'building' : 'troop'; setSelectedItem({ name, category }); setSelectedLevels({}); setOpen(false); setError('') }}><span className="unknown-image unknown-option-image">?</span><span>{mode === 'worker' ? 'Bâtiment non trouvé' : 'Élément de labo non trouvé'}</span></button>
+        {suggestions.length ? suggestions.slice(0, 100).map(item => {
+          const known = getLevel(item.name, playerLevels, item.category)
+          const info = known ? findUpgradeGameInfo(gameData[dataKind(item.category, item.name)], dataName(item.name, item.category), known.level) : null
+          const max = known?.maxLevel ?? info?.maxLevel
+          return <button type="button" className={`upgrade-option ${selectedItem?.category === item.category && selectedItem?.name === item.name ? 'selected' : ''}`} role="option" aria-selected={selectedItem?.category === item.category && selectedItem?.name === item.name} key={`${item.category}-${item.name}`} onClick={() => { void selectItem(item) }}>
+            <span className="catalog-level-image"><CatalogImage name={item.name} category={item.category}/>{known ? <b>{known.level}/{max ?? '—'}</b> : null}</span><span className="upgrade-option-name">{item.name}</span>
+          </button>
+        }) : <span>Aucun résultat. Essaie un autre nom.</span>}
+      </div>
+    </aside>
+    <section className="upgrade-selection-panel">
+      <div className="upgrade-selection-preview">
+        {selectedItem ? <CatalogImage name={selectedItem.name} category={selectedItem.category}/> : <span className="unknown-image">?</span>}
+        <div><small>{mode === 'worker' ? 'Amélioration ouvrière' : 'Recherche laboratoire'}</small><h3>{selectedItem?.name ?? (initial?.name || 'Sélectionne un élément')}</h3>{selectedLevels.from !== undefined && <span>Niveau {selectedLevels.from} → {selectedLevels.to ?? '?'}</span>}</div>
       </div>
       <label className="field duration-field"><span>Durée (jours.heures)</span><input required inputMode="decimal" value={duration} onChange={event => { setDuration(event.target.value); setDurationEdited(true) }} placeholder="3.14 = 3j14h" /></label>
-    </div>
-    {error && <p className="error-message" role="alert">{error}</p>}
-    <div className="inline-form-actions"><button className="btn-primary" type="submit">{initial ? 'Enregistrer' : 'Démarrer'}</button><button className="btn" type="button" onClick={onCancel}>Fermer</button></div>
+      <p className="upgrade-duration-hint">La durée et le coût pourront être renseignés ici ultérieurement.</p>
+      {error && <p className="error-message" role="alert">{error}</p>}
+      <div className="inline-form-actions"><button className="btn-primary" type="submit">Sauvegarder</button><button className="btn" type="button" onClick={onCancel}>Annuler</button></div>
+    </section>
   </form>
 }
-

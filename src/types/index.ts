@@ -54,8 +54,8 @@ export interface Account {
   builderHelperReadyAt?: number
   labHelperReadyAt?: number
   boosts?: TimedBoost[]
-  apprenticeAssignment?: { slot: number; untilFinished: boolean; nextWorkAt?: number; previousEndsAt?: number } | null
-  labAssistantAssignment?: { untilFinished: boolean; nextWorkAt?: number; previousEndsAt?: number } | null
+  apprenticeAssignment?: { slot: number; untilFinished: boolean; nextWorkAt?: number; activeUntil?: number; assignedAt?: number; previousEndsAt?: number } | null
+  labAssistantAssignment?: { untilFinished: boolean; nextWorkAt?: number; activeUntil?: number; assignedAt?: number; previousEndsAt?: number } | null
   /** TAG du clan dans lequel le joueur participe à la GDC. */
   regularClanTag?: string
   /** TAG du clan dans lequel le joueur participe à la LDC. */
