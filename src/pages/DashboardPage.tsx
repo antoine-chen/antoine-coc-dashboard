@@ -14,10 +14,19 @@ import { fetchPlayerProfile } from '../services/supercell'
 type Editing = { accountId: string; slot: number | null; upgrade: Upgrade | null }
 const boostOptions = [
  { kind: 'builder-potion', name: 'Potion d’ouvrier · 10×', group: 'worker', duration: 60, multiplier: 10, image: '/images/boosts/builder-potion.webp' },
- { kind: 'builder-snack', name: 'Casse-croûte ouvrier · 2×', group: 'worker', duration: 60, multiplier: 2, image: '/images/boosts/builder-snack.webp' },
+ { kind: 'builder-snack', name: 'Casse-croûte ouvrier · 2×', group: 'worker', duration: 120, multiplier: 2, image: '/images/boosts/builder-snack.webp' },
  { kind: 'lab-potion', name: 'Potion de laboratoire · 24×', group: 'lab', duration: 60, multiplier: 24, image: '/images/boosts/research-potion.webp' },
  { kind: 'lab-snack', name: 'Casse-croûte labo · 4×', group: 'lab', duration: 60, multiplier: 4, image: '/images/boosts/research-snack.webp' },
 ] as const
+
+function getBoostCardStatus(boosts: NonNullable<Account['boosts']>, kind: string, now: number, durationMinutes: number) {
+ const matching = boosts.filter(boost => boost.kind === kind && boost.endsAt > now).sort((a, b) => a.startedAt - b.startedAt)
+ if (!matching.length) return 'Prêt'
+ const running = matching.find(boost => boost.startedAt <= now)
+ if (running) return `Actif · ${formatRemaining(running.endsAt)}`
+ const duration = durationMinutes >= 60 ? `${durationMinutes / 60} h` : `${durationMinutes} min`
+ return `En attente · ${duration}`
+}
 
 function getBoostedEndAt(upgrade: Upgrade | null, group: 'worker' | 'lab', boosts: Account['boosts'], now: number) {
  if (!upgrade) return now
@@ -82,7 +91,14 @@ export function DashboardPage({ accounts, onChange, onAdd }: { accounts: Account
       <div className="section-heading workers-heading">
        <div className="workers-title-row"><div><h3>Ouvriers & améliorations</h3><p>Améliorations regroupées par ouvrier.</p></div><span className="count-pill">{available}/{account.workerCount} disponibles</span></div>
        <div className="heading-boosts">
-        {boostOptions.filter(item => item.group === 'worker').map(item => <div className="mini-boost-card" key={item.kind}><button className="mini-boost-main" onClick={() => addBoost(account.id, item)} title={`Ajouter ${item.name}`}><img src={item.image} alt=""/><span>{item.name.split(' · ')[0]}</span></button><button className="mini-info" title={`${item.name} · Durée : ${item.duration} min`} aria-label={`Informations ${item.name}`} onClick={() => window.alert(`${item.name} : durée ${item.duration} minutes. Les utilisations s’ajoutent à la file de boosts.`)}>i</button><small>{activeBoosts.filter(boost => boost.kind === item.kind).length ? formatRemaining(Math.max(...activeBoosts.filter(boost => boost.kind === item.kind).map(boost => boost.endsAt))) : 'Prêt'}</small>{activeBoosts.some(boost => boost.kind === item.kind) && <button className="mini-remove-boost" aria-label={`Supprimer le dernier ${item.name}`} title="Supprimer le dernier boost" onClick={() => { const queued = activeBoosts.filter(boost => boost.kind === item.kind).sort((a, b) => a.startedAt - b.startedAt); const lastBoost = queued[queued.length - 1]; if (lastBoost) removeBoost(account.id, lastBoost.id) }}>×</button>}</div>)}
+        {boostOptions.filter(item => item.group === 'worker').map(item => <div className="mini-boost-card" key={item.kind}>
+         <button className="mini-boost-main" onClick={() => addBoost(account.id, item)} title={`Ajouter ${item.name}`}>
+          <img src={item.image} alt=""/><span>{item.name.split(' · ')[0]}</span>
+          <small>{getBoostCardStatus(activeBoosts, item.kind, clock, item.duration)}</small>
+         </button>
+         <button className="mini-info" title={`${item.name} · Durée : ${item.duration / 60} h`} aria-label={`Informations ${item.name}`} onClick={() => window.alert(`${item.name} : durée ${item.duration / 60} heure(s). Les boosts sont ajoutés à la file des ouvriers.`)}>i</button>
+         {activeBoosts.some(boost => boost.kind === item.kind) && <button className="mini-remove-boost" aria-label={`Supprimer le dernier ${item.name}`} title="Supprimer le dernier boost" onClick={() => { const queued = activeBoosts.filter(boost => boost.kind === item.kind).sort((a, b) => a.startedAt - b.startedAt); const lastBoost = queued[queued.length - 1]; if (lastBoost) removeBoost(account.id, lastBoost.id) }}>×</button>}
+        </div>)}
         <div className="mini-boost-card helper-mini-card" draggable onDragStart={event => event.dataTransfer.setData('text/plain', 'apprentice')}><img src="/images/boosts/builder-helper.webp" alt=""/><span>Apprenti</span><button className="mini-info" title="Informations apprenti ouvrier" onClick={() => window.alert(`Niveau ${account.builderApprenticeLevel || 1}. Glisse l’apprenti sur un ouvrier. Annule son effet dans Gérer pour le réaffecter immédiatement.`)}>i</button><small>{account.apprenticeAssignment ? 'Affecté' : (account.builderHelperReadyAt ?? account.helperReadyAt) && (account.builderHelperReadyAt ?? account.helperReadyAt)! > clock ? `Dans ${formatRemaining((account.builderHelperReadyAt ?? account.helperReadyAt)!)}` : 'Disponible'}</small></div>
         <button className="mini-boost-card mini-manage-card" onClick={() => setEditing({ accountId: account.id, slot: 0, upgrade: workerUpgrades[0] })}><span className="manage-card-icon"><Settings2 size={18}/></span><span>Gérer</span><small>Tous les ouvriers</small></button>
        </div></div>
@@ -94,7 +110,14 @@ export function DashboardPage({ accounts, onChange, onAdd }: { accounts: Account
      <section className="lab-section"><div className="section-heading workers-heading">
       <div className="workers-title-row"><div className="section-title-icon"><FlaskConical size={18}/><div><h3>Laboratoire</h3><p>Troupes, sorts, engins de siège et brigades.</p></div></div></div>
       <div className="heading-boosts">
-       {boostOptions.filter(item => item.group === 'lab').map(item => <div className="mini-boost-card" key={item.kind}><button className="mini-boost-main" onClick={() => addBoost(account.id, item)} title={`Ajouter ${item.name}`}><img src={item.image} alt=""/><span>{item.name.split(' · ')[0]}</span></button><button className="mini-info" title={`Informations ${item.name}`} onClick={() => window.alert(`${item.name} : durée ${item.duration} minutes. Les utilisations s’ajoutent à la file de boosts.`)}>i</button><small>{activeBoosts.filter(boost => boost.kind === item.kind).length ? formatRemaining(Math.max(...activeBoosts.filter(boost => boost.kind === item.kind).map(boost => boost.endsAt))) : 'Prêt'}</small>{activeBoosts.some(boost => boost.kind === item.kind) && <button className="mini-remove-boost" aria-label={`Supprimer le dernier ${item.name}`} title="Supprimer le dernier boost" onClick={() => { const queued = activeBoosts.filter(boost => boost.kind === item.kind).sort((a, b) => a.startedAt - b.startedAt); const lastBoost = queued[queued.length - 1]; if (lastBoost) removeBoost(account.id, lastBoost.id) }}>×</button>}</div>)}
+       {boostOptions.filter(item => item.group === 'lab').map(item => <div className="mini-boost-card" key={item.kind}>
+        <button className="mini-boost-main" onClick={() => addBoost(account.id, item)} title={`Ajouter ${item.name}`}>
+         <img src={item.image} alt=""/><span>{item.name.split(' · ')[0]}</span>
+         <small>{getBoostCardStatus(activeBoosts, item.kind, clock, item.duration)}</small>
+        </button>
+        <button className="mini-info" title={`Informations ${item.name}`} onClick={() => window.alert(`${item.name} : durée ${item.duration} minutes. Les boosts sont ajoutés à la file du laboratoire.`)}>i</button>
+        {activeBoosts.some(boost => boost.kind === item.kind) && <button className="mini-remove-boost" aria-label={`Supprimer le dernier ${item.name}`} title="Supprimer le dernier boost" onClick={() => { const queued = activeBoosts.filter(boost => boost.kind === item.kind).sort((a, b) => a.startedAt - b.startedAt); const lastBoost = queued[queued.length - 1]; if (lastBoost) removeBoost(account.id, lastBoost.id) }}>×</button>}
+       </div>)}
        <div className="mini-boost-card helper-mini-card" draggable onDragStart={event => event.dataTransfer.setData('text/plain', 'lab-assistant')}><img src="/images/boosts/lab-helper.webp" alt=""/><span>Apprenti labo</span><button className="mini-info" title="Informations apprenti laboratoire" onClick={() => window.alert(`Niveau ${account.labAssistantLevel || 1}. Glisse l’assistant sur le laboratoire. Annule son effet dans Gérer pour le réaffecter immédiatement.`)}>i</button><small>{account.labAssistantAssignment ? 'Affecté' : (account.labHelperReadyAt ?? account.helperReadyAt) && (account.labHelperReadyAt ?? account.helperReadyAt)! > clock ? `Dans ${formatRemaining((account.labHelperReadyAt ?? account.helperReadyAt)!)}` : 'Disponible'}</small></div>
        <button className="mini-boost-card mini-manage-card" onClick={() => setEditing({ accountId: account.id, slot: null, upgrade: account.laboratory })}><span className="manage-card-icon"><Settings2 size={18}/></span><span>Gérer</span><small>Laboratoire</small></button>
       </div></div>
