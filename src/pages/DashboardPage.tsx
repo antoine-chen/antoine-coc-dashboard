@@ -19,13 +19,12 @@ const boostOptions = [
  { kind: 'lab-snack', name: 'Casse-croûte labo · 4×', group: 'lab', duration: 60, multiplier: 4, image: '/images/boosts/research-snack.webp' },
 ] as const
 
-function getBoostCardStatus(boosts: NonNullable<Account['boosts']>, kind: string, now: number, durationMinutes: number) {
- const matching = boosts.filter(boost => boost.kind === kind && boost.endsAt > now).sort((a, b) => a.startedAt - b.startedAt)
+function getBoostCardStatus(boosts: NonNullable<Account['boosts']>, kind: string, now: number) {
+ const matching = boosts.filter(boost => boost.kind === kind && boost.endsAt > now)
  if (!matching.length) return 'Prêt'
- const running = matching.find(boost => boost.startedAt <= now)
- if (running) return `Actif · ${formatRemaining(running.endsAt)}`
- const duration = durationMinutes >= 60 ? `${durationMinutes / 60} h` : `${durationMinutes} min`
- return `En attente · ${duration}`
+ // Les exemplaires d'un même boost s'enchaînent : un seul compte à rebours est affiché.
+ const finalEndAt = Math.max(...matching.map(boost => boost.endsAt))
+ return formatRemaining(finalEndAt)
 }
 
 function getBoostedEndAt(upgrade: Upgrade | null, group: 'worker' | 'lab', boosts: Account['boosts'], now: number) {
@@ -63,6 +62,29 @@ export function DashboardPage({ accounts, onChange, onAdd }: { accounts: Account
  const syncAllAccounts = async () => { if (syncingAll || accountsRef.current.length === 0) return; setSyncingAll(true); const ids = accountsRef.current.map(account => account.id); try { await Promise.all(ids.map(id => refreshProfile(id, true))) } finally { setSyncingAll(false) } }
  const deleteSelectedAccounts = () => { if (selectedAccountIds.length === 0) return; const names = accountsRef.current.filter(account => selectedAccountIds.includes(account.id)).map(account => account.profile.name); if (!window.confirm(`Supprimer ${selectedAccountIds.length} compte(s) : ${names.join(', ')} ? Cette action est définitive.`)) return; onChange(accountsRef.current.filter(account => !selectedAccountIds.includes(account.id))); setSelectedAccountIds([]); setDeleteDialogOpen(false) }
  const accountTagsKey = accounts.map(account => `${account.id}:${account.profile.tag}`).join('|')
+ // Convertit les anciens boosts identiques lancés en parallèle en une vraie durée cumulée.
+ useEffect(() => {
+  accounts.forEach(account => {
+   const boosts = account.boosts ?? []
+   const normalized = [...boosts]
+   const kinds = [...new Set(boosts.map(boost => boost.kind))]
+   let changed = false
+   for (const kind of kinds) {
+    const queue = boosts.filter(boost => boost.kind === kind).sort((a, b) => a.startedAt - b.startedAt)
+    let previousEnd = 0
+    for (const boost of queue) {
+     if (boost.startedAt < previousEnd) {
+      const duration = Math.max(0, boost.endsAt - boost.startedAt)
+      const index = normalized.findIndex(item => item.id === boost.id)
+      normalized[index] = { ...boost, startedAt: previousEnd, endsAt: previousEnd + duration }
+      changed = true
+     }
+     previousEnd = Math.max(previousEnd, normalized.find(item => item.id === boost.id)?.endsAt ?? boost.endsAt)
+    }
+   }
+   if (changed) update(account.id, current => ({ ...current, boosts: normalized }))
+  })
+ }, [accountTagsKey])
  useEffect(() => { const syncAll = () => { const now = Date.now(); for (const account of accountsRef.current) { const syncKey = `${account.id}:${account.profile.tag}`; const lastSync = lastAutoSyncRef.current[syncKey] ?? 0; if (now - lastSync < 6 * 60 * 60 * 1000) continue; lastAutoSyncRef.current[syncKey] = now; void refreshProfile(account.id, true) } }; syncAll(); const timer = window.setInterval(syncAll, 6 * 60 * 60 * 1000); return () => window.clearInterval(timer) }, [accountTagsKey])
  useEffect(() => { const timer = window.setInterval(() => setClock(Date.now()), 1000); return () => window.clearInterval(timer) }, [])
  useEffect(() => { if (!notificationsEnabled || !('Notification' in window) || Notification.permission !== 'granted') return; const check = () => { const now = Date.now(); const sent = JSON.parse(localStorage.getItem('coc-notification-sent') || '{}') as Record<string, boolean>; for (const account of accountsRef.current) { const upgrades = [...account.workers.filter((item): item is Upgrade => Boolean(item)).map(item => ({ ...item, label: `${item.name} · ${account.profile.name}` })), ...(account.laboratory ? [{ ...account.laboratory, label: `${account.laboratory.name} · laboratoire · ${account.profile.name}` }] : [])]; for (const upgrade of upgrades) { const key = `${account.id}:${upgrade.id}:15m`; if (upgrade.endsAt - now <= 15 * 60_000 && upgrade.endsAt > now && !sent[key]) { new Notification('Amélioration bientôt terminée', { body: `${upgrade.label} se termine dans moins de 15 minutes.` }); sent[key] = true } if (upgrade.endsAt <= now) sent[key] = true } } localStorage.setItem('coc-notification-sent', JSON.stringify(sent)) }; check(); const timer = window.setInterval(check, 30_000); return () => window.clearInterval(timer) }, [notificationsEnabled, accountTagsKey])
@@ -70,8 +92,11 @@ export function DashboardPage({ accounts, onChange, onAdd }: { accounts: Account
  const saveUpgrade = (id: string, slot: number | null, upgrade: Upgrade) => update(id, account => ({ ...account, workers: slot === null ? account.workers : account.workers.map((item, index) => index === slot ? upgrade : item), laboratory: slot === null ? upgrade : account.laboratory }))
  const moveWorkerUpgrade = (id: string, from: number, to: number) => { if (from === to) return; update(id, account => { const workers = [...account.workers]; const source = workers[from]; if (!source) return account; workers[from] = workers[to] ?? null; workers[to] = source; const assignment = account.apprenticeAssignment; const apprenticeAssignment = assignment ? { ...assignment, slot: assignment.slot === from ? to : assignment.slot === to ? from : assignment.slot } : assignment; return { ...account, workers, apprenticeAssignment } }); setEditing(null) }
  const removeUpgrade = (id: string, slot: number | null, confirm = true) => { if (confirm && !window.confirm('Annuler cette amélioration ? Cette action est définitive.')) return; update(id, account => ({ ...account, workers: slot === null ? account.workers : account.workers.map((item, index) => index === slot ? null : item), laboratory: slot === null ? null : account.laboratory, ...(slot === null ? { labAssistantAssignment: null, labHelperReadyAt: undefined } : account.apprenticeAssignment?.slot === slot ? { apprenticeAssignment: null, builderHelperReadyAt: undefined } : {}) })) }
- const addBoost = (id: string, option: typeof boostOptions[number]) => update(id, current => { const now = Date.now(); const queue = (current.boosts ?? []).filter(boost => boost.endsAt > now && (boost.group ?? (boost.kind.startsWith('builder') ? 'worker' : 'lab')) === option.group); const startedAt = Math.max(now, ...queue.map(boost => boost.endsAt)); return { ...current, boosts: [...(current.boosts ?? []), { id: crypto.randomUUID(), name: option.name, kind: option.kind, group: option.group, multiplier: option.multiplier, startedAt, endsAt: startedAt + option.duration * 60000 }] } })
- const removeBoost = (id: string, boostId: string) => { if (!window.confirm('Annuler ce boost ? Le temps déjà accéléré sera conservé et les boosts suivants seront avancés.')) return; update(id, account => { const boost = (account.boosts ?? []).find(item => item.id === boostId); if (!boost) return account; const now = Date.now(); const group = boost.group ?? (boost.kind.startsWith('builder') ? 'worker' : 'lab'); const applyElapsedBoost = (upgrade: Upgrade | null) => upgrade ? { ...upgrade, endsAt: getBoostedEndAt(upgrade, group, [boost], now) } : null; const shift = boost.endsAt > now ? boost.endsAt - Math.max(now, boost.startedAt) : 0; const remainingBoosts = (account.boosts ?? []).filter(item => item.id !== boostId).map(item => { const itemGroup = item.group ?? (item.kind.startsWith('builder') ? 'worker' : 'lab'); return itemGroup === group && item.startedAt >= boost.endsAt ? { ...item, startedAt: Math.max(now, item.startedAt - shift), endsAt: Math.max(now, item.endsAt - shift) } : item }); return { ...account, workers: group === 'worker' ? account.workers.map(applyElapsedBoost) : account.workers, laboratory: group === 'lab' ? applyElapsedBoost(account.laboratory) : account.laboratory, boosts: remainingBoosts } }) }
+ // Les boosts du même type s'accumulent en file : le suivant démarre à la fin du précédent.
+ // Les autres types (potion / casse-croûte, ouvrier / labo) gardent leur propre chronomètre.
+ const addBoost = (id: string, option: typeof boostOptions[number]) => update(id, current => { const now = Date.now(); const sameKind = (current.boosts ?? []).filter(boost => boost.kind === option.kind && boost.endsAt > now); const startedAt = Math.max(now, ...sameKind.map(boost => boost.endsAt)); return { ...current, boosts: [...(current.boosts ?? []), { id: crypto.randomUUID(), name: option.name, kind: option.kind, group: option.group, multiplier: option.multiplier, startedAt, endsAt: startedAt + option.duration * 60000 }] } })
+ // L'annulation est immédiate. Le temps déjà gagné par ce boost est conservé sur l'amélioration.
+ const removeBoost = (id: string, boostId: string) => update(id, account => { const boost = (account.boosts ?? []).find(item => item.id === boostId); if (!boost) return account; const now = Date.now(); const group = boost.group ?? (boost.kind.startsWith('builder') ? 'worker' : 'lab'); const applyElapsedBoost = (upgrade: Upgrade | null) => upgrade ? { ...upgrade, endsAt: getBoostedEndAt(upgrade, group, [boost], now) } : null; return { ...account, workers: group === 'worker' ? account.workers.map(applyElapsedBoost) : account.workers, laboratory: group === 'lab' ? applyElapsedBoost(account.laboratory) : account.laboratory, boosts: (account.boosts ?? []).filter(item => item.id !== boostId) } })
  const assignApprentice = (id: string, slot: number, untilFinished: boolean) => update(id, account => { const upgrade = account.workers[slot]; if (!upgrade) return account; const now = Date.now(); const level = account.builderApprenticeLevel || 1; if (account.apprenticeAssignment) { window.alert('Annule d’abord l’affectation actuelle dans la fenêtre de gestion.'); return account } const readyAt = account.builderHelperReadyAt ?? account.helperReadyAt; if (readyAt && readyAt > now) { window.alert(`L’apprenti ouvrier sera à nouveau disponible dans ${formatRemaining(readyAt)}.`); return account } return { ...account, builderHelperReadyAt: now + 23 * 3600000, workers: account.workers.map((item, index) => index === slot && item ? { ...item, endsAt: Math.max(now, item.endsAt - level * 3600000) } : item), apprenticeAssignment: { slot, untilFinished, nextWorkAt: untilFinished ? now + 23 * 3600000 : undefined, previousEndsAt: upgrade.endsAt } } })
  const assignLabAssistant = (id: string, untilFinished: boolean) => update(id, account => { if (!account.laboratory) return account; const now = Date.now(); const level = account.labAssistantLevel || 1; if (account.labAssistantAssignment) { window.alert('Annule d’abord l’affectation actuelle dans la fenêtre de gestion.'); return account } const readyAt = account.labHelperReadyAt ?? account.helperReadyAt; if (readyAt && readyAt > now) { window.alert(`L’assistant laboratoire sera à nouveau disponible dans ${formatRemaining(readyAt)}.`); return account } return { ...account, labHelperReadyAt: now + 23 * 3600000, laboratory: { ...account.laboratory, endsAt: Math.max(now, account.laboratory.endsAt - level * 3600000) }, labAssistantAssignment: { untilFinished, nextWorkAt: untilFinished ? now + 23 * 3600000 : undefined, previousEndsAt: account.laboratory.endsAt } } })
  return <div className="dashboard-stack" data-clock={clock}>
@@ -89,14 +114,14 @@ export function DashboardPage({ accounts, onChange, onAdd }: { accounts: Account
      <section className="profile-summary"><div className="profile-first-row"><div className="profile-main"><div className="profile-townhall">{account.profile.townHallLevel ? <img src={`https://assets.clashk.ing/buildings/home-village/town_hall/level_${account.profile.townHallLevel}.webp`} alt={`Hôtel de ville niveau ${account.profile.townHallLevel}`} onError={e => { e.currentTarget.onerror = null; e.currentTarget.style.display = 'none' }}/> : <span className="unknown-image">?</span>}<strong>HDV {account.profile.townHallLevel ?? '—'}</strong></div><div className="profile-name"><span className="profile-kicker">Profil joueur</span><strong>{account.profile.name}</strong><small>{account.profile.clanBadgeUrl && <img className="clan-badge-inline" src={account.profile.clanBadgeUrl} alt="Bannière du clan" onError={e => { e.currentTarget.style.display = 'none' }}/>} {account.profile.clanName || 'Aucun clan'} · {account.profile.tag}</small></div></div><div className="profile-quick-stats"><div className="profile-league-stat">{account.profile.leagueIconUrl && <img src={account.profile.leagueIconUrl} alt="" onError={e => { e.currentTarget.style.display = 'none' }}/>}<span><small>Ligue ranked</small><strong>{account.profile.rankedLeague || 'Non classés'}</strong></span></div></div></div><div className="profile-second-row"><ActivityPanel tag={account.profile.tag} clanTag={account.profile.clanTag} regularClanTag={account.regularClanTag} leagueClanTag={account.leagueClanTag}/></div></section>
      <section className="workers-section">
       <div className="section-heading workers-heading">
-       <div className="workers-title-row"><div><h3>Ouvriers & améliorations</h3><p>Améliorations regroupées par ouvrier.</p></div><span className="count-pill">{available}/{account.workerCount} disponibles</span></div>
+       <div className="workers-title-row"><div className="workers-heading-copy"><div className="workers-heading-title"><h3>Ouvriers & améliorations</h3><span className="count-pill">{available}/{account.workerCount} ouvriers</span></div><p>Améliorations regroupées par ouvrier.</p></div></div>
        <div className="heading-boosts">
         {boostOptions.filter(item => item.group === 'worker').map(item => <div className="mini-boost-card" key={item.kind}>
          <button className="mini-boost-main" onClick={() => addBoost(account.id, item)} title={`Ajouter ${item.name}`}>
           <img src={item.image} alt=""/><span>{item.name.split(' · ')[0]}</span>
-          <small>{getBoostCardStatus(activeBoosts, item.kind, clock, item.duration)}</small>
+          <small>{getBoostCardStatus(activeBoosts, item.kind, clock)}</small>
          </button>
-         <button className="mini-info" title={`${item.name} · Durée : ${item.duration / 60} h`} aria-label={`Informations ${item.name}`} onClick={() => window.alert(`${item.name} : durée ${item.duration / 60} heure(s). Les boosts sont ajoutés à la file des ouvriers.`)}>i</button>
+         <button className="mini-info" title={`${item.name} · Durée : ${item.duration / 60} h`} aria-label={`Informations ${item.name}`} onClick={() => window.alert(`${item.name} : durée ${item.duration / 60} heure(s). Les boosts de ce type s’accumulent sur un seul chronomètre.`)}>i</button>
          {activeBoosts.some(boost => boost.kind === item.kind) && <button className="mini-remove-boost" aria-label={`Supprimer le dernier ${item.name}`} title="Supprimer le dernier boost" onClick={() => { const queued = activeBoosts.filter(boost => boost.kind === item.kind).sort((a, b) => a.startedAt - b.startedAt); const lastBoost = queued[queued.length - 1]; if (lastBoost) removeBoost(account.id, lastBoost.id) }}>×</button>}
         </div>)}
         <div className="mini-boost-card helper-mini-card" draggable onDragStart={event => event.dataTransfer.setData('text/plain', 'apprentice')}><img src="/images/boosts/builder-helper.webp" alt=""/><span>Apprenti</span><button className="mini-info" title="Informations apprenti ouvrier" onClick={() => window.alert(`Niveau ${account.builderApprenticeLevel || 1}. Glisse l’apprenti sur un ouvrier. Annule son effet dans Gérer pour le réaffecter immédiatement.`)}>i</button><small>{account.apprenticeAssignment ? 'Affecté' : (account.builderHelperReadyAt ?? account.helperReadyAt) && (account.builderHelperReadyAt ?? account.helperReadyAt)! > clock ? `Dans ${formatRemaining((account.builderHelperReadyAt ?? account.helperReadyAt)!)}` : 'Disponible'}</small></div>
@@ -108,14 +133,14 @@ export function DashboardPage({ accounts, onChange, onAdd }: { accounts: Account
       </article>)}</div>
      </section>
      <section className="lab-section"><div className="section-heading workers-heading">
-      <div className="workers-title-row"><div className="section-title-icon"><FlaskConical size={18}/><div><h3>Laboratoire</h3><p>Troupes, sorts, engins de siège et brigades.</p></div></div></div>
+      <div className="workers-title-row"><div className="section-title-icon"><FlaskConical size={18}/><div className="workers-heading-copy"><h3>Laboratoire</h3><p>Troupes, sorts, engins de siège et brigades.</p></div></div></div>
       <div className="heading-boosts">
        {boostOptions.filter(item => item.group === 'lab').map(item => <div className="mini-boost-card" key={item.kind}>
         <button className="mini-boost-main" onClick={() => addBoost(account.id, item)} title={`Ajouter ${item.name}`}>
          <img src={item.image} alt=""/><span>{item.name.split(' · ')[0]}</span>
-         <small>{getBoostCardStatus(activeBoosts, item.kind, clock, item.duration)}</small>
+         <small>{getBoostCardStatus(activeBoosts, item.kind, clock)}</small>
         </button>
-        <button className="mini-info" title={`Informations ${item.name}`} onClick={() => window.alert(`${item.name} : durée ${item.duration} minutes. Les boosts sont ajoutés à la file du laboratoire.`)}>i</button>
+        <button className="mini-info" title={`Informations ${item.name}`} onClick={() => window.alert(`${item.name} : durée ${item.duration} minutes. Les boosts de ce type s’accumulent sur un seul chronomètre.`)}>i</button>
         {activeBoosts.some(boost => boost.kind === item.kind) && <button className="mini-remove-boost" aria-label={`Supprimer le dernier ${item.name}`} title="Supprimer le dernier boost" onClick={() => { const queued = activeBoosts.filter(boost => boost.kind === item.kind).sort((a, b) => a.startedAt - b.startedAt); const lastBoost = queued[queued.length - 1]; if (lastBoost) removeBoost(account.id, lastBoost.id) }}>×</button>}
        </div>)}
        <div className="mini-boost-card helper-mini-card" draggable onDragStart={event => event.dataTransfer.setData('text/plain', 'lab-assistant')}><img src="/images/boosts/lab-helper.webp" alt=""/><span>Apprenti labo</span><button className="mini-info" title="Informations apprenti laboratoire" onClick={() => window.alert(`Niveau ${account.labAssistantLevel || 1}. Glisse l’assistant sur le laboratoire. Annule son effet dans Gérer pour le réaffecter immédiatement.`)}>i</button><small>{account.labAssistantAssignment ? 'Affecté' : (account.labHelperReadyAt ?? account.helperReadyAt) && (account.labHelperReadyAt ?? account.helperReadyAt)! > clock ? `Dans ${formatRemaining((account.labHelperReadyAt ?? account.helperReadyAt)!)}` : 'Disponible'}</small></div>
