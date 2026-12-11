@@ -651,3 +651,30 @@ button:disabled { opacity: .6; cursor: wait; }
     .compact-worker-tile { min-width:0; }
     .compact-lab-tile { width:100%; }
 }
+
+/* Barre d'actions alignée : 3 boosts + 1 gestion pour chaque section. */
+.workers-heading { display:flex; flex-direction:column; align-items:stretch; gap:9px; }
+.workers-title-row { display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%; }
+.workers-title-row > div { min-width:0; }
+.workers-title-row .section-title-icon { display:flex; align-items:center; gap:10px; }
+.workers-title-row .count-pill { flex:0 0 auto; margin-left:auto; }
+.heading-boosts { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); align-items:stretch; justify-content:stretch; gap:8px; width:100%; margin:0; }
+.heading-boosts .mini-boost-card { box-sizing:border-box; width:100%; min-width:0; max-width:none; min-height:54px; }
+.heading-boosts .mini-boost-card > img,.heading-boosts .mini-boost-main img { width:34px; height:34px; }
+.heading-boosts .mini-boost-card > span,.heading-boosts .mini-boost-main span { overflow:hidden; text-overflow:ellipsis; }
+.mini-manage-card { display:grid; grid-template-columns:34px minmax(0,1fr); grid-template-rows:1fr auto; align-items:center; gap:2px 6px; padding:5px 8px; color:#4b555c; text-align:left; cursor:pointer; }
+.mini-manage-card:hover { border-color:#c5cdd1; background:#eef1f2; }
+.manage-card-icon { grid-row:1 / 3; display:grid; place-items:center; width:32px; height:32px; border-radius:8px; background:#e7ecee; color:#58666e; }
+.mini-manage-card > span:nth-child(2) { font-size:11px; font-weight:800; }
+.mini-manage-card small { color:#8a9297; font-size:9px; white-space:nowrap; }
+.worker-modal-selector { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:0 0 14px; padding:10px; border:1px solid #e1e6e8; border-radius:10px; background:#f7f9f9; }
+.worker-modal-selector > span { margin-right:4px; color:#778188; font-size:11px; font-weight:700; }
+.worker-modal-selector button { border:1px solid #dce2e5; border-radius:7px; background:#fff; padding:6px 9px; color:#5b666d; font-size:11px; }
+.worker-modal-selector button.active { border-color:#9bb8a4; background:#eaf3ed; color:#376348; font-weight:800; }
+@media (max-width:700px) {
+    .workers-heading { display:flex; }
+    .heading-boosts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; margin:0; }
+    .heading-boosts .mini-boost-card { min-width:0; }
+    .workers-title-row { align-items:flex-start; }
+    .workers-title-row .count-pill { white-space:nowrap; }
+}
