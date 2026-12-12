@@ -184,7 +184,7 @@ export function UpgradeForm({ initial, mode, townHallLevel, playerLevels = [], h
   }, [mode])
 
   const suggestions = useMemo(() => UPGRADE_CATALOG.filter(item => {
-    if (!allowed.includes(item.category) || (categoryFilter === 'defense' && !(item.category === 'building' && buildingGroup(item.name) === 'defense')) || (categoryFilter === 'buildings' && !(item.category === 'building' && buildingGroup(item.name) === 'building')) || (categoryFilter === 'traps' && !(item.category === 'building' && buildingGroup(item.name) === 'trap')) || (['hero','troop','spell','siege','brigade','building'].includes(categoryFilter) && item.category !== categoryFilter) || !item.name.toLocaleLowerCase('fr').includes(search.toLocaleLowerCase('fr'))) return false
+    if (!allowed.includes(item.category) || (categoryFilter === 'defense' && !(item.category === 'building' && buildingGroup(item.name) === 'defense')) || (categoryFilter === 'buildings' && !(item.category === 'building' && buildingGroup(item.name) === 'building')) || (categoryFilter === 'traps' && !(item.category === 'building' && buildingGroup(item.name) === 'trap')) || (['hero','troop','spell','siege','brigade','building'].includes(categoryFilter) && item.category !== categoryFilter) || !fold(item.name).includes(fold(search))) return false
     if (item.name === 'Rempart' || item.name === 'Sorcier de glace' || item.name === 'Tour de bombardier') return false
     // Masquer les défenses absorbées par les fusions, au lieu de les proposer comme améliorations inexistantes.
     if (mode === 'worker' && townHallLevel) {
@@ -209,14 +209,16 @@ export function UpgradeForm({ initial, mode, townHallLevel, playerLevels = [], h
     // Les éléments verrouillés par HDV restent dans le catalogue ; ils sont désactivés dans le rendu.
     return true
   }).sort((a, b) => {
-    if (mode !== 'laboratory') return 0
-    const isMaxTroop = (item: typeof UPGRADE_CATALOG[number]) => {
-      if (item.category !== 'troop') return false
+    // Les éléments déjà au niveau maximum restent visibles, mais passent après
+    // toutes les améliorations encore possibles, dans les deux catalogues.
+    const isMax = (item: typeof UPGRADE_CATALOG[number]) => {
       const level = getLevel(item.name, playerLevels, item.category)
-      const max = level?.maxLevel ?? findUpgradeGameInfo(gameData.troops, dataName(item.name, item.category), level?.level ?? 1)?.maxLevel
-      return Boolean(level && max && level.level >= max)
+      if (!level) return false
+      const file = gameData[dataKind(item.category, item.name)]
+      const max = level.maxLevel ?? findUpgradeGameInfo(file, dataName(item.name, item.category), level.level)?.maxLevel
+      return Boolean(max && level.level >= max)
     }
-    return Number(isMaxTroop(a)) - Number(isMaxTroop(b))
+    return Number(isMax(a)) - Number(isMax(b))
   }), [allowed, categoryFilter, search, townHallLevel, playerLevels, mode, gameData, hasVillageImport])
 
   function selectItem(item: typeof UPGRADE_CATALOG[number], instance?: PlayerItemLevel) {
@@ -251,6 +253,12 @@ export function UpgradeForm({ initial, mode, townHallLevel, playerLevels = [], h
   const selectedFile = selectedItem ? gameData[dataKind(selectedItem.category, selectedItem.name)] : undefined
   const selectedEntry = selectedItem ? getGameEntry(selectedFile, dataName(selectedItem.name, selectedItem.category)) : undefined
   const selectedStats = selectedItem ? getUpgradeStats(selectedEntry, selectedLevels.from ?? 1) : null
+  const selectedKnownLevel = selectedItem ? playerLevels.find(level => level.instanceId === selectedItem.playerItemId) ?? getLevel(selectedItem.name, playerLevels, selectedItem.category) : undefined
+  const selectedUpgradeInfo = selectedItem && selectedKnownLevel ? findUpgradeGameInfo(selectedFile, dataName(selectedItem.name, selectedItem.category), selectedKnownLevel.level) : null
+  const selectedCostFact = selectedItem ? getCostFact(selectedFile, dataName(selectedItem.name, selectedItem.category)) : null
+  const selectedCostValue = selectedUpgradeInfo?.cost ?? selectedCostFact?.value
+  const selectedResourceName = (selectedUpgradeInfo?.costResource ?? '').toLowerCase()
+  const selectedResource = /dark|black|noir/.test(selectedResourceName) ? 'dark-elixir' : /elixir/.test(selectedResourceName) ? 'elixir' : /gold|or/.test(selectedResourceName) ? 'gold' : selectedCostFact?.resource ?? null
   const formatDelta = (value?: number) => value === undefined ? null : `${value >= 0 ? '+' : ''}${value.toLocaleString('fr-FR')}`
 
   return <form className="upgrade-form upgrade-workspace" onSubmit={submit}>
@@ -302,7 +310,7 @@ export function UpgradeForm({ initial, mode, townHallLevel, playerLevels = [], h
     <section className="upgrade-selection-panel">
       <div className="upgrade-selection-preview">
         {selectedItem ? <CatalogImage name={selectedItem.name} category={selectedItem.category}/> : <span className="unknown-image">?</span>}
-        <div className="upgrade-preview-copy"><small>{mode === 'worker' ? 'Amélioration ouvrière' : 'Recherche laboratoire'}</small><h3>{selectedItem?.name ?? (initial?.name || 'Sélectionne un élément')}</h3>{selectedLevels.from !== undefined && selectedItem && <span>Niveau {selectedLevels.from} → {selectedLevels.to ?? '?'}</span>}{selectedItem && <div className="upgrade-preview-meta"><span><b>Temps</b>{duration ? duration.replace('.', 'j ') + (duration.includes('.') ? 'h' : 'j') : '—'}</span><span><b>Coût</b>{(() => { const known = playerLevels.find(level => level.instanceId === selectedItem.playerItemId) ?? getLevel(selectedItem.name, playerLevels, selectedItem.category); const info = known ? findUpgradeGameInfo(gameData[dataKind(selectedItem.category, selectedItem.name)], dataName(selectedItem.name, selectedItem.category), known.level) : null; const cost = getCostFact(gameData[dataKind(selectedItem.category, selectedItem.name)], dataName(selectedItem.name, selectedItem.category)); const value = info?.cost ?? cost?.value; return value !== undefined && Number.isFinite(Number(value)) ? Number(value).toLocaleString('fr-FR') : '—' })()}</span></div>}</div>
+        <div className="upgrade-preview-copy"><small>{mode === 'worker' ? 'Amélioration ouvrière' : 'Recherche laboratoire'}</small><h3>{selectedItem?.name ?? (initial?.name || 'Sélectionne un élément')}</h3>{selectedLevels.from !== undefined && selectedItem && <span>Niveau {selectedLevels.from} → {selectedLevels.to ?? '?'}</span>}{selectedItem && <div className="upgrade-preview-meta"><span><b>Temps</b>{duration ? duration.replace('.', 'j ') + (duration.includes('.') ? 'h' : 'j') : '—'}</span><span className="upgrade-preview-cost"><b>Coût</b>{selectedCostValue !== undefined && Number.isFinite(Number(selectedCostValue)) ? Number(selectedCostValue).toLocaleString('fr-FR') : '—'}{selectedResource && <img src={`/images/resources/${selectedResource}.webp`} alt={selectedResource === 'gold' ? 'Or' : selectedResource === 'elixir' ? 'Élixir' : 'Élixir noir'}/>}</span></div>}</div>
       </div>
       <label className="field duration-field"><span>Durée (jours.heures)</span><div className="duration-input-wrap"><button type="button" aria-label="Retirer une heure" onClick={() => { const minutes = durationToMinutes(duration); setDuration(minutesToDuration(Number.isFinite(minutes) ? Math.max(0, minutes - 60) : 0)); setDurationEdited(true) }}>−</button><input required inputMode="decimal" value={duration} onChange={event => { setDuration(event.target.value); setDurationEdited(true) }} placeholder="3.14 = 3j14h" /><button type="button" aria-label="Ajouter une heure" onClick={() => { const minutes = durationToMinutes(duration); setDuration(minutesToDuration((Number.isFinite(minutes) ? minutes : 0) + 60)); setDurationEdited(true) }}>+</button></div></label>
       {mode === 'worker' && !hasVillageImport && <p className="upgrade-duration-hint">Village non importé : tu peux gérer tes améliorations manuellement. Les niveaux et les bâtiments débloqués ne sont pas vérifiables sans le JSON du village.</p>}

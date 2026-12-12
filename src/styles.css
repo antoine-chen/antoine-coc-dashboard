@@ -1338,3 +1338,78 @@ button:disabled { opacity: .6; cursor: wait; }
         flex-basis: 11px;
     }
 }
+
+/* Aperçu de l'amélioration : informations de coût plus lisibles avec la ressource. */
+.upgrade-selection-preview { align-items:center; min-height:126px; border:1px solid #e1e9e3; box-shadow:0 5px 16px rgba(38,57,45,.045); }
+.upgrade-selection-preview > .suggestion-image-wrap { overflow:hidden; border-radius:12px; background:rgba(255,255,255,.72); }
+.upgrade-preview-meta { align-items:center; gap:9px; }
+.upgrade-preview-meta > span { min-height:28px; padding:5px 8px; border:1px solid #e1e8e3; border-radius:8px; background:rgba(255,255,255,.78); }
+.upgrade-preview-meta b { margin-right:2px; }
+.upgrade-preview-meta .upgrade-preview-cost { color:#8d6a25; font-weight:800; }
+.upgrade-preview-cost img { width:19px; height:19px; object-fit:contain; }
+@media(max-width:650px) {
+    .upgrade-preview-meta > span { min-height:25px; padding:4px 6px; }
+    .upgrade-preview-cost img { width:16px; height:16px; }
+}
+
+/* Alignement vertical strict de l'image et du contenu de l'aperçu. */
+.upgrade-selection-preview {
+    display: flex;
+    align-items: center !important;
+}
+.upgrade-selection-preview > .suggestion-image-wrap,
+.upgrade-selection-preview > .unknown-image {
+    align-self: center;
+    margin-block: auto;
+}
+.upgrade-selection-preview > .suggestion-image-wrap img {
+    display: block;
+    margin: auto;
+}
+.upgrade-preview-copy {
+    align-self: center;
+    justify-content: center;
+    min-height: 0;
+}
+.upgrade-preview-meta {
+    align-items: center;
+}
+.upgrade-preview-meta > span {
+    align-items: center;
+}
+
+/* Fix final: center the time/cost chips and their contents on one shared axis. */
+.upgrade-selection-preview .upgrade-preview-copy {
+    display: flex !important;
+    flex-direction: column;
+    justify-content: center !important;
+    align-self: stretch !important;
+    min-height: 0;
+}
+.upgrade-selection-preview .upgrade-preview-meta {
+    display: flex !important;
+    align-items: center !important;
+    align-self: flex-start;
+    flex-wrap: wrap;
+    margin-top: 7px;
+    line-height: 1;
+}
+.upgrade-selection-preview .upgrade-preview-meta > span {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center;
+    min-height: 36px;
+    box-sizing: border-box;
+    line-height: 1;
+    vertical-align: middle;
+}
+.upgrade-selection-preview .upgrade-preview-meta > span > b,
+.upgrade-selection-preview .upgrade-preview-meta > span:not(.upgrade-preview-cost) {
+    line-height: 1;
+}
+.upgrade-selection-preview .upgrade-preview-cost img {
+    display: block;
+    flex: 0 0 auto;
+    align-self: center;
+    margin: 0;
+}

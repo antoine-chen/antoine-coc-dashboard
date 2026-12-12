@@ -75,7 +75,9 @@ export function upgradeImageCandidates(name: string, category: AssetCategory): s
     // Les noms ClashKing conservent les tirets : x-bow, multi-archer_tower, multi-gear_tower.
     const specialSlugs: Record<string, string[]> = {
       helper_hut: ['helper_hut'],
-      builder_hut: ['builder_hut'],
+      // Certaines versions des assets publient la cabane sous le nom canonique
+      // builder_hut ; garder aussi les variantes du nom anglais avec apostrophe.
+      builder_hut: ['builder_hut', "builder's_hut", 'builders_hut'],
       forge: ['forge', 'blacksmith'],
       blacksmith: ['blacksmith', 'forge'],
       arc_x: ['x-bow', 'x_bow'],
@@ -86,6 +88,7 @@ export function upgradeImageCandidates(name: string, category: AssetCategory): s
     const variants = specialSlugs[key] ?? [key]
     candidates = variants.flatMap(slugName => [
       `${CDN}/buildings/home-village/${slugName}/level_1.webp`,
+      ...(key === 'builder_hut' ? Array.from({ length: 8 }, (_, i) => `${CDN}/buildings/home-village/${slugName}/level_${i + 2}.webp`) : []),
       `${CDN}/buildings/home-village/${slugName}/icon.webp`,
       `${CDN}/buildings/${slugName}/icon.webp`, `${CDN}/buildings/${slugName}.webp`,
     ])
