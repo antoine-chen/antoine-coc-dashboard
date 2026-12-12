@@ -606,7 +606,7 @@ button:disabled { opacity: .6; cursor: wait; }
 .catalog-level-image { position:relative; display:inline-grid; flex:0 0 36px; width:36px; height:36px; place-items:center; overflow:visible; }
 .catalog-level-image .suggestion-image-wrap { width:36px; height:36px; flex:0 0 36px; }
 .catalog-level-image .suggestion-image-wrap img { width:34px; height:34px; }
-.catalog-level-image > b { position:absolute; left:-5px; bottom:-4px; z-index:2; min-width:25px; padding:2px 4px; border:1px solid rgba(255,255,255,.9); border-radius:6px; background:#27343b; color:#fff; font-size:9px; font-weight:800; line-height:1.1; text-align:center; box-shadow:0 1px 4px #0003; }
+.catalog-level-image > b { position:absolute; right:-5px; bottom:-4px; z-index:2; min-width:25px; padding:2px 4px; border:1px solid rgba(255,255,255,.9); border-radius:6px; background:#27343b; color:#fff; font-size:9px; font-weight:800; line-height:1.1; text-align:center; box-shadow:0 1px 4px #0003; }
 .worker-tile[draggable="true"] { cursor:grab; }
 .worker-tile.worker-dragging { opacity:.42; transform:scale(.98); }
 .worker-tile.worker-drop-target { outline:2px dashed #e2a83b; outline-offset:3px; background:rgba(226,168,59,.08); }
@@ -1107,74 +1107,3 @@ button:disabled { opacity: .6; cursor: wait; }
     .upgrade-helper-assignment { gap:8px; padding:8px; }
     .upgrade-helper-assignment > img { width:32px; height:32px; flex-basis:32px; }
 }
-
-.notification-settings-block { border:1px solid #dfe4e1; border-radius:11px; background:#fff; padding:13px; display:flex; flex-direction:column; gap:10px; }
-.notification-setting-toggle { display:flex; align-items:center; gap:9px; color:#354047; font-size:13px; font-weight:600; }
-.notification-setting-toggle input { accent-color:#b58a35; width:16px; height:16px; }
-.notification-setting-options { display:grid; gap:10px; padding:11px; border-radius:9px; background:#f6f8f7; }
-.notification-setting-options[aria-disabled="true"] { opacity:.58; }
-.notification-setting-options .field select:disabled { opacity:.55; }
-.notification-setting-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
-@media (max-width:480px) { .notification-setting-grid { grid-template-columns:1fr 1fr; } }
-
-/* Les exemplaires au niveau maximum restent visibles en bas du catalogue. */
-.upgrade-option-maxed { opacity:.76; cursor:not-allowed; background:linear-gradient(90deg,rgba(244,190,67,.12),rgba(255,255,255,0)); animation:maxedGlow 2.4s ease-in-out infinite; }
-.upgrade-option-maxed:hover { transform:none; }
-.upgrade-option-maxed .catalog-level-image > b { left:-5px; right:auto; background:#b98524; }
-.maxed-label { display:inline-flex; margin-left:7px; color:#a97813; font-size:9px; font-weight:900; letter-spacing:.08em; animation:maxedPulse 1.8s ease-in-out infinite; }
-.instance-label { display:block; margin-top:3px; color:#8b9690; font-size:9px; font-weight:600; }
-@keyframes maxedGlow { 0%,100% { box-shadow:inset 0 0 0 0 rgba(220,165,48,0); } 50% { box-shadow:inset 0 0 0 1px rgba(220,165,48,.22); } }
-@keyframes maxedPulse { 0%,100% { opacity:.65; } 50% { opacity:1; } }
-
-.upgrade-catalog-heading { position:relative; padding-right:42px; }
-.upgrade-catalog-heading .upgrade-helper-mark { position:absolute; top:-5px; right:0; width:38px; height:38px; object-fit:contain; filter:drop-shadow(0 2px 4px rgba(197,145,35,.18)); animation:helperFloat 2.8s ease-in-out infinite; }
-@keyframes helperFloat { 0%,100% { transform:translateY(0) rotate(-3deg); } 50% { transform:translateY(-4px) rotate(3deg); } }
-
-.maxed-icon { width:27px; height:27px; object-fit:contain; margin-left:7px; flex:0 0 auto; animation:maxedPulse 1.8s ease-in-out infinite; filter:drop-shadow(0 1px 3px rgba(185,133,36,.28)); }
-
-/* Sélecteur optimisé : images chargées uniquement lorsqu'elles approchent de l'écran. */
-.suggestion-image-missing { background:rgba(125,139,145,.08); border-radius:7px; }
-.catalog-level-image > b.is-max-level { min-width:20px; padding:2px 6px; border-color:#fff1c7; background:#c49a35; color:#fff; }
-.not-unlocked-label { display:block; margin-top:3px; color:#9aa3a7; font-size:10px; font-weight:600; }
-
-
-/* Alignement du catalogue et libellés courts des éléments verrouillés. */
-.upgrade-catalog-list { flex-direction:column; align-items:stretch; width:100%; }
-.upgrade-catalog-list > .upgrade-option,
-.upgrade-catalog-list > .not-found-option { width:100%; min-width:0; justify-content:flex-start; text-align:left; }
-.upgrade-catalog-list .upgrade-option-name { flex:1 1 auto; min-width:0; }
-.upgrade-option-locked { opacity:.58; cursor:not-allowed; background:rgba(125,139,145,.045); }
-.upgrade-option-locked:hover { transform:none; }
-
-
-/* Icônes de brigades : composition des véritables troupes de chaque groupe. */
-.brigade-composite {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 48px;
-    height: 48px;
-    flex: 0 0 48px;
-}
-.brigade-composite img {
-    position: absolute;
-    width: 34px;
-    height: 34px;
-    object-fit: contain;
-    filter: drop-shadow(0 1px 1px rgb(0 0 0 / 18%));
-}
-.brigade-composite-2 img:first-child {
-    left: 0;
-    bottom: 1px;
-    z-index: 1;
-}
-.brigade-composite-2 img:last-child {
-    right: 0;
-    top: 0;
-    z-index: 2;
-}
-
-.catalog-level-image > img { width:34px; height:34px; object-fit:contain; }
-.catalog-level-image .brigade-composite { width:38px; height:38px; flex:0 0 38px; }
-.catalog-level-image .brigade-composite img { width:29px; height:29px; }

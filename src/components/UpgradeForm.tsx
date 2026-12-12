@@ -1,33 +1,24 @@
-import { memo, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { PlayerItemLevel, Upgrade, UpgradeCategory } from '../types'
 import { UPGRADE_CATALOG } from '../data/catalog'
 import { upgradeImageCandidates } from '../data/assets'
-import { findMaxUpgradeLevel, findUpgradeGameInfo, loadGameData } from '../services/gameData'
+import { findUpgradeGameInfo, hasGameDataEntry, loadGameData } from '../services/gameData'
 import type { GameDataFile, GameDataKind } from '../services/gameData'
 
 type Props = { initial?: Upgrade | null; mode: 'worker' | 'laboratory'; townHallLevel?: number | null; playerLevels?: PlayerItemLevel[]; onSave: (upgrade: Upgrade) => void; onCancel: () => void }
 const WORKER_CATEGORIES: UpgradeCategory[] = ['building', 'hero']
 const LAB_CATEGORIES: UpgradeCategory[] = ['troop', 'spell', 'siege', 'brigade']
-const DEFENSIVE_BUILDINGS = new Set([
-  'Canon', 'Canon à ricochet', 'Tour d’archers', 'Tour multi-archères', 'Tour multi-équipée',
-  'Mortier', 'Défense antiaérienne', 'Tesla camouflée', 'Tour de sorciers', 'Tour de super sorciers',
-  'Tour de l’enfer', 'Arc-X', 'Aigle artilleur', 'Artillerie infernale', 'Catapulte erratique',
-  'Tour artificière', 'Cracheur de feu', 'Tour vengeuse', 'Tour à piques', 'Monolithe', 'Tour runique',
-  'Tour à bombes', 'Propulseur d’air',
-])
 
 function CatalogImage({ name, category }: { name: string; category: UpgradeCategory }) {
-  return <CatalogAssetImage name={name} category={category} />
-}
-
-function CatalogAssetImage({ name, category }: { name: string; category: UpgradeCategory }) {
-  const candidates = useMemo(() => upgradeImageCandidates(name, category), [name, category])
-  const [candidateIndex, setCandidateIndex] = useState(0)
-  useEffect(() => { setCandidateIndex(0) }, [name, category])
-  const src = candidates[candidateIndex]
-  if (!src) return <span className="unknown-image">?</span>
-  return <img src={src} alt="" loading="lazy" decoding="async" onError={() => setCandidateIndex(index => index + 1)} />
+  const candidates = upgradeImageCandidates(name, category)
+  const [loading, setLoading] = useState(true)
+  const [imageIndex, setImageIndex] = useState(0)
+  const [failed, setFailed] = useState(candidates.length === 0)
+  return <span className="suggestion-image-wrap">
+    {loading && !failed && <span className="image-spinner"/>}
+    {failed ? <span className="unknown-image">?</span> : <img src={candidates[imageIndex]} alt="" onLoad={() => setLoading(false)} onError={() => { if (imageIndex < candidates.length - 1) setImageIndex(current => current + 1); else { setLoading(false); setFailed(true) } }} />}
+    </span>
 }
 
 // 3 = 3 jours ; 3.14 = 3 jours et 14 heures ; 0.6 = 6 heures.
@@ -81,11 +72,11 @@ function dataName(name: string, category: UpgradeCategory): string {
   return preferred[name] ?? Object.entries(apiNames).find(([, french]) => fold(french) === fold(name))?.[0] ?? name
 }
 
-function UpgradeFormView({ initial, mode, townHallLevel, playerLevels = [], onSave, onCancel }: Props) {
+export function UpgradeForm({ initial, mode, townHallLevel, playerLevels = [], onSave, onCancel }: Props) {
   const allowed = mode === 'worker' ? WORKER_CATEGORIES : LAB_CATEGORIES
   const [search, setSearch] = useState(initial?.name ?? '')
-  const [selectedItem, setSelectedItem] = useState<{ name: string; category: UpgradeCategory; playerItemId?: string } | null>(initial ? { name: initial.name, category: initial.category, playerItemId: initial.playerItemId } : null)
-  const [categoryFilter, setCategoryFilter] = useState<UpgradeCategory | 'all' | 'defensive' | 'traps'>('all')
+  const [selectedItem, setSelectedItem] = useState<{ name: string; category: UpgradeCategory } | null>(initial ? { name: initial.name, category: initial.category } : null)
+  const [categoryFilter, setCategoryFilter] = useState<UpgradeCategory | 'all'>('all')
   const [duration, setDuration] = useState(minutesToDuration(initial?.durationMinutes))
   const [durationEdited, setDurationEdited] = useState(Boolean(initial?.manualDuration))
   const [selectedLevels, setSelectedLevels] = useState<{ from?: number; to?: number }>({ from: initial?.levelFrom, to: initial?.levelTo })
@@ -93,20 +84,6 @@ function UpgradeFormView({ initial, mode, townHallLevel, playerLevels = [], onSa
   const [error, setError] = useState('')
   const [gameData, setGameData] = useState<Partial<Record<GameDataKind, GameDataFile>>>({})
   const selectWrapRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    const kinds: GameDataKind[] = mode === 'worker' ? ['buildings', 'traps', 'heroes'] : ['troops', 'spells', 'squads']
-    let cancelled = false
-    Promise.allSettled(kinds.map(async kind => [kind, await loadGameData(kind)] as const)).then(results => {
-      if (cancelled) return
-      setGameData(current => {
-        const next = { ...current }
-        for (const result of results) if (result.status === 'fulfilled') next[result.value[0]] = result.value[1]
-        return next
-      })
-    })
-    return () => { cancelled = true }
-  }, [mode])
 
   useEffect(() => {
     if (!open) return
@@ -117,109 +94,74 @@ function UpgradeFormView({ initial, mode, townHallLevel, playerLevels = [], onSa
     return () => { document.removeEventListener('pointerdown', closeOutside); document.removeEventListener('keydown', closeEscape) }
   }, [open])
 
+  useEffect(() => {
+    let cancelled = false
+    const kinds: GameDataKind[] = mode === 'worker' ? ['buildings', 'traps', 'heroes'] : ['troops', 'spells', 'squads']
+    Promise.all(kinds.map(async kind => { try { return [kind, await loadGameData(kind)] as const } catch { return null } })).then(results => {
+      if (cancelled) return
+      setGameData(current => ({ ...current, ...Object.fromEntries(results.filter((item): item is NonNullable<typeof item> => Boolean(item))) }))
+    })
+    return () => { cancelled = true }
+  }, [mode])
 
-
-  const playerLevelIndex = useMemo(() => {
-    const index = new Map<string, PlayerItemLevel[]>()
-    for (const level of playerLevels) {
-      const french = fold(apiNames[level.name] ?? level.name)
-      const english = fold(level.name)
-      for (const key of [french, english]) {
-        const values = index.get(key) ?? []
-        if (!values.includes(level)) values.push(level)
-        index.set(key, values)
-      }
-    }
-    const populatedCategories = new Set<UpgradeCategory>()
-    for (const item of UPGRADE_CATALOG) {
-      if (index.has(fold(item.name)) || index.has(fold(dataName(item.name, item.category)))) populatedCategories.add(item.category)
-    }
-    return { index, populatedCategories }
-  }, [playerLevels])
-
-  const suggestions = useMemo(() => UPGRADE_CATALOG.flatMap(item => {
-    const isTrap = item.category === 'building' && dataKind(item.category, item.name) === 'traps'
-    const isDefensive = item.category === 'building' && !isTrap && DEFENSIVE_BUILDINGS.has(item.name)
-    if (!allowed.includes(item.category)) return []
-    if (categoryFilter === 'defensive' && !isDefensive) return []
-    if (categoryFilter === 'traps' && !isTrap) return []
-    if (categoryFilter !== 'all' && categoryFilter !== 'defensive' && categoryFilter !== 'traps' && item.category !== categoryFilter) return []
-    if (!item.name.toLocaleLowerCase('fr').includes(search.toLocaleLowerCase('fr'))) return []
-    if (item.name === 'Rempart' || item.name === 'Sorcier de glace' || item.name === 'Tour de bombardier') return []
+  const suggestions = useMemo(() => UPGRADE_CATALOG.filter(item => {
+    if (!allowed.includes(item.category) || (categoryFilter !== 'all' && item.category !== categoryFilter) || !item.name.toLocaleLowerCase('fr').includes(search.toLocaleLowerCase('fr'))) return false
+    if (item.name === 'Rempart' || item.name === 'Sorcier de glace' || item.name === 'Tour de bombardier') return false
     // Les brigades/squads se débloquent de TH8 à TH19, mais leurs améliorations labo commencent uniquement à TH19.
-    if (item.category === 'brigade' && (townHallLevel ?? 0) < 19) return []
+    if (item.category === 'brigade' && (townHallLevel ?? 0) < 19) return false
     // Les super troupes partagent le niveau de leur troupe de base : elles ne sont pas des améliorations séparées.
-    if (/^Super /.test(item.name)) return []
-    const matches = playerLevelIndex.index.get(fold(item.name)) ?? playerLevelIndex.index.get(fold(dataName(item.name, item.category))) ?? []
-    const known = matches[0]
-    if (item.name === 'Hôtel de ville' && (townHallLevel ?? 0) >= 19) return []
-    // Conditions de déblocage confirmées des bâtiments fusionnés et défenses HDV.
-    if (item.name === 'Aigle artilleur' && ((townHallLevel ?? 0) < 11 || (townHallLevel ?? 0) >= 17)) return []
-    if ((item.name === 'Tour d’archers' || item.name === 'Catapulte erratique') && (townHallLevel ?? 0) >= 19) return []
-    if (item.name === 'Établi de défenses') return []
-    if (item.name === 'Canon' && (townHallLevel ?? 0) >= 17) return []
-    if (item.name === 'Canon à ricochet' && (townHallLevel ?? 0) < 16) return []
-    if (item.name === 'Tour multi-archères' && (townHallLevel ?? 0) < 16) return []
-    if (item.name === 'Tour multi-équipée' && (townHallLevel ?? 0) < 17) return []
-    if (item.name === 'Artillerie infernale' && (townHallLevel ?? 0) !== 17) return []
-    if (item.name === 'Tour de super sorciers' && (townHallLevel ?? 0) < 18) return []
-    if (item.name === 'Tour artificière' && (townHallLevel ?? 0) < 19) return []
-    if (item.name === 'Cracheur de feu' && (townHallLevel ?? 0) < 17) return []
-    if (item.name === 'Tour vengeuse' && (townHallLevel ?? 0) < 18) return []
-    if (item.name === 'Tour à piques' && (townHallLevel ?? 0) < 19) return []
-    if (item.name === 'Tour runique' && (townHallLevel ?? 0) < 15) return []
-    if (item.name === 'Monolithe' && (townHallLevel ?? 0) < 15) return []
-    if (item.name === 'Tour à sorts' && (townHallLevel ?? 0) < 15) return []
-    const instances = item.category === 'building' && matches.length > 1 ? matches : [known]
-    return instances.map((level, index) => ({
-      ...item,
-      playerLevel: level,
-      playerItemId: level?.instanceId,
-      instanceNumber: instances.length > 1 ? index + 1 : undefined,
-      instanceCount: instances.length > 1 ? instances.length : undefined,
-    }))
-  }).map(item => {
-    const kind = dataKind(item.category, item.name)
-    const info = item.playerLevel ? findUpgradeGameInfo(gameData[kind], dataName(item.name, item.category), item.playerLevel.level) : null
-    const maxLevel = item.playerLevel?.maxLevel ?? findMaxUpgradeLevel(gameData[kind], dataName(item.name, item.category)) ?? info?.maxLevel
-    const isMax = Boolean(item.playerLevel && maxLevel && item.playerLevel.level >= maxLevel)
-    const categoryHasProfileData = playerLevelIndex.populatedCategories.has(item.category)
-    const locked = Boolean((categoryHasProfileData && !item.playerLevel) || (info?.townHallRequired && (townHallLevel ?? 0) < info.townHallRequired))
-    return { ...item, maxLevel, isMax, locked }
-  }).sort((a, b) => {
-    // Dans « Tous » côté ouvriers : défenses d'abord, puis héros, puis le reste.
-    // Les éléments MAX restent toujours relégués tout en bas.
-    const maxOrder = Number(a.isMax) - Number(b.isMax)
-    if (maxOrder !== 0) return maxOrder
-    if (mode === 'worker' && categoryFilter === 'all') {
-      const priority = (item: typeof a) => {
-        if (item.category === 'hero') return 1
-        if (item.category === 'building' && DEFENSIVE_BUILDINGS.has(item.name)) return 0
-        return 2
-      }
-      const priorityOrder = priority(a) - priority(b)
-      if (priorityOrder !== 0) return priorityOrder
+    if (/^Super /.test(item.name)) return false
+    const known = getLevel(item.name, playerLevels, item.category)
+    if (item.category === 'troop' || item.category === 'siege') {
+      const categoryHasProfileData = UPGRADE_CATALOG.some(candidate => candidate.category === item.category && Boolean(getLevel(candidate.name, playerLevels, candidate.category)))
+      if (categoryHasProfileData && !known) return false
     }
-    return 0
-  }), [allowed, categoryFilter, search, townHallLevel, playerLevelIndex, gameData, mode])
-
-  async function selectItem(item: typeof UPGRADE_CATALOG[number] & { playerLevel?: PlayerItemLevel; playerItemId?: string }) {
-    // La sélection du catalogue ne modifie pas le texte de recherche.
-    setSelectedItem({ name: item.name, category: item.category, playerItemId: 'playerItemId' in item ? item.playerItemId : undefined })
-    setOpen(false)
-    setError('')
-    const known = ('playerLevel' in item ? item.playerLevel : undefined) ?? getLevel(item.name, playerLevels, item.category)
     const kind = dataKind(item.category, item.name)
     const englishName = dataName(item.name, item.category)
+    if ((item.category === 'troop' || item.category === 'siege') && gameData[kind] && !hasGameDataEntry(gameData[kind], englishName)) return false
+    const info = known ? findUpgradeGameInfo(gameData[kind], englishName, known.level) : null
+    const maxLevel = known?.maxLevel ?? info?.maxLevel
+    if (maxLevel && known && known.level >= maxLevel) return false
+    if (info?.townHallRequired && townHallLevel && info.townHallRequired > townHallLevel) return false
+    if (item.name === 'Hôtel de ville' && (townHallLevel ?? 0) >= 19) return false
+    // Conditions de déblocage confirmées des bâtiments fusionnés et défenses HDV.
+    if (item.name === 'Aigle artilleur' && ((townHallLevel ?? 0) < 11 || (townHallLevel ?? 0) >= 17)) return false
+    if ((item.name === 'Tour d’archers' || item.name === 'Catapulte erratique') && (townHallLevel ?? 0) >= 19) return false
+    if (item.name === 'Établi de défenses') return false
+    if (item.name === 'Canon' && (townHallLevel ?? 0) >= 17) return false
+    if (item.name === 'Canon à ricochet' && (townHallLevel ?? 0) < 16) return false
+    if (item.name === 'Tour multi-archères' && (townHallLevel ?? 0) < 16) return false
+    if (item.name === 'Tour multi-équipée' && (townHallLevel ?? 0) < 17) return false
+    if (item.name === 'Artillerie infernale' && (townHallLevel ?? 0) !== 17) return false
+    if (item.name === 'Tour de super sorciers' && (townHallLevel ?? 0) < 18) return false
+    if (item.name === 'Tour artificière' && (townHallLevel ?? 0) < 19) return false
+    if (item.name === 'Cracheur de feu' && (townHallLevel ?? 0) < 17) return false
+    if (item.name === 'Tour vengeuse' && (townHallLevel ?? 0) < 18) return false
+    if (item.name === 'Tour à piques' && (townHallLevel ?? 0) < 19) return false
+    if (item.name === 'Tour runique' && (townHallLevel ?? 0) < 15) return false
+    if (item.name === 'Monolithe' && (townHallLevel ?? 0) < 15) return false
+    if (item.name === 'Tour à sorts' && (townHallLevel ?? 0) < 15) return false
+    return true
+  }), [allowed, categoryFilter, search, townHallLevel, playerLevels, mode, gameData])
+
+  async function selectItem(item: typeof UPGRADE_CATALOG[number]) {
+    // La sélection du catalogue ne modifie pas le texte de recherche.
+    setSelectedItem({ name: item.name, category: item.category })
+    setOpen(false)
+    setError('')
+    const known = getLevel(item.name, playerLevels, item.category)
+    const kind = dataKind(item.category, item.name)
+    let file = gameData[kind]
+    if (!file) { try { const loaded = await loadGameData(kind); file = loaded; setGameData(current => ({ ...current, [kind]: loaded })) } catch { /* La durée reste modifiable manuellement si la source est indisponible. */ } }
+    const info = known ? findUpgradeGameInfo(file, dataName(item.name, item.category), known.level) : null
     setSelectedLevels({ from: known?.level, to: known ? known.level + 1 : undefined })
-    setDuration('')
-    setDurationEdited(false)
-    try {
-      const file = gameData[kind] ?? await loadGameData(kind)
-      if (!gameData[kind]) setGameData(current => ({ ...current, [kind]: file }))
-      const info = known ? findUpgradeGameInfo(file, englishName, known.level) : null
-      if (info?.durationSeconds) setDuration(minutesToDuration(info.durationSeconds / 60))
-    } catch { /* La durée reste modifiable manuellement si la source est indisponible. */ }
+    if (info?.durationSeconds) {
+      setDuration(minutesToDuration(info.durationSeconds / 60))
+      setDurationEdited(false)
+    } else {
+      setDuration('')
+      setDurationEdited(false)
+    }
   }
 
   function submit(event: FormEvent) {
@@ -229,31 +171,30 @@ function UpgradeFormView({ initial, mode, townHallLevel, playerLevels = [], onSa
     if (!item) { setError('Choisis un élément dans la liste ou « élément non trouvé ».'); return }
     if (!Number.isFinite(minutes) || minutes < 1) { setError('Durée invalide. Exemple : 3 = 3 jours, 3.14 = 3 jours et 14 h, 0.6 = 6 h (maximum 23 h après le point).'); return }
     const now = Date.now()
-    onSave({ id: initial?.id ?? crypto.randomUUID(), name: item.name, category: item.category, levelFrom: selectedLevels.from, levelTo: selectedLevels.to, playerItemId: item.playerItemId, durationMinutes: minutes, startedAt: initial?.startedAt ?? now, endsAt: now + minutes * 60000, status: 'active', manualDuration: durationEdited })
+    onSave({ id: initial?.id ?? crypto.randomUUID(), name: item.name, category: item.category, levelFrom: selectedLevels.from, levelTo: selectedLevels.to, durationMinutes: minutes, startedAt: initial?.startedAt ?? now, endsAt: now + minutes * 60000, status: 'active', manualDuration: durationEdited })
   }
 
   return <form className="upgrade-form upgrade-workspace" onSubmit={submit}>
     <aside className="upgrade-catalog-sidebar">
-      <div className="upgrade-catalog-heading"><strong>Choisir une amélioration</strong><small>{Math.min(suggestions.length, 40)} affichés · {suggestions.length} au total</small></div>
+      <div className="upgrade-catalog-heading"><strong>Choisir une amélioration</strong><small>{suggestions.length} éléments disponibles</small></div>
       <div className="field upgrade-search-field">
         <input id={`upgrade-search-${mode}`} autoComplete="off" role="combobox" aria-expanded={open} aria-controls={`upgrade-options-${mode}`} value={search} onFocus={() => setOpen(true)} onChange={event => { setSearch(event.target.value); setSelectedItem(null); setSelectedLevels({}); setOpen(true); setError('') }} placeholder={mode === 'worker' ? 'Rechercher un bâtiment…' : 'Rechercher une troupe, un sort…'} />
       </div>
       <div className="upgrade-category-filters" aria-label="Filtrer par catégorie">
-        <button type="button" className={categoryFilter === 'all' ? 'active' : ''} onClick={() => setCategoryFilter('all')}>{mode === 'worker' ? 'Tous' : 'Tout'}</button>
+        <button type="button" className={categoryFilter === 'all' ? 'active' : ''} onClick={() => setCategoryFilter('all')}>Tout</button>
         {(mode === 'worker'
-                ? [{ value: 'defensive' as const, label: 'Défensifs' }, { value: 'traps' as const, label: 'Pièges' }, { value: 'hero' as const, label: 'Héros' }]
+                ? [{ value: 'building' as const, label: 'Bâtiments' }, { value: 'hero' as const, label: 'Héros' }]
                 : [{ value: 'troop' as const, label: 'Troupes' }, { value: 'spell' as const, label: 'Sorts' }, { value: 'siege' as const, label: 'Siège' }, { value: 'brigade' as const, label: 'Brigades' }]
         ).map(item => <button type="button" key={item.value} className={categoryFilter === item.value ? 'active' : ''} onClick={() => setCategoryFilter(item.value)}>{item.label}</button>)}
       </div>
       <div className="suggestion-list upgrade-catalog-list" id={`upgrade-options-${mode}`} role="listbox">
         <button type="button" className="not-found-option" onClick={() => { const name = mode === 'worker' ? 'Bâtiment non trouvé' : 'Élément de labo non trouvé'; const category = mode === 'worker' ? 'building' : 'troop'; setSelectedItem({ name, category }); setSelectedLevels({}); setOpen(false); setError('') }}><span className="unknown-image unknown-option-image">?</span><span>{mode === 'worker' ? 'Bâtiment non trouvé' : 'Élément de labo non trouvé'}</span></button>
-        {suggestions.length ? suggestions.slice(0, 40).map((item, index) => {
-          const known = item.playerLevel
-          const max = item.maxLevel
-          const isMax = item.isMax
-          const isSelected = selectedItem?.category === item.category && selectedItem?.name === item.name && selectedItem?.playerItemId === item.playerItemId
-          return <button type="button" className={`upgrade-option ${isSelected ? 'selected' : ''} ${isMax ? 'upgrade-option-maxed' : ''} ${item.locked ? 'upgrade-option-locked' : ''}`} role="option" aria-selected={isSelected} key={`${item.category}-${item.name}-${item.playerItemId ?? index}`} onClick={() => { if (!item.locked && !isMax) void selectItem(item) }} disabled={item.locked || isMax}>
-            <span className="catalog-level-image"><CatalogImage name={item.name} category={item.category}/>{known ? <b className={isMax ? 'is-max-level' : ''}>{max ? `${known.level}/${max}` : known.level}</b> : null}</span><span className="upgrade-option-name">{item.name}{item.instanceNumber ? <small className="instance-label">Exemplaire {item.instanceNumber}/{item.instanceCount}</small> : null}{isMax ? <small className="maxed-label">MAX</small> : item.locked ? <small className="not-unlocked-label">Verrouillé</small> : null}</span>
+        {suggestions.length ? suggestions.slice(0, 100).map(item => {
+          const known = getLevel(item.name, playerLevels, item.category)
+          const info = known ? findUpgradeGameInfo(gameData[dataKind(item.category, item.name)], dataName(item.name, item.category), known.level) : null
+          const max = known?.maxLevel ?? info?.maxLevel
+          return <button type="button" className={`upgrade-option ${selectedItem?.category === item.category && selectedItem?.name === item.name ? 'selected' : ''}`} role="option" aria-selected={selectedItem?.category === item.category && selectedItem?.name === item.name} key={`${item.category}-${item.name}`} onClick={() => { void selectItem(item) }}>
+            <span className="catalog-level-image"><CatalogImage name={item.name} category={item.category}/>{known ? <b>{known.level}/{max ?? '—'}</b> : null}</span><span className="upgrade-option-name">{item.name}</span>
           </button>
         }) : <span>Aucun résultat. Essaie un autre nom.</span>}
       </div>
@@ -270,20 +211,3 @@ function UpgradeFormView({ initial, mode, townHallLevel, playerLevels = [], onSa
     </section>
   </form>
 }
-
-
-function sameLevels(a: PlayerItemLevel[] = [], b: PlayerItemLevel[] = []) {
-  return a.length === b.length && a.every((item, index) => {
-    const other = b[index]
-    return item === other || (item.name === other.name && item.level === other.level && item.maxLevel === other.maxLevel)
-  })
-}
-
-// Le parent actualise les chronomètres chaque seconde. Le formulaire ne doit pas
-// recalculer son catalogue ni recréer ses dizaines d'éléments à chaque tick.
-export const UpgradeForm = memo(UpgradeFormView, (previous, next) =>
-    previous.initial === next.initial &&
-    previous.mode === next.mode &&
-    previous.townHallLevel === next.townHallLevel &&
-    sameLevels(previous.playerLevels, next.playerLevels)
-)
