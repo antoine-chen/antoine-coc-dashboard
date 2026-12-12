@@ -4,6 +4,7 @@ import App from './App'
 import './styles.css'
 import './StyleStats.css'
 import './StyleDashboard.css'
+import './StyleUpgrade.css'
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(console.error))
 }
