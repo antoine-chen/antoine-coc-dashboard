@@ -1,5 +1,6 @@
 import { memo, useEffect, useMemo, useState } from 'react'
 import { upgradeImageCandidates } from '../data/assets'
+import { getCachedImage, markImageFailed, markImageLoaded } from '../data/imageCache'
 import type { UpgradeCategory } from '../types'
 
 type Props = {
@@ -14,13 +15,15 @@ function UpgradeImageComponent({ name, category, className, alt = '' }: Props) {
         () => upgradeImageCandidates(name, category),
         [name, category],
     )
-    const [index, setIndex] = useState(0)
-    const [failed, setFailed] = useState(candidates.length === 0)
+    const cacheKey = candidates[0] ?? ''
+    const [index, setIndex] = useState(() => getCachedImage(cacheKey).index)
+    const [failed, setFailed] = useState(() => candidates.length === 0 || getCachedImage(cacheKey).failed)
 
     useEffect(() => {
-        setIndex(0)
-        setFailed(candidates.length === 0)
-    }, [candidates])
+        const cached = getCachedImage(cacheKey)
+        setIndex(cached.index)
+        setFailed(candidates.length === 0 || cached.failed)
+    }, [candidates, cacheKey])
 
     const fallback = (
         <span
@@ -34,14 +37,16 @@ function UpgradeImageComponent({ name, category, className, alt = '' }: Props) {
     return (
         <img
             className={className}
-            src={candidates[index]}
+            src={candidates[index] ?? candidates[0]}
             alt={alt}
             loading="lazy"
             decoding="async"
+            onLoad={() => markImageLoaded(cacheKey, index)}
             onError={() => {
                 if (index < candidates.length - 1) {
                     setIndex(current => current + 1)
                 } else {
+                    markImageFailed(cacheKey)
                     setFailed(true)
                 }
             }}

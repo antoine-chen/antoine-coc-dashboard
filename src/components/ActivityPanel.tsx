@@ -9,6 +9,31 @@ const emptyStats = (): WarStats => ({ played: 0, wins: 0, draws: 0, defeats: 0, 
 type WarResponse = Item & { items?: Item[]; error?: string }
 type AttackStatus = 'done' | 'remaining' | 'unknown'
 
+// Cache réseau partagé entre tous les comptes et panneaux : les mêmes appels (même clan, même guerre)
+// ne sont émis qu'une fois. Évite de saturer les connexions du téléphone (6 max par domaine),
+// ce qui retardait aussi le téléchargement des données du formulaire d'amélioration.
+const responseCache = new Map<string, { expires: number; promise: Promise<WarResponse> }>()
+function cachedFetch(url: string, ttl: number | ((body: WarResponse) => number)): Promise<WarResponse> {
+    const now = Date.now()
+    const hit = responseCache.get(url)
+    if (hit && hit.expires > now) return hit.promise
+    if (responseCache.size > 150) {
+        for (const [key, value] of responseCache) if (value.expires <= now) responseCache.delete(key)
+    }
+    const entry = { expires: now + 60_000, promise: undefined as unknown as Promise<WarResponse> }
+    entry.promise = fetch(url).then(async response => {
+        const body = await response.json().catch(() => ({})) as WarResponse
+        if (!response.ok) throw new Error(body.error || `HTTP ${response.status}`)
+        entry.expires = Date.now() + (typeof ttl === 'function' ? ttl(body) : ttl)
+        return body
+    }).catch(error => {
+        if (responseCache.get(url) === entry) responseCache.delete(url)
+        throw error
+    })
+    responseCache.set(url, entry)
+    return entry.promise
+}
+
 function timestamp(value: unknown): number | null {
     if (typeof value !== 'string') return null
     const compact = value.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})/)
@@ -106,16 +131,15 @@ function ActivityPanelComponent({ tag, clanTag, regularClanTag, leagueClanTag, m
         const interval = window.setInterval(updateClock, 30_000)
         document.addEventListener('visibilitychange', updateClock)
         const controller = new AbortController()
-        const loadClan = async (type: string, target: string) => {
-            const response = await fetch(`/api/clan-activity?tag=${encodeURIComponent(target)}&type=${type}`, { signal: controller.signal })
-            const body = await response.json() as WarResponse
-            if (!response.ok) throw new Error(body.error || `HTTP ${response.status}`)
-            return body
-        }
+        const loadClan = (type: string, target: string) => cachedFetch(
+            `/api/clan-activity?tag=${encodeURIComponent(target)}&type=${type}`,
+            type === 'leaguewar'
+                // Une guerre de ligue terminée ne change plus : cache long.
+                ? body => body.state === 'warEnded' ? 6 * 3600_000 : 45_000
+                : type === 'capitalraids' ? 120_000 : 45_000,
+        )
         const loadPlayerStats = async (type: 'random' | 'cwl') => {
-            const response = await fetch(`/api/player-war-stats?tag=${encodeURIComponent(tag)}&type=${type}`, { signal: controller.signal })
-            const body = await response.json() as WarResponse
-            if (!response.ok) throw new Error(body.error || `HTTP ${response.status}`)
+            const body = await cachedFetch(`/api/player-war-stats?tag=${encodeURIComponent(tag)}&type=${type}`, 5 * 60_000)
             return Array.isArray(body.items) ? body.items : []
         }
 
@@ -153,20 +177,34 @@ function ActivityPanelComponent({ tag, clanTag, regularClanTag, leagueClanTag, m
             let currentLeagueEnd: number | null = null
             let activeLeagueWar: Item | null = null
             const rounds = Array.isArray(leagueGroup?.rounds) ? leagueGroup.rounds as Item[] : []
-            const warTags = [...new Set(rounds.flatMap(round => Array.isArray(round.warTags) ? round.warTags : []).filter((value): value is string => typeof value === 'string' && value !== '#0'))]
-            if (leagueTag && warTags.length) {
-                const leagueWars = await Promise.allSettled(warTags.map(warTag => loadClan('leaguewar', warTag)))
-                // Priorité à la guerre en cours qui contient réellement le joueur de ce compte.
-                // Cela évite de lire les attaques d'une autre guerre/équipe si plusieurs réponses sont actives.
-                const activeResult = leagueWars.find(result =>
-                    result.status === 'fulfilled' && result.value.state === 'inWar' && findPlayerMember(result.value, tag)
-                ) ?? leagueWars.find(result => result.status === 'fulfilled' && result.value.state === 'inWar')
-                if (activeResult?.status === 'fulfilled') {
-                    activeLeagueWar = activeResult.value
-                    currentLeagueEnd = timestamp(activeLeagueWar.endTime)
-                } else if (leagueWars.every(result => result.status === 'rejected')) {
-                    setNotice('Le minuteur LDC est indisponible pour le moment.')
+            const roundTags = rounds
+                .map(round => [...new Set((Array.isArray(round.warTags) ? round.warTags : []).filter((value): value is string => typeof value === 'string' && value !== '#0'))])
+                .filter(tags => tags.length > 0)
+            if (leagueTag && roundTags.length) {
+                // On part de la manche la plus récente et on remonte seulement jusqu'à trouver la guerre en cours
+                // (4 requêtes en général, au lieu de ~28 pour toutes les manches de la ligue).
+                let attempted = 0
+                let succeeded = 0
+                for (let roundIndex = roundTags.length - 1; roundIndex >= 0; roundIndex--) {
+                    const wars = await Promise.allSettled(roundTags[roundIndex].map(warTag => loadClan('leaguewar', warTag)))
+                    if (controller.signal.aborted) return
+                    attempted += wars.length
+                    const fulfilled = wars
+                        .filter((result): result is PromiseFulfilledResult<WarResponse> => result.status === 'fulfilled')
+                        .map(result => result.value)
+                    succeeded += fulfilled.length
+                    // Priorité à la guerre en cours qui contient réellement le joueur de ce compte.
+                    // Cela évite de lire les attaques d'une autre guerre/équipe si plusieurs réponses sont actives.
+                    const active = fulfilled.find(war => war.state === 'inWar' && findPlayerMember(war, tag)) ?? fulfilled.find(war => war.state === 'inWar')
+                    if (active) {
+                        activeLeagueWar = active
+                        currentLeagueEnd = timestamp(active.endTime)
+                        break
+                    }
+                    // Une manche déjà terminée implique que les précédentes le sont aussi.
+                    if (fulfilled.some(war => war.state === 'warEnded')) break
                 }
+                if (!activeLeagueWar && attempted > 0 && succeeded === 0) setNotice('Le minuteur LDC est indisponible pour le moment.')
             }
             if (controller.signal.aborted) return
             setTimers({ regular: currentRegular, league: currentLeagueEnd })
@@ -188,7 +226,7 @@ function ActivityPanelComponent({ tag, clanTag, regularClanTag, leagueClanTag, m
             window.clearInterval(interval)
             document.removeEventListener('visibilitychange', updateClock)
         }
-    }, [tag, regularClanTag, leagueClanTag, refreshKey, mode])
+    }, [tag, regularClanTag, leagueClanTag, clanTag, refreshKey, mode])
 
     useEffect(() => {
         if (typeof Notification === 'undefined' || Notification.permission !== 'granted' || localStorage.getItem('coc-notifications-enabled') !== 'true') return
@@ -242,7 +280,8 @@ function ActivityPanelComponent({ tag, clanTag, regularClanTag, leagueClanTag, m
                 </small>
                 <small className="profile-war-expand-hint">{isExpanded ? 'Masquer le détail' : 'Cliquer pour voir les attaques'} {isExpanded ? '−' : '+'}</small>
             </button>
-            <div className="profile-war-attack-list" hidden={!isExpanded}>
+            {/* Le détail n'est construit que lorsqu'il est ouvert (avant : rendu caché en permanence). */}
+            {isExpanded && <div className="profile-war-attack-list">
                 {stats.wars.length === 0 ? <small>Aucune attaque détaillée disponible.</small> : stats.wars.slice(0, 10).map((war, warIndex) => {
                     const opponent = war.opponent as Item | undefined
                     const attacks = (Array.isArray(war.attacks) ? war.attacks as Item[] : []).slice().sort((a, b) => Number(a.order ?? 0) - Number(b.order ?? 0))
@@ -268,7 +307,7 @@ function ActivityPanelComponent({ tag, clanTag, regularClanTag, leagueClanTag, m
                         {attacks.length === 0 && <small>Aucune attaque enregistrée pour cette guerre.</small>}
                     </section>
                 })}
-            </div>
+            </div>}
         </div>
     }
 

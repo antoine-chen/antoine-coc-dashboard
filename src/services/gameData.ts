@@ -1,3 +1,5 @@
+import { fold } from '../utils/Fold'
+
 export type GameDataKind = 'troops' | 'spells' | 'heroes' | 'buildings' | 'traps' | 'squads' | 'guardians'
 export interface GameDataCost {
     amount?: number | string | null
@@ -25,29 +27,46 @@ export interface GameDataFile { game_build?: string; entries: GameDataEntry[] }
 export interface UpgradeGameInfo { level: number; maxLevel: number; durationSeconds: number | null; townHallRequired?: number; cost?: number | string; costResource?: string }
 
 const cache = new Map<GameDataKind, Promise<GameDataFile>>()
+// Fichiers déjà téléchargés : permet un accès synchrone (ouverture instantanée du formulaire).
+const loaded = new Map<GameDataKind, GameDataFile>()
+
+interface EntryIndex { exact: Map<string, GameDataEntry>; compatible: Map<string, GameDataEntry> }
 // Indexe les entrées une seule fois par fichier : les formulaires consultent
 // plusieurs centaines de fois les mêmes données pendant la recherche/filtrage.
-const entryIndexes = new WeakMap<GameDataFile, Map<string, GameDataEntry>>()
+const entryIndexes = new WeakMap<GameDataFile, EntryIndex>()
 const upgradeInfoIndexes = new WeakMap<GameDataFile, Map<string, UpgradeGameInfo | null>>()
+
+const normalizeName = (value: string) => fold(value).replace(/spell$/, '')
+
 function getEntry(file: GameDataFile, name: string): GameDataEntry | undefined {
     let index = entryIndexes.get(file)
     if (!index) {
-        index = new Map(file.entries.map(entry => [fold(entry.name), entry]))
+        const exact = new Map<string, GameDataEntry>()
+        const compatible = new Map<string, GameDataEntry>()
+        for (const entry of file.entries) {
+            exact.set(fold(entry.name), entry)
+            const normalized = normalizeName(entry.name)
+            if (!compatible.has(normalized)) compatible.set(normalized, entry)
+        }
+        index = { exact, compatible }
         entryIndexes.set(file, index)
     }
-    const key = fold(name)
-    const exact = index.get(key)
-    if (exact) return exact
-    const compatible = file.entries.find(entry => sameGameName(entry.name, name))
-    if (compatible) index.set(key, compatible)
-    return compatible
+    // Les manques sont aussi résolus en O(1) (avant : parcours complet du fichier à chaque entrée absente).
+    return index.exact.get(fold(name)) ?? index.compatible.get(normalizeName(name))
 }
+
+export function getLoadedGameData(kind: GameDataKind): GameDataFile | undefined {
+    return loaded.get(kind)
+}
+
 export function loadGameData(kind: GameDataKind): Promise<GameDataFile> {
     const cached = cache.get(kind)
     if (cached) return cached
     const request = fetch(`/api/game-data?type=${kind}`).then(async response => {
         if (!response.ok) throw new Error('Données de progression indisponibles')
-        return response.json() as Promise<GameDataFile>
+        const data = await response.json() as GameDataFile
+        loaded.set(kind, data)
+        return data
     }).catch(error => { cache.delete(kind); throw error })
     cache.set(kind, request)
     return request
@@ -89,13 +108,4 @@ export function findUpgradeGameInfo(file: GameDataFile | undefined, englishName:
     const result = { level: currentLevel, maxLevel, durationSeconds: typeof rawTime === 'number' && rawTime > 0 ? rawTime : null, townHallRequired: rawTownHall, cost: costAmount, costResource }
     cacheForFile.set(cacheKey, result)
     return result
-}
-
-function sameGameName(left: string, right: string) {
-    const normalize = (value: string) => fold(value).replace(/spell$/, '')
-    return normalize(left) === normalize(right)
-}
-
-function fold(value: string) {
-    return value.toLocaleLowerCase('fr').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '')
 }

@@ -1,24 +1,32 @@
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { PlayerItemLevel, Upgrade, UpgradeCategory } from '../types'
 import { UPGRADE_CATALOG } from '../data/catalog'
 import { upgradeImageCandidates } from '../data/assets'
-import { findUpgradeGameInfo, hasGameDataEntry, loadGameData } from '../services/gameData'
+import { getCachedImage, markImageFailed, markImageLoaded } from '../data/imageCache'
+import { findUpgradeGameInfo, getLoadedGameData, hasGameDataEntry, loadGameData } from '../services/gameData'
 import type { GameDataEntry, GameDataFile, GameDataKind } from '../services/gameData'
+import { fold } from '../utils/Fold'
 
 type Props = { initial?: Upgrade | null; mode: 'worker' | 'laboratory'; townHallLevel?: number | null; playerLevels?: PlayerItemLevel[]; hasVillageImport?: boolean; onSave: (upgrade: Upgrade) => void; onCancel: () => void }
 const WORKER_CATEGORIES: UpgradeCategory[] = ['building', 'hero']
 const LAB_CATEGORIES: UpgradeCategory[] = ['troop', 'spell', 'siege', 'brigade']
+const WORKER_KINDS: GameDataKind[] = ['buildings', 'traps', 'heroes', 'guardians']
+const LAB_KINDS: GameDataKind[] = ['troops', 'spells', 'squads']
+const EMPTY_LEVELS: PlayerItemLevel[] = []
+const MAX_ROWS = 40
 
 function isGuardian(name: string) { return ['artilleuse', 'destructeur', 'bucheur'].includes(fold(name)) }
-function CatalogImage({ name, category }: { name: string; category: UpgradeCategory }) {
-  const candidates = upgradeImageCandidates(name, category)
-  const [imageIndex, setImageIndex] = useState(0)
-  const [failed, setFailed] = useState(candidates.length === 0)
+
+const CatalogImage = memo(function CatalogImage({ name, category }: { name: string; category: UpgradeCategory }) {
+  const candidates = useMemo(() => upgradeImageCandidates(name, category), [name, category])
+  const cacheKey = candidates[0] ?? ''
+  const [imageIndex, setImageIndex] = useState(() => getCachedImage(cacheKey).index)
+  const [failed, setFailed] = useState(() => candidates.length === 0 || getCachedImage(cacheKey).failed)
   return <span className="suggestion-image-wrap">
-    {failed ? <span className="unknown-image">?</span> : <img src={candidates[imageIndex]} alt="" loading="lazy" decoding="async" fetchPriority="low" onError={() => { if (imageIndex < candidates.length - 1) setImageIndex(current => current + 1); else setFailed(true) }} />}
+    {failed ? <span className="unknown-image">?</span> : <img src={candidates[imageIndex] ?? candidates[0]} alt="" loading="lazy" decoding="async" fetchPriority="low" onLoad={() => markImageLoaded(cacheKey, imageIndex)} onError={() => { if (imageIndex < candidates.length - 1) setImageIndex(current => current + 1); else { markImageFailed(cacheKey); setFailed(true) } }} />}
     </span>
-}
+})
 
 // 3 = 3 jours ; 3.14 = 3 jours et 14 heures ; 0.6 = 6 heures.
 function durationToMinutes(raw: string): number {
@@ -47,13 +55,56 @@ const apiNames: Record<string, string> = {
 const brigadeNames: Record<string, string> = {
   'Brigade Barbares et archères':'Barch Squad', 'Brigade Géants et sorciers':'Giant Wizard Squad', 'Brigade Sapeurs':'Wall Breaker Squad', 'Brigade Gargouilles':'Minion Squad', 'Brigade Ballons':'Balloon Squad', 'Brigade Golems et sorcières':'Golem Witch Squad', 'Brigade Chevaucheurs de cochon':'Hog Rider Squad', 'Brigade Mineurs':'Miner Squad', 'Brigade Guérisseuses':'Healer Squad', 'Brigade P.E.K.K.A titanide':'P.E.K.K.A Titan Squad', 'Brigade Dragons':'Dragon Squad', 'Brigade Bébés dragons':'Baby Dragon Squad'
 }
-function fold(value: string) { return value.toLocaleLowerCase('fr').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '') }
-function getLevels(itemName: string, levels: PlayerItemLevel[], category?: UpgradeCategory) {
-  const englishName = category ? dataName(itemName, category) : itemName
-  return levels.filter(level => (category !== 'building' || level.village !== 'builder-base') && (fold(apiNames[level.name] ?? level.name) === fold(itemName) || fold(level.name) === fold(englishName))).sort((a, b) => b.level - a.level)
+
+// Traduction français → anglais indexée une seule fois (avant : parcours de ~300 entrées avec fold() à chaque appel).
+const frenchToEnglish = new Map<string, string>()
+for (const [english, french] of Object.entries(apiNames)) {
+  const key = fold(french)
+  if (!frenchToEnglish.has(key)) frenchToEnglish.set(key, english)
 }
-function getLevel(itemName: string, levels: PlayerItemLevel[], category?: UpgradeCategory) {
-  return getLevels(itemName, levels, category)[0]
+const preferredNames: Record<string, string> = {
+  'Cabane d’ouvrier': "Builder's Hut", 'Tour multi-équipée': 'Multi-Gear Tower', 'Précipitation': 'Haste Spell', 'Surcroissance': 'Overgrowth Spell', 'Floraison': 'Overgrowth Spell', 'Bloc de glace squelettique': 'Ice Block Spell', 'Totem': 'Totem Spell', 'Cyclope': 'Thrower', 'Sort héroïque': 'Heroic Spell',
+  'Catapulte d’esprits': 'Flame Flinger', 'Fourgon céleste': 'Sky Wagon',
+  'Lance-troupes': 'Troop Launcher', 'Caserne des brigades': 'Squad Barracks',
+  'Démolisseur': 'Wall Wrecker', 'Molosse de lave': 'Lava Hound',
+}
+
+// Index des niveaux du joueur : recherche O(1) au lieu de filtrer des centaines de niveaux pour chaque élément du catalogue.
+type LevelIndex = { levels: PlayerItemLevel[]; byDisplay: Map<string, number[]>; byRaw: Map<string, number[]>; cache: Map<string, PlayerItemLevel[]> }
+function pushIndex(map: Map<string, number[]>, key: string, value: number) {
+  const list = map.get(key)
+  if (list) list.push(value)
+  else map.set(key, [value])
+}
+function buildLevelIndex(levels: PlayerItemLevel[]): LevelIndex {
+  const byDisplay = new Map<string, number[]>()
+  const byRaw = new Map<string, number[]>()
+  levels.forEach((level, position) => {
+    pushIndex(byDisplay, fold(apiNames[level.name] ?? level.name), position)
+    pushIndex(byRaw, fold(level.name), position)
+  })
+  return { levels, byDisplay, byRaw, cache: new Map() }
+}
+function sameItems(a: PlayerItemLevel[] | undefined, b: PlayerItemLevel[] | undefined) {
+  if (a === b) return true
+  if (!a || !b || a.length !== b.length) return false
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false
+  return true
+}
+function getLevels(itemName: string, index: LevelIndex, category?: UpgradeCategory) {
+  const cacheKey = `${category ?? ''}|${itemName}`
+  const cached = index.cache.get(cacheKey)
+  if (cached) return cached
+  const englishName = category ? dataName(itemName, category) : itemName
+  const positions = new Set<number>([...(index.byDisplay.get(fold(itemName)) ?? []), ...(index.byRaw.get(fold(englishName)) ?? [])])
+  const result = [...positions].sort((a, b) => a - b).map(position => index.levels[position])
+      .filter(level => category !== 'building' || level.village !== 'builder-base')
+      .sort((a, b) => b.level - a.level)
+  index.cache.set(cacheKey, result)
+  return result
+}
+function getLevel(itemName: string, index: LevelIndex, category?: UpgradeCategory) {
+  return getLevels(itemName, index, category)[0]
 }
 function isBuildingAvailableAtTownHall(name: string, level?: number | null): boolean {
   if (!level) return true
@@ -124,11 +175,19 @@ function getUpgradeStats(entry: GameDataEntry | undefined, level: number) {
     space, targets,
   }
 }
+const townHallFactCache = new WeakMap<GameDataFile, Map<string, number | null>>()
 function requiredTownHallFromFacts(file: GameDataFile | undefined, englishName: string): number | undefined {
+  if (!file) return undefined
+  let perFile = townHallFactCache.get(file)
+  if (!perFile) { perFile = new Map(); townHallFactCache.set(file, perFile) }
+  const cached = perFile.get(englishName)
+  if (cached !== undefined) return cached ?? undefined
   const entry = getGameEntry(file, englishName)
   const unlocked = Object.entries(entry?.facts ?? {}).find(([key]) => /unlockedat|deblocage/i.test(fold(key)))?.[1]
   const match = unlocked?.match(/(\d+)/)
-  return match ? Number(match[1]) : undefined
+  const value = match ? Number(match[1]) : undefined
+  perFile.set(englishName, value ?? null)
+  return value
 }
 const MIN_TOWN_HALL: Record<string, number> = {
   'Aigle artilleur': 11, 'Artilleuse': 18, 'Destructeur': 18, 'Bûcheur': 18, 'Canon à ricochet': 16, 'Tour multi-archères': 16,
@@ -138,7 +197,7 @@ const MIN_TOWN_HALL: Record<string, number> = {
 }
 
 function dataKind(category: UpgradeCategory, name?: string): GameDataKind {
-  if (category === 'building' && name && ['Bombe', 'Bombe géante', 'Bombe aérienne', 'Mine chercheuse', 'Piège à ressort', 'Piège squelettique', 'Piège tornade', 'Bombe giga', 'Cabane de gobelin'].includes(name)) return 'traps'
+  if (category === 'building' && name && TRAP_NAMES.has(name)) return 'traps'
   if (category === 'building') return 'buildings'
   if (category === 'hero') return name && isGuardian(name) ? 'guardians' : 'heroes'
   if (category === 'spell') return 'spells'
@@ -147,16 +206,21 @@ function dataKind(category: UpgradeCategory, name?: string): GameDataKind {
 }
 function dataName(name: string, category: UpgradeCategory): string {
   if (category === 'brigade') return brigadeNames[name] ?? name
-  const preferred: Record<string, string> = {
-    'Cabane d’ouvrier': "Builder's Hut", 'Tour multi-équipée': 'Multi-Gear Tower', 'Précipitation': 'Haste Spell', 'Surcroissance': 'Overgrowth Spell', 'Floraison': 'Overgrowth Spell', 'Bloc de glace squelettique': 'Ice Block Spell', 'Totem': 'Totem Spell', 'Cyclope': 'Thrower', 'Sort héroïque': 'Heroic Spell',
-    'Catapulte d’esprits': 'Flame Flinger', 'Fourgon céleste': 'Sky Wagon',
-    'Lance-troupes': 'Troop Launcher', 'Caserne des brigades': 'Squad Barracks',
-    'Démolisseur': 'Wall Wrecker', 'Molosse de lave': 'Lava Hound',
-  }
-  return preferred[name] ?? Object.entries(apiNames).find(([, french]) => fold(french) === fold(name))?.[0] ?? name
+  return preferredNames[name] ?? frenchToEnglish.get(fold(name)) ?? name
 }
 
-export function UpgradeForm({ initial, mode, townHallLevel, playerLevels = [], hasVillageImport = false, onSave, onCancel }: Props) {
+type CatalogRow = {
+  key: string
+  item: typeof UPGRADE_CATALOG[number]
+  known: PlayerItemLevel | undefined
+  isMax: boolean
+  unavailable: boolean
+  costValue: string | null
+  resourceImage: 'gold' | 'elixir' | 'dark-elixir' | null
+  durationLabel: string | null
+}
+
+function UpgradeFormComponent({ initial, mode, townHallLevel, playerLevels = EMPTY_LEVELS, hasVillageImport = false, onSave, onCancel }: Props) {
   const allowed = mode === 'worker' ? WORKER_CATEGORIES : LAB_CATEGORIES
   const [search, setSearch] = useState(initial?.name ?? '')
   // Garde la saisie instantanée et décale le recalcul du catalogue, plus coûteux sur mobile.
@@ -168,8 +232,22 @@ export function UpgradeForm({ initial, mode, townHallLevel, playerLevels = [], h
   const [selectedLevels, setSelectedLevels] = useState<{ from?: number; to?: number }>({ from: initial?.levelFrom, to: initial?.levelTo })
   const [open, setOpen] = useState(true)
   const [error, setError] = useState('')
-  const [gameData, setGameData] = useState<Partial<Record<GameDataKind, GameDataFile>>>({})
+  // Les données déjà téléchargées (préchargement) sont disponibles dès le premier rendu : plus de double calcul.
+  const [gameData, setGameData] = useState<Partial<Record<GameDataKind, GameDataFile>>>(() => {
+    const ready: Partial<Record<GameDataKind, GameDataFile>> = {}
+    for (const kind of mode === 'worker' ? WORKER_KINDS : LAB_KINDS) {
+      const file = getLoadedGameData(kind)
+      if (file) ready[kind] = file
+    }
+    return ready
+  })
   const selectWrapRef = useRef<HTMLDivElement>(null)
+
+  // Le parent recrée le tableau de niveaux à chaque rendu : on garde la même référence tant que son contenu est identique.
+  const levelsRef = useRef(playerLevels)
+  if (levelsRef.current !== playerLevels && !sameItems(levelsRef.current, playerLevels)) levelsRef.current = playerLevels
+  const stableLevels = levelsRef.current
+  const levelIndex = useMemo(() => buildLevelIndex(stableLevels), [stableLevels])
 
   useEffect(() => {
     if (!open) return
@@ -182,55 +260,87 @@ export function UpgradeForm({ initial, mode, townHallLevel, playerLevels = [], h
 
   useEffect(() => {
     let cancelled = false
-    const kinds: GameDataKind[] = mode === 'worker' ? ['buildings', 'traps', 'heroes', 'guardians'] : ['troops', 'spells', 'squads']
-    Promise.all(kinds.map(async kind => { try { return [kind, await loadGameData(kind)] as const } catch { return null } })).then(results => {
-      if (cancelled) return
-      setGameData(current => ({ ...current, ...Object.fromEntries(results.filter((item): item is NonNullable<typeof item> => Boolean(item))) }))
-    })
+    for (const kind of mode === 'worker' ? WORKER_KINDS : LAB_KINDS) {
+      if (getLoadedGameData(kind)) continue
+      // Chaque fichier est appliqué dès qu'il arrive, sans attendre le plus lent.
+      loadGameData(kind).then(file => {
+        if (!cancelled) setGameData(current => current[kind] === file ? current : { ...current, [kind]: file })
+      }).catch(() => undefined)
+    }
     return () => { cancelled = true }
   }, [mode])
 
-  const suggestions = useMemo(() => UPGRADE_CATALOG.filter(item => {
-    if (!allowed.includes(item.category) || (categoryFilter === 'defense' && !(item.category === 'building' && buildingGroup(item.name) === 'defense')) || (categoryFilter === 'buildings' && !(item.category === 'building' && buildingGroup(item.name) === 'building')) || (categoryFilter === 'traps' && !(item.category === 'building' && buildingGroup(item.name) === 'trap')) || (['hero','troop','spell','siege','brigade','building'].includes(categoryFilter) && item.category !== categoryFilter) || !fold(item.name).includes(fold(deferredSearch))) return false
-    if (item.name === 'Rempart' || item.name === 'Sorcier de glace' || item.name === 'Tour de bombardier') return false
-    // Masquer les défenses absorbées par les fusions, au lieu de les proposer comme améliorations inexistantes.
-    if (mode === 'worker' && townHallLevel) {
-      if (item.name === 'Aigle artilleur' && townHallLevel >= 17) return false
-      if (!hasVillageImport && item.name === 'Canon' && townHallLevel >= 17) return false
-      if (!hasVillageImport && (item.name === 'Tour d’archers' || item.name === 'Catapulte erratique') && townHallLevel >= 19) return false
-      if (item.name === 'Artillerie infernale' && townHallLevel >= 18) return false
+  const suggestions = useMemo(() => {
+    const query = fold(deferredSearch)
+    return UPGRADE_CATALOG.filter(item => {
+      if (!allowed.includes(item.category) || (categoryFilter === 'defense' && !(item.category === 'building' && buildingGroup(item.name) === 'defense')) || (categoryFilter === 'buildings' && !(item.category === 'building' && buildingGroup(item.name) === 'building')) || (categoryFilter === 'traps' && !(item.category === 'building' && buildingGroup(item.name) === 'trap')) || (['hero','troop','spell','siege','brigade','building'].includes(categoryFilter) && item.category !== categoryFilter) || !fold(item.name).includes(query)) return false
+      if (item.name === 'Rempart' || item.name === 'Sorcier de glace' || item.name === 'Tour de bombardier') return false
+      // Masquer les défenses absorbées par les fusions, au lieu de les proposer comme améliorations inexistantes.
+      if (mode === 'worker' && townHallLevel) {
+        if (item.name === 'Aigle artilleur' && townHallLevel >= 17) return false
+        if (!hasVillageImport && item.name === 'Canon' && townHallLevel >= 17) return false
+        if (!hasVillageImport && (item.name === 'Tour d’archers' || item.name === 'Catapulte erratique') && townHallLevel >= 19) return false
+        if (item.name === 'Artillerie infernale' && townHallLevel >= 18) return false
+      }
+      if (mode === 'worker' && item.category === 'building' && !isBuildingAvailableAtTownHall(item.name, townHallLevel)) return false
+      const minTownHall = MIN_TOWN_HALL[item.name] ?? requiredTownHallFromFacts(gameData[dataKind(item.category, item.name)], dataName(item.name, item.category))
+      if (townHallLevel && minTownHall && townHallLevel < minTownHall) return false
+      // Avec un village importé, le profil est la source de vérité : une défense absente a été fusionnée ou n'existe pas dans ce village.
+      if (mode === 'worker' && hasVillageImport && item.category === 'building' && !getLevel(item.name, levelIndex, item.category)) return false
+      // Les brigades/squads se débloquent de TH8 à TH19, mais leurs améliorations labo commencent uniquement à TH19.
+      if (item.category === 'brigade' && (townHallLevel ?? 0) < 19) return false
+      // Les super troupes partagent le niveau de leur troupe de base : elles ne sont pas des améliorations séparées.
+      if (/^Super /.test(item.name)) return false
+      const kind = dataKind(item.category, item.name)
+      const englishName = dataName(item.name, item.category)
+      if ((item.category === 'troop' || item.category === 'siege') && gameData[kind] && !hasGameDataEntry(gameData[kind], englishName)) return false
+      // Les éléments max et non débloqués restent visibles, mais seront désactivés dans la liste.
+      return true
+    }).map((item, index) => {
+      // Calculer une seule fois le statut max de chaque entrée : le recalculer
+      // dans le comparateur de tri multipliait les recherches de niveaux par N log N.
+      const level = getLevel(item.name, levelIndex, item.category)
+      if (!level) return { item, index, isMax: false }
+      const file = gameData[dataKind(item.category, item.name)]
+      const max = level.maxLevel ?? findUpgradeGameInfo(file, dataName(item.name, item.category), level.level)?.maxLevel
+      return { item, index, isMax: Boolean(max && level.level >= max) }
+    }).sort((a, b) => Number(a.isMax) - Number(b.isMax) || a.index - b.index).map(({ item }) => item)
+  }, [allowed, categoryFilter, deferredSearch, townHallLevel, levelIndex, mode, gameData, hasVillageImport])
+
+  // Lignes visibles préparées une seule fois (40 maximum) : plus aucun calcul lourd pendant le rendu.
+  const rows = useMemo(() => {
+    const result: CatalogRow[] = []
+    outer: for (const item of suggestions) {
+      const instanceLevels = item.category === 'building' ? getLevels(item.name, levelIndex, item.category) : []
+      const instances = item.category === 'building' ? Math.max(1, instanceLevels.length) : 1
+      for (let instanceIndex = 0; instanceIndex < instances; instanceIndex++) {
+        const known = item.category === 'building' ? instanceLevels[instanceIndex] ?? getLevel(item.name, levelIndex, item.category) : getLevel(item.name, levelIndex, item.category)
+        const file = gameData[dataKind(item.category, item.name)]
+        const englishName = dataName(item.name, item.category)
+        const info = known ? findUpgradeGameInfo(file, englishName, known.level) : null
+        const max = known?.maxLevel ?? info?.maxLevel
+        const isMax = Boolean(known && max && known.level >= max)
+        const unavailable = isMax || Boolean(info?.townHallRequired && townHallLevel && info.townHallRequired > townHallLevel)
+        const cost = getCostFact(file, englishName)
+        const resourceName = (info?.costResource ?? '').toLowerCase()
+        const resourceImage = /dark|black|noir/.test(resourceName) ? 'dark-elixir' : /elixir/.test(resourceName) ? 'elixir' : /gold|or/.test(resourceName) ? 'gold' : cost?.resource ?? null
+        const rawCost = info?.cost ?? cost?.value
+        const costValue = rawCost !== undefined && Number.isFinite(Number(rawCost)) ? Number(rawCost).toLocaleString('fr-FR') : null
+        const durationValue = info?.durationSeconds ? minutesToDuration(info.durationSeconds / 60) : ''
+        const durationLabel = durationValue ? `${durationValue.replace('.', 'j ')}${durationValue.includes('.') ? 'h' : 'j'}` : null
+        result.push({ key: `${item.category}-${item.name}-${instanceIndex}`, item, known, isMax, unavailable, costValue, resourceImage, durationLabel })
+        if (result.length >= MAX_ROWS) break outer
+      }
     }
-    if (mode === 'worker' && item.category === 'building' && !isBuildingAvailableAtTownHall(item.name, townHallLevel)) return false
-    const minTownHall = MIN_TOWN_HALL[item.name] ?? requiredTownHallFromFacts(gameData[dataKind(item.category, item.name)], dataName(item.name, item.category))
-    if (townHallLevel && minTownHall && townHallLevel < minTownHall) return false
-    // Avec un village importé, le profil est la source de vérité : une défense absente a été fusionnée ou n'existe pas dans ce village.
-    if (mode === 'worker' && hasVillageImport && item.category === 'building' && !getLevel(item.name, playerLevels, item.category)) return false
-    // Les brigades/squads se débloquent de TH8 à TH19, mais leurs améliorations labo commencent uniquement à TH19.
-    if (item.category === 'brigade' && (townHallLevel ?? 0) < 19) return false
-    // Les super troupes partagent le niveau de leur troupe de base : elles ne sont pas des améliorations séparées.
-    if (/^Super /.test(item.name)) return false
-    const kind = dataKind(item.category, item.name)
-    const englishName = dataName(item.name, item.category)
-    if ((item.category === 'troop' || item.category === 'siege') && gameData[kind] && !hasGameDataEntry(gameData[kind], englishName)) return false
-    // Les éléments max et non débloqués restent visibles, mais seront désactivés dans la liste.
-    // Les éléments verrouillés par HDV restent dans le catalogue ; ils sont désactivés dans le rendu.
-    return true
-  }).map((item, index) => {
-    // Calculer une seule fois le statut max de chaque entrée : le recalculer
-    // dans le comparateur de tri multipliait les recherches de niveaux par N log N.
-    const level = getLevel(item.name, playerLevels, item.category)
-    if (!level) return { item, index, isMax: false }
-    const file = gameData[dataKind(item.category, item.name)]
-    const max = level.maxLevel ?? findUpgradeGameInfo(file, dataName(item.name, item.category), level.level)?.maxLevel
-    return { item, index, isMax: Boolean(max && level.level >= max) }
-  }).sort((a, b) => Number(a.isMax) - Number(b.isMax) || a.index - b.index).map(({ item }) => item), [allowed, categoryFilter, deferredSearch, townHallLevel, playerLevels, mode, gameData, hasVillageImport])
+    return result
+  }, [suggestions, levelIndex, gameData, townHallLevel])
 
   function selectItem(item: typeof UPGRADE_CATALOG[number], instance?: PlayerItemLevel) {
     // La sélection du catalogue ne modifie pas le texte de recherche.
     setSelectedItem({ name: item.name, category: item.category, playerItemId: instance?.instanceId })
     setOpen(false)
     setError('')
-    const known = instance ?? getLevel(item.name, playerLevels, item.category)
+    const known = instance ?? getLevel(item.name, levelIndex, item.category)
     const kind = dataKind(item.category, item.name)
     const file = gameData[kind]
     const info = known ? findUpgradeGameInfo(file, dataName(item.name, item.category), known.level) : null
@@ -269,8 +379,8 @@ export function UpgradeForm({ initial, mode, townHallLevel, playerLevels = [], h
 
   const selectedFile = selectedItem ? gameData[dataKind(selectedItem.category, selectedItem.name)] : undefined
   const selectedEntry = selectedItem ? getGameEntry(selectedFile, dataName(selectedItem.name, selectedItem.category)) : undefined
-  const selectedStats = selectedItem ? getUpgradeStats(selectedEntry, selectedLevels.from ?? 1) : null
-  const selectedKnownLevel = selectedItem ? playerLevels.find(level => level.instanceId === selectedItem.playerItemId) ?? getLevel(selectedItem.name, playerLevels, selectedItem.category) : undefined
+  const selectedStats = useMemo(() => selectedItem ? getUpgradeStats(selectedEntry, selectedLevels.from ?? 1) : null, [selectedItem, selectedEntry, selectedLevels.from])
+  const selectedKnownLevel = selectedItem ? stableLevels.find(level => level.instanceId === selectedItem.playerItemId) ?? getLevel(selectedItem.name, levelIndex, selectedItem.category) : undefined
   const selectedUpgradeInfo = selectedItem && selectedKnownLevel ? findUpgradeGameInfo(selectedFile, dataName(selectedItem.name, selectedItem.category), selectedKnownLevel.level) : null
   const selectedCostFact = selectedItem ? getCostFact(selectedFile, dataName(selectedItem.name, selectedItem.category)) : null
   const selectedCostValue = selectedUpgradeInfo?.cost ?? selectedCostFact?.value
@@ -280,7 +390,7 @@ export function UpgradeForm({ initial, mode, townHallLevel, playerLevels = [], h
 
   return <form className="upgrade-form upgrade-workspace" onSubmit={submit}>
     <aside className="upgrade-catalog-sidebar">
-      <div className="upgrade-catalog-heading"><strong>Choisir une amélioration</strong><small>{Math.min(suggestions.length, 40)} éléments affichés sur {suggestions.length}</small></div>
+      <div className="upgrade-catalog-heading"><strong>Choisir une amélioration</strong><small>{Math.min(suggestions.length, MAX_ROWS)} éléments affichés sur {suggestions.length}</small></div>
       <div className="field upgrade-search-field">
         <input id={`upgrade-search-${mode}`} autoComplete="off" role="combobox" aria-expanded={open} aria-controls={`upgrade-options-${mode}`} value={search} onFocus={() => setOpen(true)} onChange={event => { setSearch(event.target.value); setSelectedItem(null); setSelectedLevels({}); setOpen(true); setError('') }} placeholder={mode === 'worker' ? 'Rechercher un bâtiment…' : 'Rechercher une troupe, un sort…'} />
       </div>
@@ -293,28 +403,13 @@ export function UpgradeForm({ initial, mode, townHallLevel, playerLevels = [], h
       </div>
       <div className="suggestion-list upgrade-catalog-list" id={`upgrade-options-${mode}`} role="listbox">
         <button type="button" className="not-found-option" onClick={() => { const name = mode === 'worker' ? 'Bâtiment non trouvé' : 'Élément de labo non trouvé'; const category = mode === 'worker' ? 'building' : 'troop'; setSelectedItem({ name, category }); setSelectedLevels({}); setOpen(false); setError('') }}><span className="unknown-image unknown-option-image">?</span><span>{mode === 'worker' ? 'Bâtiment non trouvé' : 'Élément de labo non trouvé'}</span></button>
-        {suggestions.length ? suggestions.flatMap(item => {
-          const instances = item.category === 'building' ? Math.max(1, getLevels(item.name, playerLevels, item.category).length) : 1
-          return Array.from({ length: instances }, (_, instanceIndex) => ({ item, instanceIndex }))
-        }).slice(0, 40).map(({ item, instanceIndex }) => {
-          const known = item.category === 'building' ? getLevels(item.name, playerLevels, item.category)[instanceIndex] ?? getLevel(item.name, playerLevels, item.category) : getLevel(item.name, playerLevels, item.category)
-          const info = known ? findUpgradeGameInfo(gameData[dataKind(item.category, item.name)], dataName(item.name, item.category), known.level) : null
-          const max = known?.maxLevel ?? info?.maxLevel
-          const locked = false
-          const isMax = Boolean(known && max && known.level >= max)
-          const unavailable = locked || isMax || Boolean(info?.townHallRequired && townHallLevel && info.townHallRequired > townHallLevel)
-          const cost = getCostFact(gameData[dataKind(item.category, item.name)], dataName(item.name, item.category))
-          const resourceName = (info?.costResource ?? '').toLowerCase()
-          const resourceImage = /dark|black|noir/.test(resourceName) ? 'dark-elixir' : /elixir/.test(resourceName) ? 'elixir' : /gold|or/.test(resourceName) ? 'gold' : cost?.resource ?? null
-          const rawCost = info?.cost ?? cost?.value
-          const costValue = rawCost !== undefined && Number.isFinite(Number(rawCost)) ? Number(rawCost).toLocaleString('fr-FR') : null
-          const durationValue = info?.durationSeconds ? minutesToDuration(info.durationSeconds / 60) : ''
-          const durationLabel = durationValue ? `${durationValue.replace('.', 'j ')}${durationValue.includes('.') ? 'h' : 'j'}` : null
+        {rows.length ? rows.map(row => {
+          const { item, known, isMax, unavailable, costValue, resourceImage, durationLabel } = row
           const selected = selectedItem?.category === item.category && selectedItem?.name === item.name && (selectedItem.playerItemId === known?.instanceId || !selectedItem.playerItemId)
-          return <button type="button" disabled={unavailable} title={isMax ? 'Niveau maximum atteint' : locked ? 'Pas encore débloqué dans ce village' : ''} className={`upgrade-option ${unavailable ? 'unavailable' : ''} ${selected ? 'selected' : ''}`} role="option" aria-selected={selected} key={`${item.category}-${item.name}-${instanceIndex}`} onClick={() => selectItem(item, known)}>
+          return <button type="button" disabled={unavailable} title={isMax ? 'Niveau maximum atteint' : ''} className={`upgrade-option ${unavailable ? 'unavailable' : ''} ${selected ? 'selected' : ''}`} role="option" aria-selected={selected} key={row.key} onClick={() => selectItem(item, known)}>
             <span className="catalog-option-main">
               <span className="catalog-level-image"><CatalogImage name={item.name} category={item.category} />{known ? <b className={isMax ? 'level-max' : ''}>{known.level}</b> : null}</span>
-              <span className="upgrade-option-name">{item.name}{isMax ? <small>Niveau maximum</small> : locked ? <small>Non débloqué</small> : null}</span>
+              <span className="upgrade-option-name">{item.name}{isMax ? <small>Niveau maximum</small> : null}</span>
             </span>
             <span className="catalog-option-meta">
               <span className="catalog-option-time">{durationLabel ?? '—'}</span>
@@ -326,7 +421,7 @@ export function UpgradeForm({ initial, mode, townHallLevel, playerLevels = [], h
     </aside>
     <section className="upgrade-selection-panel">
       <div className="upgrade-selection-preview">
-        {selectedItem ? <CatalogImage name={selectedItem.name} category={selectedItem.category}/> : <span className="unknown-image">?</span>}
+        {selectedItem ? <CatalogImage key={`${selectedItem.category}-${selectedItem.name}`} name={selectedItem.name} category={selectedItem.category}/> : <span className="unknown-image">?</span>}
         <div className="upgrade-preview-copy"><small>{mode === 'worker' ? 'Amélioration ouvrière' : 'Recherche laboratoire'}</small><h3>{selectedItem?.name ?? (initial?.name || 'Sélectionne un élément')}</h3>{selectedLevels.from !== undefined && selectedItem && <span>Niveau {selectedLevels.from} → {selectedLevels.to ?? '?'}</span>}{selectedItem && <div className="upgrade-preview-meta"><span><b>Temps</b>{duration ? duration.replace('.', 'j ') + (duration.includes('.') ? 'h' : 'j') : '—'}</span><span className="upgrade-preview-cost"><b>Coût</b>{selectedCostValue !== undefined && Number.isFinite(Number(selectedCostValue)) ? Number(selectedCostValue).toLocaleString('fr-FR') : '—'}{selectedResource && <img src={`/images/resources/${selectedResource}.webp`} alt={selectedResource === 'gold' ? 'Or' : selectedResource === 'elixir' ? 'Élixir' : 'Élixir noir'}/>}</span></div>}</div>
       </div>
       <label className="field duration-field"><span>Durée (jours.heures)</span><div className="duration-input-wrap"><button type="button" aria-label="Retirer une heure" onClick={() => { const minutes = durationToMinutes(duration); setDuration(minutesToDuration(Number.isFinite(minutes) ? Math.max(0, minutes - 60) : 0)); setDurationEdited(true) }}>−</button><input required inputMode="decimal" value={duration} onChange={event => { setDuration(event.target.value); setDurationEdited(true) }} placeholder="3.14 = 3j14h" /><button type="button" aria-label="Ajouter une heure" onClick={() => { const minutes = durationToMinutes(duration); setDuration(minutesToDuration((Number.isFinite(minutes) ? minutes : 0) + 60)); setDurationEdited(true) }}>+</button></div></label>
@@ -343,3 +438,12 @@ export function UpgradeForm({ initial, mode, townHallLevel, playerLevels = [], h
     </section>
   </form>
 }
+
+// Le parent se re-rend toutes les 5 s (horloge) : le formulaire ne doit se recalculer que si ses vraies données changent.
+// Les callbacks onSave/onCancel sont volontairement ignorés : ils ne dépendent que du compte/slot, fixes pour une instance (key).
+export const UpgradeForm = memo(UpgradeFormComponent, (previous, next) =>
+    previous.initial === next.initial
+    && previous.mode === next.mode
+    && previous.townHallLevel === next.townHallLevel
+    && previous.hasVillageImport === next.hasVillageImport
+    && sameItems(previous.playerLevels, next.playerLevels))
