@@ -1,7 +1,7 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './App'
-import './styles.css'
+import './Styles.css'
 import './StyleStats.css'
 import './StyleDashboard.css'
 import './StyleUpgrade.css'
