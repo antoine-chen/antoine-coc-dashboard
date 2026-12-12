@@ -25,6 +25,8 @@ button:disabled { opacity: .6; cursor: wait; }
 .page-subtitle { margin: 6px 0 0; color: #747d85; font-size: 13px; }
 
 .account-panel, .empty-state { overflow: hidden; border: 1px solid #d5d9dc; border-radius: 17px; background: #f1f2f3; box-shadow: 0 2px 8px rgb(34 42 48 / 4%); }
+/* Les comptes hors écran sont composés à la demande par le navigateur. */
+.account-panel { content-visibility: auto; contain-intrinsic-size: 720px; }
 .account-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 82px; padding: 15px 19px; }
 .account-toggle { display: flex; min-width: 0; align-items: center; gap: 12px; border: 0; padding: 0; background: transparent; color: inherit; text-align: left; }
 .chevron { display: inline-flex; color: #69737b; }

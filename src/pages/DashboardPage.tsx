@@ -131,7 +131,17 @@ export function DashboardPage({ accounts, onChange, onAdd }: { accounts: Account
   })
  }, [accountTagsKey])
  useEffect(() => { const syncAll = () => { const now = Date.now(); for (const account of accountsRef.current) { const syncKey = `${account.id}:${account.profile.tag}`; const lastSync = lastAutoSyncRef.current[syncKey] ?? 0; if (now - lastSync < 6 * 60 * 60 * 1000) continue; lastAutoSyncRef.current[syncKey] = now; void refreshProfile(account.id, true) } }; syncAll(); const timer = window.setInterval(syncAll, 6 * 60 * 60 * 1000); return () => window.clearInterval(timer) }, [accountTagsKey])
- useEffect(() => { const timer = window.setInterval(() => setClock(Date.now()), 1000); return () => window.clearInterval(timer) }, [])
+ useEffect(() => {
+  // L'horloge globale pilote les affectations et les petits compteurs de la page.
+  // Les minuteurs détaillés gardent leur propre rafraîchissement local : éviter
+  // de repeindre tout le dashboard chaque seconde réduit fortement le travail React.
+  const timer = window.setInterval(() => {
+   if (document.visibilityState === 'visible') setClock(Date.now())
+  }, 5000)
+  const refreshOnReturn = () => { if (document.visibilityState === 'visible') setClock(Date.now()) }
+  document.addEventListener('visibilitychange', refreshOnReturn)
+  return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', refreshOnReturn) }
+ }, [])
  useEffect(() => { void syncPushSchedules(accounts).catch(error => console.warn('Push schedule sync failed', error)) }, [JSON.stringify(accounts.map(account => ({ id: account.id, notifications: account.notifications, workers: account.workers, laboratory: account.laboratory })))])
  useEffect(() => {
   accounts.forEach(account => {
