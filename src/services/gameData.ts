@@ -5,6 +5,10 @@ export interface GameDataRecord {
     research_time_seconds?: number | null
     upgrade_time_seconds?: number | null
     build_time_seconds?: number | null
+    cost?: number | string | null
+    upgrade_cost?: number | string | null
+    cost_resource?: string
+    resource_type?: string
 }
 export interface GameDataEntry {
     name: string
@@ -12,7 +16,7 @@ export interface GameDataEntry {
     tables?: { records?: GameDataRecord[] }[]
 }
 export interface GameDataFile { game_build?: string; entries: GameDataEntry[] }
-export interface UpgradeGameInfo { level: number; maxLevel: number; durationSeconds: number | null; townHallRequired?: number }
+export interface UpgradeGameInfo { level: number; maxLevel: number; durationSeconds: number | null; townHallRequired?: number; cost?: number | string; costResource?: string }
 
 const cache = new Map<GameDataKind, Promise<GameDataFile>>()
 export function loadGameData(kind: GameDataKind): Promise<GameDataFile> {
@@ -42,7 +46,8 @@ export function findUpgradeGameInfo(file: GameDataFile | undefined, englishName:
     if (!next) return { level: currentLevel, maxLevel, durationSeconds: null }
     const rawTime = next.research_time_seconds ?? next.upgrade_time_seconds ?? next.build_time_seconds ?? null
     const rawTownHall = typeof next.town_hall === 'number' ? next.town_hall : Number(String(next.town_hall ?? '').replace(/\D/g, '')) || undefined
-    return { level: currentLevel, maxLevel, durationSeconds: typeof rawTime === 'number' && rawTime > 0 ? rawTime : null, townHallRequired: rawTownHall }
+    const rawCost = next.upgrade_cost ?? next.cost ?? undefined
+    return { level: currentLevel, maxLevel, durationSeconds: typeof rawTime === 'number' && rawTime > 0 ? rawTime : null, townHallRequired: rawTownHall, cost: rawCost, costResource: next.cost_resource ?? next.resource_type }
 }
 
 function sameGameName(left: string, right: string) {

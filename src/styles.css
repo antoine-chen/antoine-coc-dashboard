@@ -1107,3 +1107,39 @@ button:disabled { opacity: .6; cursor: wait; }
     .upgrade-helper-assignment { gap:8px; padding:8px; }
     .upgrade-helper-assignment > img { width:32px; height:32px; flex-basis:32px; }
 }
+
+/* Catalogue d'améliorations : états lisibles et niveaux placés en bas à gauche. */
+.upgrade-catalog-list .upgrade-option { position:relative; min-height:58px; padding:7px 10px; }
+.upgrade-catalog-list .catalog-level-image > b { right:auto; left:-5px; bottom:-5px; min-width:27px; padding:3px 5px; border:1px solid rgba(255,255,255,.95); background:#26352e; }
+.upgrade-catalog-list .catalog-level-image > b.level-max { background:#f2c94c; border-color:#ffe69a; color:#4b3900; }
+.upgrade-catalog-list .upgrade-option.unavailable { opacity:.48; cursor:not-allowed; filter:saturate(.55); }
+.upgrade-catalog-list .upgrade-option.unavailable:hover { border-color:transparent; background:transparent; }
+.catalog-item-state { display:block; min-height:12px; margin-top:3px; color:#a17b36; font-size:9px; font-weight:750; }
+.upgrade-facts-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
+.upgrade-facts-grid > div { display:flex; min-width:0; flex-direction:column; gap:5px; padding:12px 13px; border:1px solid #e1e6e3; border-radius:11px; background:linear-gradient(180deg,#f7f8f7,#ecefed); box-shadow:0 2px 0 #dce1de; }
+.upgrade-facts-grid small { overflow:hidden; color:#68746d; font-size:10px; font-weight:800; text-overflow:ellipsis; text-transform:capitalize; }
+.upgrade-facts-grid strong { color:#303a35; font-size:16px; font-weight:900; }
+@media(max-width:850px) {
+    .upgrade-management-modal { width:calc(100vw - 16px); max-height:calc(100dvh - 16px); padding:12px; }
+    .upgrade-workspace { gap:10px; }
+    .upgrade-catalog-sidebar { min-height:250px; padding:12px; }
+    .upgrade-catalog-list { max-height:220px; }
+    .upgrade-selection-panel { min-height:0; padding:14px; gap:12px; }
+    .upgrade-selection-preview { min-height:84px; padding:10px; }
+    .upgrade-selection-preview > .suggestion-image-wrap,.upgrade-selection-preview > .unknown-image { width:64px; height:64px; flex-basis:64px; }
+    .upgrade-selection-preview img { width:60px; height:60px; }
+}
+@media(max-width:520px) {
+    .upgrade-modal-topbar { align-items:flex-start; gap:8px; }
+    .upgrade-management-modal { width:100%; max-height:100dvh; height:100dvh; border-radius:0; padding:12px 10px calc(14px + env(safe-area-inset-bottom)); }
+    .upgrade-catalog-sidebar { min-height:235px; }
+    .upgrade-catalog-list { max-height:190px; }
+    .upgrade-selection-preview h3 { font-size:16px; }
+    .upgrade-facts-grid { gap:7px; }
+    .upgrade-facts-grid > div { padding:10px; }
+    .upgrade-facts-grid strong { font-size:14px; }
+    .upgrade-selection-panel .inline-form-actions { position:sticky; bottom:0; padding-top:8px; background:#fff; }
+    .upgrade-selection-panel .inline-form-actions button { flex:1; min-height:42px; }
+}
+.catalog-item-state .catalog-cost { display:inline-flex; align-items:center; gap:3px; margin-right:4px; color:#b24b40; }
+.catalog-item-state .catalog-cost img { width:12px; height:12px; object-fit:contain; vertical-align:middle; }
