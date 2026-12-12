@@ -123,11 +123,9 @@ export function UpgradeForm({ initial, mode, townHallLevel, playerLevels = [], h
     if (item.category === 'brigade' && (townHallLevel ?? 0) < 19) return false
     // Les super troupes partagent le niveau de leur troupe de base : elles ne sont pas des améliorations séparées.
     if (/^Super /.test(item.name)) return false
-    const known = getLevel(item.name, playerLevels, item.category)
     const kind = dataKind(item.category, item.name)
     const englishName = dataName(item.name, item.category)
     if ((item.category === 'troop' || item.category === 'siege') && gameData[kind] && !hasGameDataEntry(gameData[kind], englishName)) return false
-    const info = known ? findUpgradeGameInfo(gameData[kind], englishName, known.level) : null
     // Les éléments max et non débloqués restent visibles, mais seront désactivés dans la liste.
     // Les éléments verrouillés par HDV restent dans le catalogue ; ils sont désactivés dans le rendu.
     return true
