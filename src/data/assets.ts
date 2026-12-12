@@ -50,9 +50,24 @@ export function upgradeImageCandidates(name: string, category: AssetCategory): s
   } else if (category === 'hero') {
     candidates = [`${CDN}/heroes/${key}/icon.webp`, `${CDN}/heroes/${key}.webp`]
   } else if (category === 'brigade') {
-    // L'illustration de chaque brigade est composée dans UpgradeForm avec
-    // les vraies icônes de toutes les troupes qui la constituent.
-    candidates = []
+    // Illustrations complètes des brigades, jamais un assemblage d'icônes de troupes.
+    // Les deux premières URL ont été ouvertes et vérifiées sur les fiches squads.
+    const squadArtwork: Record<string, string> = {
+      barch_squad: 'barch',
+      giant_wizard_squad: 'giant-wizard',
+      wall_breaker_squad: 'wall-breaker',
+      minion_squad: 'minion',
+      balloon_squad: 'balloon',
+      golem_witch_squad: 'golem-witch',
+      hog_rider_squad: 'hog-rider',
+      miner_squad: 'miner',
+      healer_squad: 'healer',
+      pekka_titan_squad: 'pekka-titan',
+      dragon_squad: 'dragon',
+      baby_dragon_squad: 'baby-dragon',
+    }
+    const artwork = squadArtwork[key]
+    candidates = artwork ? [`https://cocwiki.com/images/game/squads/${artwork}.webp`] : []
   } else if (category === 'troop' || category === 'siege') {
     candidates = [`${CDN}/troops/${key}/icon.webp`, `${CDN}/troops/${key}.webp`]
   } else if (trapNames.has(name)) {

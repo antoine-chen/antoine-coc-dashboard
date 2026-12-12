@@ -17,28 +17,7 @@ const DEFENSIVE_BUILDINGS = new Set([
   'Tour à bombes', 'Propulseur d’air',
 ])
 
-const BRIGADE_COMPOSITIONS: Record<string, string[]> = {
-  'Brigade Barbares et archères': ['barbarian', 'archer'],
-  'Brigade Géants et sorciers': ['giant', 'wizard'],
-  'Brigade Sapeurs': ['wall_breaker'],
-  'Brigade Gargouilles': ['minion'],
-  'Brigade Ballons': ['balloon'],
-  'Brigade Golems et sorcières': ['golem', 'witch'],
-  'Brigade Chevaucheurs de cochon': ['hog_rider'],
-  'Brigade Mineurs': ['miner'],
-  'Brigade Guérisseuses': ['balloon', 'healer'],
-  'Brigade P.E.K.K.A titanide': ['pekka', 'electro_titan'],
-  'Brigade Dragons': ['dragon', 'dragon_rider'],
-  'Brigade Bébés dragons': ['baby_dragon'],
-}
-
 function CatalogImage({ name, category }: { name: string; category: UpgradeCategory }) {
-  if (category === 'brigade') {
-    const units = BRIGADE_COMPOSITIONS[name] ?? []
-    if (units.length) return <span className={`brigade-composite brigade-composite-${units.length}`}>
-      {units.map(unit => <img key={unit} src={`https://assets.clashk.ing/troops/${unit}/icon.webp`} alt="" loading="lazy" decoding="async" onError={event => { event.currentTarget.style.visibility = 'hidden' }} />)}
-    </span>
-  }
   return <CatalogAssetImage name={name} category={category} />
 }
 
@@ -207,7 +186,22 @@ function UpgradeFormView({ initial, mode, townHallLevel, playerLevels = [], onSa
     const categoryHasProfileData = playerLevelIndex.populatedCategories.has(item.category)
     const locked = Boolean((categoryHasProfileData && !item.playerLevel) || (info?.townHallRequired && (townHallLevel ?? 0) < info.townHallRequired))
     return { ...item, maxLevel, isMax, locked }
-  }).sort((a, b) => Number(a.isMax) - Number(b.isMax)), [allowed, categoryFilter, search, townHallLevel, playerLevelIndex, gameData])
+  }).sort((a, b) => {
+    // Dans « Tous » côté ouvriers : défenses d'abord, puis héros, puis le reste.
+    // Les éléments MAX restent toujours relégués tout en bas.
+    const maxOrder = Number(a.isMax) - Number(b.isMax)
+    if (maxOrder !== 0) return maxOrder
+    if (mode === 'worker' && categoryFilter === 'all') {
+      const priority = (item: typeof a) => {
+        if (item.category === 'hero') return 1
+        if (item.category === 'building' && DEFENSIVE_BUILDINGS.has(item.name)) return 0
+        return 2
+      }
+      const priorityOrder = priority(a) - priority(b)
+      if (priorityOrder !== 0) return priorityOrder
+    }
+    return 0
+  }), [allowed, categoryFilter, search, townHallLevel, playerLevelIndex, gameData, mode])
 
   async function selectItem(item: typeof UPGRADE_CATALOG[number] & { playerLevel?: PlayerItemLevel; playerItemId?: string }) {
     // La sélection du catalogue ne modifie pas le texte de recherche.
