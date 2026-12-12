@@ -7,12 +7,17 @@ import { getCachedImage, markImageFailed, markImageLoaded } from '../data/imageC
 import { findUpgradeGameInfo, getLoadedGameData, hasGameDataEntry, loadGameData } from '../services/gameData'
 import type { GameDataEntry, GameDataFile, GameDataKind } from '../services/gameData'
 import { fold } from '../utils/Fold'
+import { getUpgradeStats } from '../services/upgradeStats'
+import { FactGrid, StatsGrid } from './UpgradeStatsGrid'
 
 type Props = { initial?: Upgrade | null; mode: 'worker' | 'laboratory'; townHallLevel?: number | null; playerLevels?: PlayerItemLevel[]; hasVillageImport?: boolean; onSave: (upgrade: Upgrade) => void; onCancel: () => void }
+type Filter = UpgradeCategory | 'all' | 'defense' | 'buildings' | 'traps'
 const WORKER_CATEGORIES: UpgradeCategory[] = ['building', 'hero']
 const LAB_CATEGORIES: UpgradeCategory[] = ['troop', 'spell', 'siege', 'brigade']
 const WORKER_KINDS: GameDataKind[] = ['buildings', 'traps', 'heroes', 'guardians']
 const LAB_KINDS: GameDataKind[] = ['troops', 'spells', 'squads']
+const WORKER_FILTERS: { value: Filter; label: string }[] = [{ value: 'all', label: 'Tout' }, { value: 'defense', label: 'Défenses' }, { value: 'hero', label: 'Héros' }, { value: 'buildings', label: 'Bâtiments' }, { value: 'traps', label: 'Pièges' }]
+const LAB_FILTERS: { value: Filter; label: string }[] = [{ value: 'all', label: 'Tout' }, { value: 'troop', label: 'Troupes' }, { value: 'spell', label: 'Sorts' }, { value: 'siege', label: 'Siège' }, { value: 'brigade', label: 'Brigades' }]
 const EMPTY_LEVELS: PlayerItemLevel[] = []
 const MAX_ROWS = 40
 
@@ -38,12 +43,15 @@ function durationToMinutes(raw: string): number {
   if (hours > 23) return NaN
   return (days * 24 + hours) * 60
 }
-function minutesToDuration(minutes?: number | null) {
+export function minutesToDuration(minutes?: number | null) {
   if (!minutes || minutes <= 0) return ''
   const totalHours = Math.round(minutes / 60)
   const days = Math.floor(totalHours / 24)
   const hours = totalHours % 24
   return days ? (hours ? `${days}.${String(hours).padStart(2, '0')}` : String(days)) : `0.${hours}`
+}
+export function durationLabelOf(duration: string) {
+  return duration ? duration.replace('.', 'j ') + (duration.includes('.') ? 'h' : 'j') : '—'
 }
 
 const apiNames: Record<string, string> = {
@@ -128,7 +136,7 @@ function findEntry(file: GameDataFile | undefined, englishName: string): GameDat
   if (!index) { index = new Map(file.entries.map(entry => [fold(entry.name), entry])); entryIndexes.set(file, index) }
   return index.get(fold(englishName))
 }
-function getCostFact(file: GameDataFile | undefined, englishName: string): { label: string; value: string; resource: 'gold' | 'elixir' | 'dark-elixir' | null } | null {
+export function getCostFact(file: GameDataFile | undefined, englishName: string): { label: string; value: string; resource: 'gold' | 'elixir' | 'dark-elixir' | null } | null {
   const entry = findEntry(file, englishName)
   const pair = Object.entries(entry?.facts ?? {}).find(([key]) => /cost|price|co[uû]t/i.test(key))
   if (!pair) return null
@@ -136,44 +144,8 @@ function getCostFact(file: GameDataFile | undefined, englishName: string): { lab
   const resource = /dark|black|noir/i.test(key) ? 'dark-elixir' : /elixir/i.test(key) ? 'elixir' : /gold|or/i.test(key) ? 'gold' : null
   return { label: pair[0], value: pair[1], resource }
 }
-function getGameEntry(file: GameDataFile | undefined, englishName: string): GameDataEntry | undefined {
+export function getGameEntry(file: GameDataFile | undefined, englishName: string): GameDataEntry | undefined {
   return findEntry(file, englishName)
-}
-function numericStat(source: Record<string, unknown> | undefined, pattern: RegExp): number | undefined {
-  if (!source) return undefined
-  for (const [key, raw] of Object.entries(source)) {
-    if (!pattern.test(fold(key)) || raw === null || raw === undefined) continue
-    if (fold(key) === 'dpsoreffect' && typeof raw === 'string' && !/dps/i.test(raw)) continue
-    const parsed = typeof raw === 'number' ? raw : Number(String(raw).replace(/[^0-9.,-]/g, '').replace(',', '.'))
-    if (Number.isFinite(parsed)) return parsed
-  }
-  return undefined
-}
-function getUpgradeStats(entry: GameDataEntry | undefined, level: number) {
-  if (!entry) return null
-  const records = (entry.tables ?? []).flatMap(table => table.records ?? []) as unknown as Record<string, unknown>[]
-  const current = records.find(record => Number(record.level) === level)
-  const next = records.find(record => Number(record.level) === level + 1)
-  const facts = entry.facts ?? {}
-  const factValue = (pattern: RegExp) => Object.entries(facts).find(([key]) => pattern.test(fold(key)))?.[1]
-  const factNumber = (pattern: RegExp) => {
-    const value = factValue(pattern)
-    if (value === undefined) return undefined
-    const parsed = Number(String(value).replace(/[^0-9.,-]/g, '').replace(',', '.'))
-    return Number.isFinite(parsed) ? parsed : undefined
-  }
-  const read = (record: Record<string, unknown> | undefined, pattern: RegExp, fallback: number | undefined) => numericStat(record, pattern) ?? fallback
-  const hp = read(current, /^(hitpoints|hp|health)$/i, factNumber(/^(hitpoints|hp|health|pointsdevie)$/))
-  const hpNext = read(next, /^(hitpoints|hp|health)$/i, undefined)
-  const dps = read(current, /^(dps|damagepersecond|dpsoreffect)$/i, factNumber(/^(damagepersecond|dps|degatsparseconde)$/))
-  const dpsNext = read(next, /^(dps|damagepersecond|dpsoreffect)$/i, undefined)
-  const space = factValue(/^(housingspace|housing|placeoccupee|placeoccupe)$/i)
-  const targets = factValue(/^(targets|target|cibles|cible)$/i)
-  return {
-    hp, hpDelta: hp !== undefined && hpNext !== undefined ? hpNext - hp : undefined,
-    dps, dpsDelta: dps !== undefined && dpsNext !== undefined ? dpsNext - dps : undefined,
-    space, targets,
-  }
 }
 const townHallFactCache = new WeakMap<GameDataFile, Map<string, number | null>>()
 function requiredTownHallFromFacts(file: GameDataFile | undefined, englishName: string): number | undefined {
@@ -196,7 +168,7 @@ const MIN_TOWN_HALL: Record<string, number> = {
   'Tour à piques': 19, 'Tour runique': 15, 'Monolithe': 15,
 }
 
-function dataKind(category: UpgradeCategory, name?: string): GameDataKind {
+export function dataKind(category: UpgradeCategory, name?: string): GameDataKind {
   if (category === 'building' && name && TRAP_NAMES.has(name)) return 'traps'
   if (category === 'building') return 'buildings'
   if (category === 'hero') return name && isGuardian(name) ? 'guardians' : 'heroes'
@@ -204,10 +176,15 @@ function dataKind(category: UpgradeCategory, name?: string): GameDataKind {
   if (category === 'brigade') return 'squads'
   return 'troops'
 }
-function dataName(name: string, category: UpgradeCategory): string {
+export function dataName(name: string, category: UpgradeCategory): string {
   if (category === 'brigade') return brigadeNames[name] ?? name
   return preferredNames[name] ?? frenchToEnglish.get(fold(name)) ?? name
 }
+export function resourceOf(name: string | undefined, fallback: 'gold' | 'elixir' | 'dark-elixir' | null) {
+  const value = (name ?? '').toLowerCase()
+  return /dark|black|noir/.test(value) ? 'dark-elixir' : /elixir/.test(value) ? 'elixir' : /gold|or/.test(value) ? 'gold' : fallback
+}
+const RESOURCE_LABEL = { gold: 'Or', elixir: 'Élixir', 'dark-elixir': 'Élixir noir' } as const
 
 type CatalogRow = {
   key: string
@@ -222,15 +199,15 @@ type CatalogRow = {
 
 function UpgradeFormComponent({ initial, mode, townHallLevel, playerLevels = EMPTY_LEVELS, hasVillageImport = false, onSave, onCancel }: Props) {
   const allowed = mode === 'worker' ? WORKER_CATEGORIES : LAB_CATEGORIES
+  const filters = mode === 'worker' ? WORKER_FILTERS : LAB_FILTERS
   const [search, setSearch] = useState(initial?.name ?? '')
   // Garde la saisie instantanée et décale le recalcul du catalogue, plus coûteux sur mobile.
   const deferredSearch = useDeferredValue(search)
   const [selectedItem, setSelectedItem] = useState<{ name: string; category: UpgradeCategory; playerItemId?: string } | null>(initial ? { name: initial.name, category: initial.category, playerItemId: initial.playerItemId } : null)
-  const [categoryFilter, setCategoryFilter] = useState<UpgradeCategory | 'all' | 'defense' | 'buildings' | 'traps'>('all')
+  const [categoryFilter, setCategoryFilter] = useState<Filter>('all')
   const [duration, setDuration] = useState(minutesToDuration(initial?.durationMinutes))
   const [durationEdited, setDurationEdited] = useState(Boolean(initial?.manualDuration))
   const [selectedLevels, setSelectedLevels] = useState<{ from?: number; to?: number }>({ from: initial?.levelFrom, to: initial?.levelTo })
-  const [open, setOpen] = useState(true)
   const [error, setError] = useState('')
   // Les données déjà téléchargées (préchargement) sont disponibles dès le premier rendu : plus de double calcul.
   const [gameData, setGameData] = useState<Partial<Record<GameDataKind, GameDataFile>>>(() => {
@@ -241,22 +218,12 @@ function UpgradeFormComponent({ initial, mode, townHallLevel, playerLevels = EMP
     }
     return ready
   })
-  const selectWrapRef = useRef<HTMLDivElement>(null)
 
   // Le parent recrée le tableau de niveaux à chaque rendu : on garde la même référence tant que son contenu est identique.
   const levelsRef = useRef(playerLevels)
   if (levelsRef.current !== playerLevels && !sameItems(levelsRef.current, playerLevels)) levelsRef.current = playerLevels
   const stableLevels = levelsRef.current
   const levelIndex = useMemo(() => buildLevelIndex(stableLevels), [stableLevels])
-
-  useEffect(() => {
-    if (!open) return
-    const closeOutside = (event: PointerEvent) => { if (!selectWrapRef.current?.contains(event.target as Node)) setOpen(false) }
-    const closeEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') setOpen(false) }
-    document.addEventListener('pointerdown', closeOutside)
-    document.addEventListener('keydown', closeEscape)
-    return () => { document.removeEventListener('pointerdown', closeOutside); document.removeEventListener('keydown', closeEscape) }
-  }, [open])
 
   useEffect(() => {
     let cancelled = false
@@ -322,12 +289,11 @@ function UpgradeFormComponent({ initial, mode, townHallLevel, playerLevels = EMP
         const isMax = Boolean(known && max && known.level >= max)
         const unavailable = isMax || Boolean(info?.townHallRequired && townHallLevel && info.townHallRequired > townHallLevel)
         const cost = getCostFact(file, englishName)
-        const resourceName = (info?.costResource ?? '').toLowerCase()
-        const resourceImage = /dark|black|noir/.test(resourceName) ? 'dark-elixir' : /elixir/.test(resourceName) ? 'elixir' : /gold|or/.test(resourceName) ? 'gold' : cost?.resource ?? null
+        const resourceImage = resourceOf(info?.costResource, cost?.resource ?? null)
         const rawCost = info?.cost ?? cost?.value
         const costValue = rawCost !== undefined && Number.isFinite(Number(rawCost)) ? Number(rawCost).toLocaleString('fr-FR') : null
         const durationValue = info?.durationSeconds ? minutesToDuration(info.durationSeconds / 60) : ''
-        const durationLabel = durationValue ? `${durationValue.replace('.', 'j ')}${durationValue.includes('.') ? 'h' : 'j'}` : null
+        const durationLabel = durationValue ? durationLabelOf(durationValue) : null
         result.push({ key: `${item.category}-${item.name}-${instanceIndex}`, item, known, isMax, unavailable, costValue, resourceImage, durationLabel })
         if (result.length >= MAX_ROWS) break outer
       }
@@ -338,7 +304,6 @@ function UpgradeFormComponent({ initial, mode, townHallLevel, playerLevels = EMP
   function selectItem(item: typeof UPGRADE_CATALOG[number], instance?: PlayerItemLevel) {
     // La sélection du catalogue ne modifie pas le texte de recherche.
     setSelectedItem({ name: item.name, category: item.category, playerItemId: instance?.instanceId })
-    setOpen(false)
     setError('')
     const known = instance ?? getLevel(item.name, levelIndex, item.category)
     const kind = dataKind(item.category, item.name)
@@ -384,57 +349,76 @@ function UpgradeFormComponent({ initial, mode, townHallLevel, playerLevels = EMP
   const selectedUpgradeInfo = selectedItem && selectedKnownLevel ? findUpgradeGameInfo(selectedFile, dataName(selectedItem.name, selectedItem.category), selectedKnownLevel.level) : null
   const selectedCostFact = selectedItem ? getCostFact(selectedFile, dataName(selectedItem.name, selectedItem.category)) : null
   const selectedCostValue = selectedUpgradeInfo?.cost ?? selectedCostFact?.value
-  const selectedResourceName = (selectedUpgradeInfo?.costResource ?? '').toLowerCase()
-  const selectedResource = /dark|black|noir/.test(selectedResourceName) ? 'dark-elixir' : /elixir/.test(selectedResourceName) ? 'elixir' : /gold|or/.test(selectedResourceName) ? 'gold' : selectedCostFact?.resource ?? null
-  const formatDelta = (value?: number) => value === undefined ? null : `${value >= 0 ? '+' : ''}${value.toLocaleString('fr-FR')}`
+  const selectedResource = resourceOf(selectedUpgradeInfo?.costResource, selectedCostFact?.resource ?? null)
+  const selectedCostLabel = selectedCostValue !== undefined && Number.isFinite(Number(selectedCostValue)) ? Number(selectedCostValue).toLocaleString('fr-FR') : '—'
+  const selectedFacts: { label: string; value: string }[] = []
+  if (selectedKnownLevel) selectedFacts.push({ label: 'Niveau actuel', value: selectedUpgradeInfo?.maxLevel ? `${selectedKnownLevel.level} / ${selectedUpgradeInfo.maxLevel}` : String(selectedKnownLevel.level) })
+  if (selectedUpgradeInfo?.townHallRequired) selectedFacts.push({ label: 'HDV requis', value: `HDV ${selectedUpgradeInfo.townHallRequired}` })
 
-  return <form className="upgrade-form upgrade-workspace" onSubmit={submit}>
-    <aside className="upgrade-catalog-sidebar">
-      <div className="upgrade-catalog-heading"><strong>Choisir une amélioration</strong><small>{Math.min(suggestions.length, MAX_ROWS)} éléments affichés sur {suggestions.length}</small></div>
-      <div className="field upgrade-search-field">
-        <input id={`upgrade-search-${mode}`} autoComplete="off" role="combobox" aria-expanded={open} aria-controls={`upgrade-options-${mode}`} value={search} onFocus={() => setOpen(true)} onChange={event => { setSearch(event.target.value); setSelectedItem(null); setSelectedLevels({}); setOpen(true); setError('') }} placeholder={mode === 'worker' ? 'Rechercher un bâtiment…' : 'Rechercher une troupe, un sort…'} />
+  return <form className="uf" onSubmit={submit}>
+    {/* Colonne gauche : liste façon écran d'amélioration du jeu */}
+    <section className="uf-list">
+      <div className="uf-list-head"><strong>Choisir une amélioration</strong><small>{Math.min(suggestions.length, MAX_ROWS)} / {suggestions.length}</small></div>
+      <input className="uf-search" autoComplete="off" value={search} onChange={event => { setSearch(event.target.value); setSelectedItem(null); setSelectedLevels({}); setError('') }} placeholder={mode === 'worker' ? 'Rechercher un bâtiment…' : 'Rechercher une troupe, un sort…'} aria-label="Rechercher" />
+      <div className="uf-filters" aria-label="Filtrer par catégorie">
+        {filters.map(item => <button type="button" key={item.value} className={categoryFilter === item.value ? 'on' : ''} onClick={() => setCategoryFilter(item.value)}>{item.label}</button>)}
       </div>
-      <div className="upgrade-category-filters" aria-label="Filtrer par catégorie">
-        <button type="button" className={categoryFilter === 'all' ? 'active' : ''} onClick={() => setCategoryFilter('all')}>Tout</button>
-        {(mode === 'worker'
-                ? [{ value: 'defense' as const, label: 'Défenses' }, { value: 'hero' as const, label: 'Héros' }, { value: 'buildings' as const, label: 'Bâtiments' }, { value: 'traps' as const, label: 'Pièges' }]
-                : [{ value: 'troop' as const, label: 'Troupes' }, { value: 'spell' as const, label: 'Sorts' }, { value: 'siege' as const, label: 'Siège' }, { value: 'brigade' as const, label: 'Brigades' }]
-        ).map(item => <button type="button" key={item.value} className={categoryFilter === item.value ? 'active' : ''} onClick={() => setCategoryFilter(item.value)}>{item.label}</button>)}
-      </div>
-      <div className="suggestion-list upgrade-catalog-list" id={`upgrade-options-${mode}`} role="listbox">
-        <button type="button" className="not-found-option" onClick={() => { const name = mode === 'worker' ? 'Bâtiment non trouvé' : 'Élément de labo non trouvé'; const category = mode === 'worker' ? 'building' : 'troop'; setSelectedItem({ name, category }); setSelectedLevels({}); setOpen(false); setError('') }}><span className="unknown-image unknown-option-image">?</span><span>{mode === 'worker' ? 'Bâtiment non trouvé' : 'Élément de labo non trouvé'}</span></button>
+      <div className="uf-rows" role="listbox">
         {rows.length ? rows.map(row => {
           const { item, known, isMax, unavailable, costValue, resourceImage, durationLabel } = row
           const selected = selectedItem?.category === item.category && selectedItem?.name === item.name && (selectedItem.playerItemId === known?.instanceId || !selectedItem.playerItemId)
-          return <button type="button" disabled={unavailable} title={isMax ? 'Niveau maximum atteint' : ''} className={`upgrade-option ${unavailable ? 'unavailable' : ''} ${selected ? 'selected' : ''}`} role="option" aria-selected={selected} key={row.key} onClick={() => selectItem(item, known)}>
-            <span className="catalog-option-main">
-              <span className="catalog-level-image"><CatalogImage name={item.name} category={item.category} />{known ? <b className={isMax ? 'level-max' : ''}>{known.level}</b> : null}</span>
-              <span className="upgrade-option-name">{item.name}{isMax ? <small>Niveau maximum</small> : null}</span>
+          return <button type="button" disabled={unavailable} title={isMax ? 'Niveau maximum atteint' : ''} className={`uf-row ${selected ? 'is-selected' : ''} ${unavailable ? 'is-off' : ''}`} role="option" aria-selected={selected} key={row.key} onClick={() => selectItem(item, known)}>
+            <span className="uf-thumb">
+              <span className="uf-img"><CatalogImage name={item.name} category={item.category} /></span>
+              {known ? <b className={isMax ? 'is-max' : ''}>{known.level}</b> : null}
             </span>
-            <span className="catalog-option-meta">
-              <span className="catalog-option-time">{durationLabel ?? '—'}</span>
-              <span className="catalog-option-cost">{costValue && resourceImage ? <>{costValue}<img src={`/images/resources/${resourceImage}.webp`} alt="" /></> : costValue ?? '—'}</span>
+            <span className="uf-row-name">{item.name}{isMax ? <small>Niveau maximum</small> : null}</span>
+            <span className="uf-row-meta">
+              <span className="uf-time">{durationLabel ?? '—'}</span>
+              <span className="uf-cost">{costValue ? <>{costValue}{resourceImage && <img src={`/images/resources/${resourceImage}.webp`} alt="" />}</> : '—'}</span>
             </span>
           </button>
-        }) : <span>Aucun résultat. Essaie un autre nom.</span>}
+        }) : <p className="uf-empty">Aucun résultat. Essaie un autre nom.</p>}
+        <button type="button" className="uf-row uf-row-unknown" onClick={() => { const name = mode === 'worker' ? 'Bâtiment non trouvé' : 'Élément de labo non trouvé'; const category = mode === 'worker' ? 'building' : 'troop'; setSelectedItem({ name, category }); setSelectedLevels({}); setError('') }}>
+          <span className="uf-img"><span className="unknown-image">?</span></span>
+          <span>{mode === 'worker' ? 'Bâtiment non trouvé' : 'Élément de labo non trouvé'}</span>
+        </button>
       </div>
-    </aside>
-    <section className="upgrade-selection-panel">
-      <div className="upgrade-selection-preview">
-        {selectedItem ? <CatalogImage key={`${selectedItem.category}-${selectedItem.name}`} name={selectedItem.name} category={selectedItem.category}/> : <span className="unknown-image">?</span>}
-        <div className="upgrade-preview-copy"><small>{mode === 'worker' ? 'Amélioration ouvrière' : 'Recherche laboratoire'}</small><h3>{selectedItem?.name ?? (initial?.name || 'Sélectionne un élément')}</h3>{selectedLevels.from !== undefined && selectedItem && <span>Niveau {selectedLevels.from} → {selectedLevels.to ?? '?'}</span>}{selectedItem && <div className="upgrade-preview-meta"><span><b>Temps</b>{duration ? duration.replace('.', 'j ') + (duration.includes('.') ? 'h' : 'j') : '—'}</span><span className="upgrade-preview-cost"><b>Coût</b>{selectedCostValue !== undefined && Number.isFinite(Number(selectedCostValue)) ? Number(selectedCostValue).toLocaleString('fr-FR') : '—'}{selectedResource && <img src={`/images/resources/${selectedResource}.webp`} alt={selectedResource === 'gold' ? 'Or' : selectedResource === 'elixir' ? 'Élixir' : 'Élixir noir'}/>}</span></div>}</div>
+    </section>
+
+    {/* Colonne droite : détail de l'élément choisi */}
+    <section className="uf-detail">
+      <div className="uf-head">
+        <div className="uf-head-img">
+          {selectedItem ? <span className="uf-img"><CatalogImage key={`${selectedItem.category}-${selectedItem.name}`} name={selectedItem.name} category={selectedItem.category} /></span> : <span className="unknown-image">?</span>}
+        </div>
+        <div className="uf-head-text">
+          <small>{mode === 'worker' ? 'Amélioration ouvrier' : 'Recherche laboratoire'}</small>
+          <h3>{selectedItem?.name ?? (initial?.name || 'Sélectionne un élément')}</h3>
+          {selectedLevels.from !== undefined && selectedItem && <span>Niveau {selectedLevels.from} → {selectedLevels.to ?? '?'}</span>}
+          {selectedItem && <div className="uf-chips">
+            <span><b>Temps</b>{durationLabelOf(duration)}</span>
+            <span><b>Coût</b>{selectedCostLabel}{selectedResource && <img src={`/images/resources/${selectedResource}.webp`} alt={RESOURCE_LABEL[selectedResource]} />}</span>
+          </div>}
+        </div>
       </div>
-      <label className="field duration-field"><span>Durée (jours.heures)</span><div className="duration-input-wrap"><button type="button" aria-label="Retirer une heure" onClick={() => { const minutes = durationToMinutes(duration); setDuration(minutesToDuration(Number.isFinite(minutes) ? Math.max(0, minutes - 60) : 0)); setDurationEdited(true) }}>−</button><input required inputMode="decimal" value={duration} onChange={event => { setDuration(event.target.value); setDurationEdited(true) }} placeholder="3.14 = 3j14h" /><button type="button" aria-label="Ajouter une heure" onClick={() => { const minutes = durationToMinutes(duration); setDuration(minutesToDuration((Number.isFinite(minutes) ? minutes : 0) + 60)); setDurationEdited(true) }}>+</button></div></label>
-      {mode === 'worker' && !hasVillageImport && <p className="upgrade-duration-hint">Village non importé : tu peux gérer tes améliorations manuellement. Les niveaux et les bâtiments débloqués ne sont pas vérifiables sans le JSON du village.</p>}
-      {selectedItem && selectedStats && <div className={`upgrade-facts-grid ${mode === 'laboratory' ? 'laboratory-facts-grid' : ''}`}>
-        {selectedStats.hp !== undefined && <div className="upgrade-stat-with-icon"><img src="/images/ui/heart.webp" alt="" onError={event => { event.currentTarget.style.visibility = 'hidden' }}/><span><small>Points de vie</small><strong>{selectedStats.hp.toLocaleString('fr-FR')} {formatDelta(selectedStats.hpDelta) && <em>{formatDelta(selectedStats.hpDelta)}</em>}</strong></span></div>}
-        {selectedStats.dps !== undefined && <div className="upgrade-stat-with-icon"><img src="/images/ui/damage.webp" alt="" onError={event => { event.currentTarget.style.visibility = 'hidden' }}/><span><small>Dégâts par seconde</small><strong>{selectedStats.dps.toLocaleString('fr-FR')} {formatDelta(selectedStats.dpsDelta) && <em>{formatDelta(selectedStats.dpsDelta)}</em>}</strong></span></div>}
-        {mode === 'laboratory' && selectedStats.space && <div><small>Place occupée</small><strong>{selectedStats.space}</strong></div>}
-        {mode === 'laboratory' && selectedStats.targets && <div><small>Cible</small><strong>{selectedStats.targets}</strong></div>}
-      </div>}
-      <p className="upgrade-duration-hint">La durée est calculée à partir des données du jeu lorsqu’elles sont disponibles.</p>
+
+      <label className="uf-duration">Durée (jours.heures)
+        <div className="uf-duration-row">
+          <button type="button" aria-label="Retirer une heure" onClick={() => { const minutes = durationToMinutes(duration); setDuration(minutesToDuration(Number.isFinite(minutes) ? Math.max(0, minutes - 60) : 0)); setDurationEdited(true) }}>−</button>
+          <input required inputMode="decimal" value={duration} onChange={event => { setDuration(event.target.value); setDurationEdited(true) }} placeholder="3.14 = 3j14h" />
+          <button type="button" aria-label="Ajouter une heure" onClick={() => { const minutes = durationToMinutes(duration); setDuration(minutesToDuration((Number.isFinite(minutes) ? minutes : 0) + 60)); setDurationEdited(true) }}>+</button>
+        </div>
+      </label>
+
+      {selectedItem && <StatsGrid stats={selectedStats} />}
+      {selectedItem && <FactGrid items={selectedFacts} />}
+      {selectedItem && !selectedStats && selectedFacts.length === 0 && <p className="uf-hint">Aucune donnée détaillée disponible pour cet élément.</p>}
+
+      {mode === 'worker' && !hasVillageImport && <p className="uf-hint">Village non importé : tu peux gérer tes améliorations manuellement. Les niveaux et les bâtiments débloqués ne sont pas vérifiables sans le JSON du village.</p>}
+      <p className="uf-hint">La durée est calculée à partir des données du jeu lorsqu’elles sont disponibles.</p>
       {error && <p className="error-message" role="alert">{error}</p>}
-      <div className="inline-form-actions"><button className="btn-primary" type="submit">Sauvegarder</button><button className="btn" type="button" onClick={onCancel}>Annuler</button></div>
+      <div className="uf-actions"><button className="btn-primary" type="submit">Sauvegarder</button><button className="btn" type="button" onClick={onCancel}>Annuler</button></div>
     </section>
   </form>
 }
