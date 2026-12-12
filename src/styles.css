@@ -1448,3 +1448,83 @@ button:disabled { opacity: .6; cursor: wait; }
     .upgrade-progress-dates strong { font-size:9px; }
 }
 .upgrade-busy-modal > .upgrade-active-layout { width:min(920px,100%); margin:auto; }
+
+/* Mobile: les six ouvriers tiennent sur une seule ligne et le catalogue gagne de la place. */
+@media (max-width: 650px) {
+    .upgrade-modal-topbar {
+        align-items: center;
+        gap: 6px;
+        margin-bottom: 10px;
+    }
+    .worker-modal-tabs {
+        display: grid;
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+        flex: 1 1 auto;
+        min-width: 0;
+        gap: 4px;
+    }
+    .worker-modal-tab {
+        display: flex;
+        min-width: 0;
+        width: 100%;
+        min-height: 54px;
+        flex: initial;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        padding: 5px 1px;
+        border-radius: 9px;
+        text-align: center;
+    }
+    .worker-modal-tab span {
+        font-size: clamp(7px, 2.15vw, 9px);
+        line-height: 1.1;
+        white-space: nowrap;
+    }
+    .worker-modal-tab small {
+        font-size: clamp(6px, 1.8vw, 8px);
+        line-height: 1.1;
+        white-space: nowrap;
+    }
+    .upgrade-modal-topbar > .icon-button {
+        width: 36px;
+        min-width: 36px;
+        height: 42px;
+        padding: 0;
+    }
+    .upgrade-workspace {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: minmax(0, 48dvh) minmax(0, 1fr);
+        gap: 9px;
+    }
+    .upgrade-catalog-sidebar {
+        min-height: 0;
+        padding: 11px;
+        gap: 9px;
+    }
+    .upgrade-catalog-heading strong { font-size: 14px; }
+    .upgrade-catalog-heading small { font-size: 11px; }
+    .upgrade-search-field input { min-height: 44px !important; font-size: 14px; }
+    .upgrade-category-filters { gap: 6px; }
+    .upgrade-category-filters button {
+        min-height: 34px;
+        padding: 7px 11px;
+        font-size: 10px;
+    }
+    .upgrade-catalog-list { gap: 5px; }
+    .upgrade-catalog-list .upgrade-option {
+        min-height: 58px;
+        padding: 7px 9px;
+    }
+    .upgrade-catalog-list .catalog-level-image {
+        width: 42px;
+        height: 42px;
+        flex-basis: 42px;
+    }
+    .upgrade-catalog-list .suggestion-image-wrap {
+        width: 38px;
+        height: 38px;
+    }
+    .upgrade-catalog-list .upgrade-option-name { font-size: 12px; }
+    .catalog-item-state { font-size: 9px; }
+}
