@@ -7,19 +7,15 @@ type Props = { expectedTag: string; onImport: (levels: PlayerItemLevel[]) => voi
 
 const BUILDING_DATA_IDS: Record<string, string> = {
     '1000000': 'Army Camp', '1000001': 'Town Hall', '1000002': 'Elixir Collector', '1000003': 'Elixir Storage',
-    '1000004': 'Gold Mine', '1000005': 'Gold Storage', '1000006': 'Barracks', '1000007': 'Dark Barracks',
-    '1000008': 'Cannon', '1000009': 'Archer Tower', '1000010': 'Wall', '1000011': 'Wizard Tower',
-    '1000012': 'Air Defense', '1000013': 'Mortar', '1000014': 'Clan Castle', '1000015': "Builder's Hut",
-    '1000019': 'Hidden Tesla', '1000020': 'Spell Factory', '1000021': 'X-Bow', '1000023': 'Dark Elixir Drill',
-    '1000024': 'Dark Elixir Storage', '1000026': 'Dark Barracks', '1000027': 'Inferno Tower', '1000028': 'Air Sweeper',
-    '1000029': 'Dark Spell Factory', '1000031': 'Eagle Artillery', '1000032': 'Bomb Tower', '1000059': 'Workshop',
-    '1000064': 'Goblin Builder Hut', '1000068': 'Pet House', '1000070': 'Blacksmith', '1000071': 'Hero Hall',
-    '1000072': 'Spell Tower', '1000077': 'Monolith', '1000079': 'Multi Gear Tower', '1000084': 'Multi-Archer Tower',
-    '1000085': 'Ricochet Cannon', '1000089': 'Firespitter', '1000093': 'Revenge Tower', '1000097': 'Crafting Station',
-    '1000102': 'Super Wizard Tower', '1000105': 'Firecracker Tower', '1000106': 'Inferno Artillery',
-    '1000107': 'Spiky Tower', '1000108': 'Spirit Launcher',
-    '12000000': 'Bomb', '12000001': 'Spring Trap', '12000002': 'Giant Bomb', '12000005': 'Air Bomb',
-    '12000006': 'Seeking Air Mine', '12000008': 'Skeleton Trap', '12000016': 'Tornado Trap', '12000020': 'Giga Bomb',
+    '1000004': 'Gold Mine', '1000005': 'Gold Storage', '1000006': 'Barracks', '1000008': 'Cannon',
+    '1000009': 'Archer Tower', '1000011': 'Wizard Tower', '1000012': 'Air Defense', '1000013': 'Mortar',
+    '1000014': 'Clan Castle', '1000015': "Builder's Hut", '1000019': 'Hidden Tesla', '1000020': 'Spell Factory', '1000021': 'X-Bow',
+    '1000023': 'Dark Elixir Drill', '1000024': 'Dark Elixir Storage', '1000026': 'Dark Barracks',
+    '1000027': 'Inferno Tower', '1000028': 'Air Sweeper', '1000029': 'Dark Spell Factory',
+    '1000031': 'Eagle Artillery', '1000032': 'Bomb Tower', '1000059': 'Workshop', '1000067': 'Scattershot',
+    '1000068': 'Pet House', '1000070': 'Blacksmith', '1000071': 'Hero Hall', '1000072': 'Spell Tower', '1000077': 'Monolith',
+    '1000079': 'Multi Gear Tower', '1000084': 'Multi-Archer Tower', '1000085': 'Ricochet Cannon', '1000086': 'Revenge Tower', '1000089': 'Firespitter', '1000097': 'Crafting Station', '1000102': 'Super Wizard Tower', '1000106': 'Squad Barracks', '1000107': 'Spiky Tower', '1000108': 'Firecracker Tower',
+    '12000000': 'Bomb', '12000001': 'Spring Trap', '12000002': 'Giant Bomb', '12000005': 'Air Bomb', '12000006': 'Seeking Air Mine', '12000008': 'Skeleton Trap', '12000016': 'Tornado Trap', '12000020': 'Giga Bomb',
 }
 const KNOWN_BUILDINGS = new Set([...Object.values(BUILDING_DATA_IDS), 'Squad Barracks', 'Spirit Launcher', 'Multi Gear Tower', 'Multi-Gear Tower', 'Multi-Archer Tower', 'Ricochet Cannon', 'Firespitter', 'Crafting Station', 'Builder Hut', "Builder's Hut", 'Firecracker Tower', 'Revenge Tower', 'Super Wizard Tower', 'Spiky Tower', 'Inferno Artillery', 'Bomb', 'Giant Bomb', 'Air Bomb', 'Seeking Air Mine', 'Spring Trap', 'Skeleton Trap', 'Tornado Trap', 'Giga Bomb', ...UPGRADE_CATALOG.filter(item => item.category === 'building').map(item => item.name)].map(fold))
 
@@ -48,36 +44,39 @@ export function extractPlayerTag(value: unknown): string | null {
 }
 
 export function extractBuildingLevels(value: unknown): PlayerItemLevel[] {
-    if (!value || typeof value !== 'object' || Array.isArray(value)) return []
-    const root = value as Record<string, unknown>
-    const found = new Map<string, PlayerItemLevel>()
-
-    // L'export officiel utilise { data: <identifiant numérique>, lvl: <niveau> }.
-    // On lit uniquement les collections de bâtiments et de pièges du village principal.
-    for (const collectionName of ['buildings', 'traps']) {
-        const collection = root[collectionName]
-        if (!Array.isArray(collection)) continue
-        for (const entry of collection) {
-            if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue
-            const record = entry as Record<string, unknown>
-            const rawId = record.dataId ?? record.buildingDataId ?? record.data ?? record.id
-            const mappedName = rawId !== undefined && rawId !== null ? BUILDING_DATA_IDS[String(rawId)] : undefined
-            const rawName = mappedName ?? (typeof record.name === 'string' ? record.name
-                : typeof record.buildingName === 'string' ? record.buildingName
+    const found: PlayerItemLevel[] = []
+    const instanceCounts = new Map<string, number>()
+    const visit = (node: unknown, parentKey = '') => {
+        if (Array.isArray(node)) { node.forEach(item => visit(item, parentKey)); return }
+        if (!node || typeof node !== 'object') return
+        const record = node as Record<string, unknown>
+        // Dans l'export officiel, l'identifiant est `data` (numérique) et le niveau `lvl`.
+        const rawId = record.dataId ?? record.buildingDataId ?? record.id ?? (typeof record.data === 'number' || (typeof record.data === 'string' && /^\d+$/.test(record.data)) ? record.data : undefined)
+        const mappedName = rawId !== undefined && rawId !== null ? BUILDING_DATA_IDS[String(rawId)] : undefined
+        const rawName = mappedName ?? (typeof record.name === 'string' ? record.name
+            : typeof record.buildingName === 'string' ? record.buildingName
+                : typeof record.data === 'string' ? record.data
                     : typeof record.building === 'string' ? record.building : undefined)
-            const rawLevel = record.level ?? record.buildingLevel ?? record.lvl ?? record.currentLevel
-            const level = typeof rawLevel === 'number' ? rawLevel : Number(rawLevel)
-            if (!rawName || !Number.isFinite(level) || level <= 0) continue
-            if (!KNOWN_BUILDINGS.has(fold(rawName))) continue
-
-            const key = fold(rawName)
-            const previous = found.get(key)
-            // Plusieurs exemplaires d'un même bâtiment peuvent avoir des niveaux différents.
-            // Le formulaire utilise le niveau le plus élevé disponible comme niveau de référence.
-            if (!previous || level > previous.level) found.set(key, { name: rawName, level })
+        const level = typeof record.level === 'number' ? record.level
+            : typeof record.buildingLevel === 'number' ? record.buildingLevel
+                : typeof record.lvl === 'number' ? record.lvl
+                    : typeof record.currentLevel === 'number' ? record.currentLevel : null
+        if (rawName && level !== null && level > 0 && (mappedName || KNOWN_BUILDINGS.has(fold(rawName)))) {
+            const quantity = Math.max(1, Math.min(100, Number(record.cnt) || 1))
+            const identity = String(rawId ?? fold(rawName))
+            for (let index = 0; index < quantity; index++) {
+                const occurrence = instanceCounts.get(identity) ?? 0
+                instanceCounts.set(identity, occurrence + 1)
+                found.push({ name: rawName, level, village: parentKey === 'buildings2' || parentKey === 'traps2' ? 'builder-base' : 'home', instanceId: `import-${identity}-${occurrence}` })
+            }
         }
+        Object.entries(record).forEach(([key, child]) => {
+            if (child && typeof child === 'object') visit(child, key)
+        })
     }
-    return [...found.values()]
+    visit(value)
+    // Ne pas dédupliquer : deux canons ou deux défenses identiques peuvent avoir des niveaux différents.
+    return found
 }
 
 export function VillageImport({ expectedTag, onImport }: Props) {
@@ -93,7 +92,7 @@ export function VillageImport({ expectedTag, onImport }: Props) {
             const levels = extractBuildingLevels(parsed)
             if (!levels.length) throw new Error('Aucun niveau de bâtiment reconnu. Vérifie que tu as copié l’export JSON du village depuis le jeu.')
             onImport(levels)
-            setMessage(`${levels.length} niveaux de bâtiments importés pour #${jsonTag}. Les niveaux ont été lus depuis les collections buildings et traps. Les timers existants sont conservés.`)
+            setMessage(`${levels.length} niveaux de bâtiments importés pour #${jsonTag}. Les ouvriers et le laboratoire restent gérés par le dashboard.`)
         } catch (error) {
             setMessage(error instanceof Error ? error.message : 'JSON invalide.')
         }

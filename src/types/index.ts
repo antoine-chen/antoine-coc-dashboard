@@ -1,7 +1,7 @@
 export type UpgradeCategory = 'building' | 'hero' | 'troop' | 'spell' | 'siege' | 'brigade'
 export type UpgradeStatus = 'active' | 'completed'
 
-export interface PlayerItemLevel { name: string; level: number; maxLevel?: number; village?: string }
+export interface PlayerItemLevel { name: string; level: number; maxLevel?: number; village?: string; instanceId?: string }
 
 export interface PlayerProfile {
   name: string
@@ -29,6 +29,8 @@ export interface Upgrade {
   category: UpgradeCategory
   levelFrom?: number
   levelTo?: number
+  /** Identifie l'exemplaire précis d'un bâtiment importé. */
+  playerItemId?: string
   durationMinutes: number
   startedAt: number
   endsAt: number

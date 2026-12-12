@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { PlayerItemLevel, Upgrade, UpgradeCategory } from '../types'
 import { UPGRADE_CATALOG } from '../data/catalog'
 import { upgradeImageCandidates } from '../data/assets'
-import { findUpgradeGameInfo, hasGameDataEntry, loadGameData } from '../services/gameData'
+import { findUpgradeGameInfo, loadGameData } from '../services/gameData'
 import type { GameDataFile, GameDataKind } from '../services/gameData'
 
 type Props = { initial?: Upgrade | null; mode: 'worker' | 'laboratory'; townHallLevel?: number | null; playerLevels?: PlayerItemLevel[]; onSave: (upgrade: Upgrade) => void; onCancel: () => void }
@@ -11,14 +11,10 @@ const WORKER_CATEGORIES: UpgradeCategory[] = ['building', 'hero']
 const LAB_CATEGORIES: UpgradeCategory[] = ['troop', 'spell', 'siege', 'brigade']
 
 function CatalogImage({ name, category }: { name: string; category: UpgradeCategory }) {
-  const candidates = upgradeImageCandidates(name, category)
-  const [loading, setLoading] = useState(true)
-  const [imageIndex, setImageIndex] = useState(0)
-  const [failed, setFailed] = useState(candidates.length === 0)
-  return <span className="suggestion-image-wrap">
-    {loading && !failed && <span className="image-spinner"/>}
-    {failed ? <span className="unknown-image">?</span> : <img src={candidates[imageIndex]} alt="" onLoad={() => setLoading(false)} onError={() => { if (imageIndex < candidates.length - 1) setImageIndex(current => current + 1); else { setLoading(false); setFailed(true) } }} />}
-    </span>
+  const src = upgradeImageCandidates(name, category)[0]
+  const [failed, setFailed] = useState(!src)
+  if (failed || !src) return <span className="unknown-image">?</span>
+  return <img src={src} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} />
 }
 
 // 3 = 3 jours ; 3.14 = 3 jours et 14 heures ; 0.6 = 6 heures.
@@ -72,7 +68,7 @@ function dataName(name: string, category: UpgradeCategory): string {
   return preferred[name] ?? Object.entries(apiNames).find(([, french]) => fold(french) === fold(name))?.[0] ?? name
 }
 
-export function UpgradeForm({ initial, mode, townHallLevel, playerLevels = [], onSave, onCancel }: Props) {
+function UpgradeFormView({ initial, mode, townHallLevel, playerLevels = [], onSave, onCancel }: Props) {
   const allowed = mode === 'worker' ? WORKER_CATEGORIES : LAB_CATEGORIES
   const [search, setSearch] = useState(initial?.name ?? '')
   const [selectedItem, setSelectedItem] = useState<{ name: string; category: UpgradeCategory } | null>(initial ? { name: initial.name, category: initial.category } : null)
@@ -94,15 +90,7 @@ export function UpgradeForm({ initial, mode, townHallLevel, playerLevels = [], o
     return () => { document.removeEventListener('pointerdown', closeOutside); document.removeEventListener('keydown', closeEscape) }
   }, [open])
 
-  useEffect(() => {
-    let cancelled = false
-    const kinds: GameDataKind[] = mode === 'worker' ? ['buildings', 'traps', 'heroes'] : ['troops', 'spells', 'squads']
-    Promise.all(kinds.map(async kind => { try { return [kind, await loadGameData(kind)] as const } catch { return null } })).then(results => {
-      if (cancelled) return
-      setGameData(current => ({ ...current, ...Object.fromEntries(results.filter((item): item is NonNullable<typeof item> => Boolean(item))) }))
-    })
-    return () => { cancelled = true }
-  }, [mode])
+
 
   const suggestions = useMemo(() => UPGRADE_CATALOG.filter(item => {
     if (!allowed.includes(item.category) || (categoryFilter !== 'all' && item.category !== categoryFilter) || !item.name.toLocaleLowerCase('fr').includes(search.toLocaleLowerCase('fr'))) return false
@@ -116,13 +104,8 @@ export function UpgradeForm({ initial, mode, townHallLevel, playerLevels = [], o
       const categoryHasProfileData = UPGRADE_CATALOG.some(candidate => candidate.category === item.category && Boolean(getLevel(candidate.name, playerLevels, candidate.category)))
       if (categoryHasProfileData && !known) return false
     }
-    const kind = dataKind(item.category, item.name)
-    const englishName = dataName(item.name, item.category)
-    if ((item.category === 'troop' || item.category === 'siege') && gameData[kind] && !hasGameDataEntry(gameData[kind], englishName)) return false
-    const info = known ? findUpgradeGameInfo(gameData[kind], englishName, known.level) : null
-    const maxLevel = known?.maxLevel ?? info?.maxLevel
+    const maxLevel = known?.maxLevel
     if (maxLevel && known && known.level >= maxLevel) return false
-    if (info?.townHallRequired && townHallLevel && info.townHallRequired > townHallLevel) return false
     if (item.name === 'Hôtel de ville' && (townHallLevel ?? 0) >= 19) return false
     // Conditions de déblocage confirmées des bâtiments fusionnés et défenses HDV.
     if (item.name === 'Aigle artilleur' && ((townHallLevel ?? 0) < 11 || (townHallLevel ?? 0) >= 17)) return false
@@ -142,7 +125,7 @@ export function UpgradeForm({ initial, mode, townHallLevel, playerLevels = [], o
     if (item.name === 'Monolithe' && (townHallLevel ?? 0) < 15) return false
     if (item.name === 'Tour à sorts' && (townHallLevel ?? 0) < 15) return false
     return true
-  }), [allowed, categoryFilter, search, townHallLevel, playerLevels, mode, gameData])
+  }), [allowed, categoryFilter, search, townHallLevel, playerLevels])
 
   async function selectItem(item: typeof UPGRADE_CATALOG[number]) {
     // La sélection du catalogue ne modifie pas le texte de recherche.
@@ -151,17 +134,16 @@ export function UpgradeForm({ initial, mode, townHallLevel, playerLevels = [], o
     setError('')
     const known = getLevel(item.name, playerLevels, item.category)
     const kind = dataKind(item.category, item.name)
-    let file = gameData[kind]
-    if (!file) { try { const loaded = await loadGameData(kind); file = loaded; setGameData(current => ({ ...current, [kind]: loaded })) } catch { /* La durée reste modifiable manuellement si la source est indisponible. */ } }
-    const info = known ? findUpgradeGameInfo(file, dataName(item.name, item.category), known.level) : null
+    const englishName = dataName(item.name, item.category)
     setSelectedLevels({ from: known?.level, to: known ? known.level + 1 : undefined })
-    if (info?.durationSeconds) {
-      setDuration(minutesToDuration(info.durationSeconds / 60))
-      setDurationEdited(false)
-    } else {
-      setDuration('')
-      setDurationEdited(false)
-    }
+    setDuration('')
+    setDurationEdited(false)
+    try {
+      const file = gameData[kind] ?? await loadGameData(kind)
+      if (!gameData[kind]) setGameData(current => ({ ...current, [kind]: file }))
+      const info = known ? findUpgradeGameInfo(file, englishName, known.level) : null
+      if (info?.durationSeconds) setDuration(minutesToDuration(info.durationSeconds / 60))
+    } catch { /* La durée reste modifiable manuellement si la source est indisponible. */ }
   }
 
   function submit(event: FormEvent) {
@@ -176,7 +158,7 @@ export function UpgradeForm({ initial, mode, townHallLevel, playerLevels = [], o
 
   return <form className="upgrade-form upgrade-workspace" onSubmit={submit}>
     <aside className="upgrade-catalog-sidebar">
-      <div className="upgrade-catalog-heading"><strong>Choisir une amélioration</strong><small>{suggestions.length} éléments disponibles</small></div>
+      <div className="upgrade-catalog-heading"><strong>Choisir une amélioration</strong><small>{Math.min(suggestions.length, 20)} affichés · {suggestions.length} au total</small></div>
       <div className="field upgrade-search-field">
         <input id={`upgrade-search-${mode}`} autoComplete="off" role="combobox" aria-expanded={open} aria-controls={`upgrade-options-${mode}`} value={search} onFocus={() => setOpen(true)} onChange={event => { setSearch(event.target.value); setSelectedItem(null); setSelectedLevels({}); setOpen(true); setError('') }} placeholder={mode === 'worker' ? 'Rechercher un bâtiment…' : 'Rechercher une troupe, un sort…'} />
       </div>
@@ -189,7 +171,7 @@ export function UpgradeForm({ initial, mode, townHallLevel, playerLevels = [], o
       </div>
       <div className="suggestion-list upgrade-catalog-list" id={`upgrade-options-${mode}`} role="listbox">
         <button type="button" className="not-found-option" onClick={() => { const name = mode === 'worker' ? 'Bâtiment non trouvé' : 'Élément de labo non trouvé'; const category = mode === 'worker' ? 'building' : 'troop'; setSelectedItem({ name, category }); setSelectedLevels({}); setOpen(false); setError('') }}><span className="unknown-image unknown-option-image">?</span><span>{mode === 'worker' ? 'Bâtiment non trouvé' : 'Élément de labo non trouvé'}</span></button>
-        {suggestions.length ? suggestions.slice(0, 100).map(item => {
+        {suggestions.length ? suggestions.slice(0, 20).map(item => {
           const known = getLevel(item.name, playerLevels, item.category)
           const info = known ? findUpgradeGameInfo(gameData[dataKind(item.category, item.name)], dataName(item.name, item.category), known.level) : null
           const max = known?.maxLevel ?? info?.maxLevel
@@ -211,3 +193,20 @@ export function UpgradeForm({ initial, mode, townHallLevel, playerLevels = [], o
     </section>
   </form>
 }
+
+
+function sameLevels(a: PlayerItemLevel[] = [], b: PlayerItemLevel[] = []) {
+  return a.length === b.length && a.every((item, index) => {
+    const other = b[index]
+    return item === other || (item.name === other.name && item.level === other.level && item.maxLevel === other.maxLevel)
+  })
+}
+
+// Le parent actualise les chronomètres chaque seconde. Le formulaire ne doit pas
+// recalculer son catalogue ni recréer ses dizaines d'éléments à chaque tick.
+export const UpgradeForm = memo(UpgradeFormView, (previous, next) =>
+    previous.initial === next.initial &&
+    previous.mode === next.mode &&
+    previous.townHallLevel === next.townHallLevel &&
+    sameLevels(previous.playerLevels, next.playerLevels)
+)
