@@ -148,7 +148,16 @@ export function DashboardPage({ accounts, onChange, onAdd }: { accounts: Account
  }, [])
  // La référence accounts ne change que lors d'une vraie mise à jour des données.
  // Évite de sérialiser tout le contenu des villages à chaque rafraîchissement de l'horloge.
- useEffect(() => { void syncPushSchedules(accounts).catch(error => console.warn('Push schedule sync failed', error)) }, [accounts])
+ useEffect(() => {
+  // Regroupe les modifications successives.
+  const timer = window.setTimeout(() => {
+   void syncPushSchedules(accounts).catch(
+       error => console.warn('Push schedule sync failed', error)
+   )
+  }, 450)
+
+  return () => window.clearTimeout(timer)
+ }, [accounts])
  useEffect(() => {
   accounts.forEach(account => {
    const workerAssignment = account.apprenticeAssignment

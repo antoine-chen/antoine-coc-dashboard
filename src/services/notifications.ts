@@ -6,50 +6,145 @@ const PUBLIC_KEY = import.meta.env.VITE_VAPID_PUBLIC_KEY as string | undefined
 
 type PushSubscriptionJSON = ReturnType<PushSubscription['toJSON']>
 
+// Cache de la dernière synchronisation réussie.
+let lastSyncedPayload: string | null = null
+
 function getInstallationId(): string {
   let id = localStorage.getItem(INSTALLATION_KEY)
+
   if (!id || !/^[a-f0-9-]{36}$/i.test(id)) {
     id = crypto.randomUUID()
     localStorage.setItem(INSTALLATION_KEY, id)
   }
+
   return id
 }
 
 export async function enablePushNotifications(): Promise<NotificationPermission | 'unsupported'> {
-  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return 'unsupported'
-  if (!PUBLIC_KEY) throw new Error('La clé publique VAPID VITE_VAPID_PUBLIC_KEY manque dans la configuration.')
+  if (
+      !('serviceWorker' in navigator) ||
+      !('PushManager' in window) ||
+      !('Notification' in window)
+  ) {
+    return 'unsupported'
+  }
+
+  if (!PUBLIC_KEY) {
+    throw new Error(
+        'La clé publique VAPID VITE_VAPID_PUBLIC_KEY manque dans la configuration.'
+    )
+  }
+
   const permission = await Notification.requestPermission()
+
   if (permission !== 'granted') return permission
+
   const registration = await navigator.serviceWorker.ready
+
   let subscription = await registration.pushManager.getSubscription()
-  if (!subscription) subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(PUBLIC_KEY) })
-  localStorage.setItem(SUBSCRIPTION_KEY, JSON.stringify(subscription.toJSON()))
+
+  if (!subscription) {
+    subscription = await registration.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: urlBase64ToUint8Array(PUBLIC_KEY),
+    })
+  }
+
+  localStorage.setItem(
+      SUBSCRIPTION_KEY,
+      JSON.stringify(subscription.toJSON())
+  )
+
   getInstallationId()
+
   return 'granted'
 }
 
 export async function syncPushSchedules(accounts: Account[]): Promise<void> {
   const raw = localStorage.getItem(SUBSCRIPTION_KEY)
-  if (!raw || !('Notification' in window) || Notification.permission !== 'granted') return
+
+  if (
+      !raw ||
+      !('Notification' in window) ||
+      Notification.permission !== 'granted'
+  ) {
+    return
+  }
+
   const subscription = JSON.parse(raw) as PushSubscriptionJSON
+
   const payload = accounts.map(account => {
-    const settings = account.notifications ?? { enabled: false, beforeEnabled: true, beforeMinutes: 15, endEnabled: true, remindersEnabled: true, reminderCount: 5, reminderIntervalMinutes: 5 }
-    const upgrades = [...account.workers.filter((item): item is Upgrade => Boolean(item)), ...(account.laboratory ? [account.laboratory] : [])]
+    const settings = account.notifications ?? {
+      enabled: false,
+      beforeEnabled: true,
+      beforeMinutes: 15,
+      endEnabled: true,
+      remindersEnabled: true,
+      reminderCount: 5,
+      reminderIntervalMinutes: 5,
+    }
+
+    const upgrades = [
+      ...account.workers.filter(
+          (item): item is Upgrade => Boolean(item)
+      ),
+      ...(account.laboratory ? [account.laboratory] : []),
+    ]
         .filter(upgrade => upgrade.status === 'active')
-        .map(upgrade => ({ id: upgrade.id, name: upgrade.name, endsAt: upgrade.endsAt }))
-    return { id: account.id, name: account.profile.name, enabled: settings.enabled, settings, upgrades }
+        .map(upgrade => ({
+          id: upgrade.id,
+          name: upgrade.name,
+          endsAt: upgrade.endsAt,
+        }))
+
+    return {
+      id: account.id,
+      name: account.profile.name,
+      enabled: settings.enabled,
+      settings,
+      upgrades,
+    }
   })
+
+  const body = JSON.stringify({
+    installationId: getInstallationId(),
+    subscription,
+    accounts: payload,
+  })
+
+  // Aucun POST si les données sont identiques.
+  if (body === lastSyncedPayload) return
+
   const response = await fetch('/api/push-sync', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ installationId: getInstallationId(), subscription, accounts: payload }),
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body,
   })
-  if (!response.ok) throw new Error(response.status === 429 ? 'Trop de synchronisations. Réessaie dans une minute.' : 'Impossible de synchroniser les notifications avec le serveur.')
+
+  if (!response.ok) {
+    throw new Error(
+        response.status === 429
+            ? 'Trop de synchronisations. Réessaie dans une minute.'
+            : 'Impossible de synchroniser les notifications avec le serveur.'
+    )
+  }
+
+  // On mémorise uniquement après une synchronisation réussie.
+  lastSyncedPayload = body
 }
 
 function urlBase64ToUint8Array(base64String: string): Uint8Array {
   const padding = '='.repeat((4 - base64String.length % 4) % 4)
-  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/')
+
+  const base64 = (base64String + padding)
+      .replace(/-/g, '+')
+      .replace(/_/g, '/')
+
   const raw = atob(base64)
-  return Uint8Array.from([...raw].map(char => char.charCodeAt(0)))
+
+  return Uint8Array.from(
+      [...raw].map(char => char.charCodeAt(0))
+  )
 }
