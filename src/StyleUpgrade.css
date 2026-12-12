@@ -201,3 +201,14 @@
 @media (max-width: 520px) {
     .uf-detail .uf-actions { padding: 8px 0 calc(10px + env(safe-area-inset-bottom)); }
 }
+
+/* Cartes d'informations : barre de niveau et gains */
+.uf-fact .uf-bar { margin-top: 6px; }
+.uf-fact .uf-gain { margin-left: 6px; color: #2f7a4f; font-size: 12px; font-style: normal; font-weight: 800; }
+
+/* La colonne d'infos grandit avec son contenu au lieu de déborder du cadre blanc. */
+@media (min-width: 851px) {
+    .upgrade-management-modal .upgrade-active-layout { grid-template-rows: repeat(4, min-content) 1fr; }
+}
+.ud .uf-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.uf-fact .uf-bar { margin-top: 6px; }

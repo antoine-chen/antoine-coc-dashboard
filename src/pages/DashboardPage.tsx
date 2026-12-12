@@ -408,7 +408,7 @@ export function DashboardPage({ accounts, onChange, onAdd }: { accounts: Account
        <button className="btn-danger" onClick={() => { removeUpgrade(account.id, slot, false); setEditing(null) }}><Trash2 size={15}/> Annuler l’amélioration</button>
        <button className="btn" onClick={() => setUpgradeEditOpen(value => !value)}><Pencil size={14}/>{upgradeEditOpen ? 'Fermer la modification' : 'Modifier'}</button>
       </div>
-      <UpgradeDetails upgrade={currentUpgrade} />
+      <UpgradeDetails upgrade={currentUpgrade} displayEndAt={displayEndAt} />
       {upgradeEditOpen && <div className="upgrade-edit-panel"><UpgradeForm key={`${account.id}-${slot}-edit`} mode={isLab ? 'laboratory' : 'worker'} townHallLevel={account.profile.townHallLevel} playerLevels={[...(account.profile.troops ?? []), ...(account.profile.heroes ?? []), ...(account.profile.spells ?? []), ...(account.profile.squads ?? []), ...(account.profile.buildingLevels ?? [])]} hasVillageImport={Boolean(account.profile.buildingLevels?.length)} initial={currentUpgrade} onSave={value => { saveUpgrade(account.id, slot, value); setEditing(null) }} onCancel={() => setUpgradeEditOpen(false)}/></div>}
      </div> : <UpgradeForm key={`${account.id}-${slot}-new`} mode={isLab ? 'laboratory' : 'worker'} townHallLevel={account.profile.townHallLevel} playerLevels={[...(account.profile.troops ?? []), ...(account.profile.heroes ?? []), ...(account.profile.spells ?? []), ...(account.profile.squads ?? []), ...(account.profile.buildingLevels ?? [])]} hasVillageImport={Boolean(account.profile.buildingLevels?.length)} initial={null} onSave={value => { saveUpgrade(account.id, slot, value); setEditing(null) }} onCancel={() => setEditing(null)}/>}
 
