@@ -19,6 +19,7 @@ const boostOptions = [
  { kind: 'lab-potion', name: 'Potion de laboratoire · 24×', group: 'lab', duration: 60, multiplier: 24, image: '/images/boosts/research-potion.webp' },
  { kind: 'lab-snack', name: 'Casse-croûte labo · 4×', group: 'lab', duration: 60, multiplier: 4, image: '/images/boosts/research-snack.webp' },
 ] as const
+type BoostOption = typeof boostOptions[number]
 
 // Ces listes sont statiques : ne pas les recréer pour chaque compte et chaque rendu.
 const workerBoostOptions = boostOptions.filter(item => item.group === 'worker')
@@ -88,6 +89,27 @@ function getUpgradeDisplayEndAt(upgrade: Upgrade | null, account: Account, group
  return Math.max(now, potionAdjustedEnd - extraSaved)
 }
 
+/** Pastille de boost : un clic ajoute, « i » explique, « × » retire le dernier. */
+function BoostChip({ option, status, active, onAdd, onRemove, info }: { option: BoostOption; status: string; active: boolean; onAdd: () => void; onRemove: () => void; info: string }) {
+ return <div className="dash-chip">
+  <button type="button" className="dash-chip-main" onClick={onAdd} title={`Ajouter ${option.name}`}>
+   <img src={option.image} alt=""/>
+   <span className="dash-chip-text"><b>{option.name.split(' · ')[0]}</b><small className={active ? 'on' : ''}>{status}</small></span>
+  </button>
+  {active && <button type="button" className="dash-chip-btn remove" aria-label={`Supprimer le dernier ${option.name}`} title="Supprimer le dernier boost" onClick={onRemove}>×</button>}
+  <button type="button" className="dash-chip-btn" aria-label={`Informations ${option.name}`} title="Informations" onClick={() => window.alert(info)}>i</button>
+ </div>
+}
+
+/** Pastille d'apprenti : se glisse sur un ouvrier / le laboratoire. */
+function HelperChip({ image, label, status, dragId, info }: { image: string; label: string; status: string; dragId: string; info: string }) {
+ return <div className="dash-chip dash-chip-helper" draggable onDragStart={event => event.dataTransfer.setData('text/plain', dragId)} title="Glisse sur une amélioration pour l’affecter">
+  <img src={image} alt=""/>
+  <span className="dash-chip-text"><b>{label}</b><small>{status}</small></span>
+  <button type="button" className="dash-chip-btn" aria-label={`Informations ${label}`} title="Informations" onClick={() => window.alert(info)}>i</button>
+ </div>
+}
+
 export function DashboardPage({ accounts, onChange, onAdd }: { accounts: Account[]; onChange: (accounts: Account[]) => void; onAdd: () => void }) {
  const [editing, setEditing] = useState<Editing | null>(null)
  const [upgradeEditOpen, setUpgradeEditOpen] = useState(false)
@@ -138,8 +160,6 @@ export function DashboardPage({ accounts, onChange, onAdd }: { accounts: Account
  useEffect(() => { const syncAll = () => { const now = Date.now(); for (const account of accountsRef.current) { const syncKey = `${account.id}:${account.profile.tag}`; const lastSync = lastAutoSyncRef.current[syncKey] ?? 0; if (now - lastSync < 6 * 60 * 60 * 1000) continue; lastAutoSyncRef.current[syncKey] = now; void refreshProfile(account.id, true) } }; syncAll(); const timer = window.setInterval(syncAll, 6 * 60 * 60 * 1000); return () => window.clearInterval(timer) }, [accountTagsKey])
  useEffect(() => {
   // L'horloge globale pilote les affectations et les petits compteurs de la page.
-  // Les minuteurs détaillés gardent leur propre rafraîchissement local : éviter
-  // de repeindre tout le dashboard chaque seconde réduit fortement le travail React.
   const timer = window.setInterval(() => {
    if (document.visibilityState === 'visible') setClock(Date.now())
   }, 5000)
@@ -147,8 +167,6 @@ export function DashboardPage({ accounts, onChange, onAdd }: { accounts: Account
   document.addEventListener('visibilitychange', refreshOnReturn)
   return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', refreshOnReturn) }
  }, [])
- // La référence accounts ne change que lors d'une vraie mise à jour des données.
- // Évite de sérialiser tout le contenu des villages à chaque rafraîchissement de l'horloge.
  useEffect(() => {
   // Regroupe les modifications successives.
   const timer = window.setTimeout(() => {
@@ -229,10 +247,10 @@ export function DashboardPage({ accounts, onChange, onAdd }: { accounts: Account
  const moveWorkerUpgrade = (id: string, from: number, to: number) => { if (from === to) return; update(id, account => { const workers = [...account.workers]; const source = workers[from]; if (!source) return account; workers[from] = workers[to] ?? null; workers[to] = source; const assignment = account.apprenticeAssignment; const apprenticeAssignment = assignment ? { ...assignment, slot: assignment.slot === from ? to : assignment.slot === to ? from : assignment.slot } : assignment; return { ...account, workers, apprenticeAssignment } }); setEditing(null) }
  const removeUpgrade = (id: string, slot: number | null, confirm = true) => { if (confirm && !window.confirm('Annuler cette amélioration ? Cette action est définitive.')) return; update(id, account => ({ ...account, workers: slot === null ? account.workers : account.workers.map((item, index) => index === slot ? null : item), laboratory: slot === null ? null : account.laboratory, ...(slot === null ? { labAssistantAssignment: null, labHelperReadyAt: undefined } : account.apprenticeAssignment?.slot === slot ? { apprenticeAssignment: null, builderHelperReadyAt: undefined } : {}) })) }
  // Les boosts du même type s'accumulent en file : le suivant démarre à la fin du précédent.
- // Les autres types (potion / casse-croûte, ouvrier / labo) gardent leur propre chronomètre.
- const addBoost = (id: string, option: typeof boostOptions[number]) => update(id, current => { const now = Date.now(); const sameKind = (current.boosts ?? []).filter(boost => boost.kind === option.kind && boost.endsAt > now); const startedAt = Math.max(now, ...sameKind.map(boost => boost.endsAt)); return { ...current, boosts: [...(current.boosts ?? []), { id: crypto.randomUUID(), name: option.name, kind: option.kind, group: option.group, multiplier: option.multiplier, startedAt, endsAt: startedAt + option.duration * 60000 }] } })
+ const addBoost = (id: string, option: BoostOption) => update(id, current => { const now = Date.now(); const sameKind = (current.boosts ?? []).filter(boost => boost.kind === option.kind && boost.endsAt > now); const startedAt = Math.max(now, ...sameKind.map(boost => boost.endsAt)); return { ...current, boosts: [...(current.boosts ?? []), { id: crypto.randomUUID(), name: option.name, kind: option.kind, group: option.group, multiplier: option.multiplier, startedAt, endsAt: startedAt + option.duration * 60000 }] } })
  // L'annulation est immédiate. Le temps déjà gagné par ce boost est conservé sur l'amélioration.
  const removeBoost = (id: string, boostId: string) => update(id, account => { const boost = (account.boosts ?? []).find(item => item.id === boostId); if (!boost) return account; const now = Date.now(); const group = boost.group ?? (boost.kind.startsWith('builder') ? 'worker' : 'lab'); const applyElapsedBoost = (upgrade: Upgrade | null) => upgrade ? { ...upgrade, endsAt: getBoostedEndAt(upgrade, group, [boost], now) } : null; return { ...account, workers: group === 'worker' ? account.workers.map(applyElapsedBoost) : account.workers, laboratory: group === 'lab' ? applyElapsedBoost(account.laboratory) : account.laboratory, boosts: (account.boosts ?? []).filter(item => item.id !== boostId) } })
+ const removeLastBoost = (account: Account, kind: string) => { const queued = (account.boosts ?? []).filter(boost => boost.kind === kind && boost.endsAt > Date.now()).sort((a, b) => a.startedAt - b.startedAt); const last = queued[queued.length - 1]; if (last) removeBoost(account.id, last.id) }
  const assignApprentice = (id: string, slot: number, _untilFinished: boolean) => update(id, account => {
   const upgrade = account.workers[slot]
   if (!upgrade) return account
@@ -272,45 +290,55 @@ export function DashboardPage({ accounts, onChange, onAdd }: { accounts: Account
    const available = workerUpgrades.filter(upgrade => !upgrade).length
    const activeBoosts = (account.boosts ?? []).filter(boost => boost.endsAt > clock)
    return <article className="account-panel" key={account.id}>
+    {/* En-tête du compte : le chevron replie / déplie le village */}
     <div className="account-heading"><button className="account-toggle" onClick={() => update(account.id, current => ({ ...current, expanded: !current.expanded }))} aria-expanded={account.expanded}><span className="chevron">{account.expanded ? <ChevronUp size={19}/> : <ChevronDown size={19}/>}</span>{account.profile.clanBadgeUrl ? <img className="player-avatar clan-banner-avatar" src={account.profile.clanBadgeUrl} alt={`Bannière du clan ${account.profile.clanName || ''}`} onError={e => { e.currentTarget.onerror = null; e.currentTarget.src = account.profile.avatarUrl || '/icon.svg' }}/> : account.profile.avatarUrl ? <img className="player-avatar" src={account.profile.avatarUrl} alt="Avatar du joueur"/> : <span className="player-avatar avatar-fallback">{(account.profile.clanName || account.profile.name || '?').slice(0, 1).toUpperCase()}</span>}<span className="account-title-wrap"><strong>{account.profile.name}</strong><small>{account.profile.clanName || 'Sans clan'} <i>·</i> HDV {account.profile.townHallLevel ?? '—'} <i>·</i> {account.profile.tag} <i>·</i> {available}/{account.workerCount} ouvriers libres</small></span></button>{!account.expanded && <div className="account-collapsed-timers"><ActivityPanel mode="timers" tag={account.profile.tag} clanTag={account.profile.clanTag} regularClanTag={account.regularClanTag} leagueClanTag={account.leagueClanTag}/></div>}<div className="account-actions"><button className="btn btn-small" onClick={() => setSettingsId(settingsId === account.id ? null : account.id)}><Settings2 size={15}/> Paramètres</button></div></div>
     {settingsId === account.id && <section className="settings-panel"><ProfileForm workerCount={account.workerCount} builderApprenticeLevel={account.builderApprenticeLevel || 1} labAssistantLevel={account.labAssistantLevel || 1} regularClanTag={account.regularClanTag ?? account.profile.clanTag ?? ''} leagueClanTag={account.leagueClanTag ?? account.profile.clanTag ?? ''} notifications={account.notifications ?? { enabled: false, beforeEnabled: true, beforeMinutes: 15, endEnabled: true, remindersEnabled: true, reminderCount: 5, reminderIntervalMinutes: 5 }} onSave={settings => update(account.id, current => ({ ...current, workerCount: settings.workerCount, builderApprenticeLevel: settings.builderApprenticeLevel, labAssistantLevel: settings.labAssistantLevel, regularClanTag: settings.regularClanTag.trim(), leagueClanTag: settings.leagueClanTag.trim(), notifications: settings.notifications }))} onClose={() => setSettingsId(null)}/><VillageImport expectedTag={account.profile.tag} onImport={levels => update(account.id, current => ({ ...current, profile: { ...current.profile, buildingLevels: levels } }))}/></section>}
-    {account.expanded && <div className="account-content">
-     <section className="profile-summary"><div className="profile-first-row"><div className="profile-main"><div className="profile-townhall">{account.profile.townHallLevel ? <img src={`https://assets.clashk.ing/buildings/home-village/town_hall/level_${account.profile.townHallLevel}.webp`} alt={`Hôtel de ville niveau ${account.profile.townHallLevel}`} onError={e => { e.currentTarget.onerror = null; e.currentTarget.style.display = 'none' }}/> : <span className="unknown-image">?</span>}<strong>HDV {account.profile.townHallLevel ?? '—'}</strong></div><div className="profile-name"><span className="profile-kicker">Profil joueur</span><strong>{account.profile.name}</strong><small>{account.profile.clanBadgeUrl && <img className="clan-badge-inline" src={account.profile.clanBadgeUrl} alt="Bannière du clan" onError={e => { e.currentTarget.style.display = 'none' }}/>} {account.profile.clanName || 'Aucun clan'} · {account.profile.tag}</small></div></div><div className="profile-quick-stats"><div className="profile-league-stat">{account.profile.leagueIconUrl && <img src={account.profile.leagueIconUrl} alt="" onError={e => { e.currentTarget.style.display = 'none' }}/>}<span><small>Ligue ranked</small><strong>{account.profile.rankedLeague || 'Non classés'}</strong></span></div></div></div><div className="profile-second-row"><ActivityPanel tag={account.profile.tag} clanTag={account.profile.clanTag} regularClanTag={account.regularClanTag} leagueClanTag={account.leagueClanTag}/></div></section>
-     <section className="workers-section">
-      <div className="section-heading workers-heading">
-       <div className="workers-title-row"><div className="workers-heading-copy"><div className="workers-heading-title"><h3>Ouvriers & améliorations</h3><span className="count-pill">{available}/{account.workerCount} ouvriers</span></div><p>Améliorations regroupées par ouvrier.</p></div></div>
-       <div className="heading-boosts">
-        {workerBoostOptions.map(item => <div className="mini-boost-card" key={item.kind}>
-         <button className="mini-boost-main" onClick={() => addBoost(account.id, item)} title={`Ajouter ${item.name}`}>
-          <img src={item.image} alt=""/><span>{item.name.split(' · ')[0]}</span>
-          <small>{getBoostCardStatus(activeBoosts, item.kind, clock)}</small>
-         </button>
-         <button className="mini-info" title={`${item.name} · Durée : ${item.duration / 60} h`} aria-label={`Informations ${item.name}`} onClick={() => window.alert(`${item.name} : durée ${item.duration / 60} heure(s). Les boosts de ce type s’accumulent sur un seul chronomètre.`)}>i</button>
-         {activeBoosts.some(boost => boost.kind === item.kind) && <button className="mini-remove-boost" aria-label={`Supprimer le dernier ${item.name}`} title="Supprimer le dernier boost" onClick={() => { const queued = activeBoosts.filter(boost => boost.kind === item.kind).sort((a, b) => a.startedAt - b.startedAt); const lastBoost = queued[queued.length - 1]; if (lastBoost) removeBoost(account.id, lastBoost.id) }}>×</button>}
-        </div>)}
-        <div className="mini-boost-card helper-mini-card" draggable onDragStart={event => event.dataTransfer.setData('text/plain', 'apprentice')}><img src="/images/boosts/builder-helper.webp" alt=""/><span>Apprenti</span><button className="mini-info" title="Informations apprenti ouvrier" onClick={() => window.alert(`Niveau ${account.builderApprenticeLevel || 1}. Glisse l’apprenti sur un ouvrier. Retire son affectation pour le réaffecter immédiatement.`)}>i</button><small>{getAssistantTimer(account.apprenticeAssignment, account.builderHelperReadyAt ?? account.helperReadyAt, clock)}</small></div>
-       </div></div>
-      <div className="worker-grid compact-worker-grid">{workerUpgrades.map((upgrade, index) => <article role="button" tabIndex={0} aria-label={`Ouvrir ${upgrade ? `l’amélioration ${upgrade.name}` : `l’ouvrier ${index + 1}`}`} onClick={() => setEditing({ accountId: account.id, slot: index, upgrade })} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') setEditing({ accountId: account.id, slot: index, upgrade }) }} className={`worker-tile compact-worker-tile ${upgrade ? 'worker-busy' : 'worker-free-clickable'}`} key={`${account.id}-worker-${index}`} draggable={Boolean(upgrade)} onDragStart={event => { if (!upgrade) { event.preventDefault(); return }; event.dataTransfer.setData('text/plain', `worker:${index}`) }} onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); const payload = event.dataTransfer.getData('text/plain'); if (payload === 'apprentice') assignApprentice(account.id, index, assistantMode === 'until'); else if (payload.startsWith('worker:')) moveWorkerUpgrade(account.id, Number(payload.slice(7)), index) }}>
-       {upgrade ? <UpgradeImage className="worker-upgrade-image" name={upgrade.name} category={upgrade.category} alt={upgrade.name}/> : <img src={ASSETS.workers} alt="Ouvrier"/>}
-       <strong>{upgrade?.name ?? `Ouvrier ${index + 1}`}</strong>{upgrade?.levelFrom ? <small>Niv. {upgrade.levelFrom} → {upgrade.levelTo ?? '?'}</small> : null}{upgrade && <span className="worker-time">{formatUpgradeTimer(getUpgradeDisplayEndAt(upgrade, account, 'worker', index, clock), clock)}</span>}
+    {account.expanded && <div className="dash-content">
+
+     {/* 1. Profil : identité à gauche, ligue et guerres à droite */}
+     <section className="dash-profile">
+      <div className="dash-identity">
+       {account.profile.townHallLevel ? <img src={`https://assets.clashk.ing/buildings/home-village/town_hall/level_${account.profile.townHallLevel}.webp`} alt={`Hôtel de ville niveau ${account.profile.townHallLevel}`} onError={e => { e.currentTarget.onerror = null; e.currentTarget.style.display = 'none' }}/> : <span className="unknown-image">?</span>}
+       <div className="dash-identity-text">
+        <strong>{account.profile.name} · HDV {account.profile.townHallLevel ?? '—'}</strong>
+        <small>{account.profile.clanBadgeUrl && <img src={account.profile.clanBadgeUrl} alt="" onError={e => { e.currentTarget.style.display = 'none' }}/>}{account.profile.clanName || 'Aucun clan'} · {account.profile.tag}</small>
+       </div>
+      </div>
+      <div className="dash-profile-side">
+       <div className="dash-league">{account.profile.leagueIconUrl && <img src={account.profile.leagueIconUrl} alt="" onError={e => { e.currentTarget.style.display = 'none' }}/>}<span><small>Ligue ranked</small><strong>{account.profile.rankedLeague || 'Non classé'}</strong></span></div>
+       <div className="dash-profile-war"><ActivityPanel tag={account.profile.tag} clanTag={account.profile.clanTag} regularClanTag={account.regularClanTag} leagueClanTag={account.leagueClanTag}/></div>
+      </div>
+     </section>
+
+     {/* 2. Ouvriers : boosts en une rangée, puis les tuiles */}
+     <section className="dash-section">
+      <div className="dash-section-head"><h3>Ouvriers</h3><p>Clique sur une tuile pour gérer l’amélioration.</p><span className="count-pill">{available}/{account.workerCount} libres</span></div>
+      <div className="dash-boosts">
+       {workerBoostOptions.map(item => <BoostChip key={item.kind} option={item} status={getBoostCardStatus(activeBoosts, item.kind, clock)} active={activeBoosts.some(boost => boost.kind === item.kind)} onAdd={() => addBoost(account.id, item)} onRemove={() => removeLastBoost(account, item.kind)} info={`${item.name} : durée ${item.duration / 60} heure(s). Les boosts de ce type s’accumulent sur un seul chronomètre.`}/>)}
+       <HelperChip image="/images/boosts/builder-helper.webp" label="Apprenti" status={getAssistantTimer(account.apprenticeAssignment, account.builderHelperReadyAt ?? account.helperReadyAt, clock)} dragId="apprentice" info={`Niveau ${account.builderApprenticeLevel || 1}. Glisse l’apprenti sur un ouvrier. Retire son affectation pour le réaffecter immédiatement.`}/>
+      </div>
+      <div className="dash-grid">{workerUpgrades.map((upgrade, index) => <article role="button" tabIndex={0} aria-label={`Ouvrir ${upgrade ? `l’amélioration ${upgrade.name}` : `l’ouvrier ${index + 1}`}`} onClick={() => setEditing({ accountId: account.id, slot: index, upgrade })} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') setEditing({ accountId: account.id, slot: index, upgrade }) }} className={`dash-tile ${upgrade ? 'busy' : 'free'}`} key={`${account.id}-worker-${index}`} draggable={Boolean(upgrade)} onDragStart={event => { if (!upgrade) { event.preventDefault(); return }; event.dataTransfer.setData('text/plain', `worker:${index}`) }} onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); const payload = event.dataTransfer.getData('text/plain'); if (payload === 'apprentice') assignApprentice(account.id, index, assistantMode === 'until'); else if (payload.startsWith('worker:')) moveWorkerUpgrade(account.id, Number(payload.slice(7)), index) }}>
+       {upgrade ? <UpgradeImage className="dash-tile-img" name={upgrade.name} category={upgrade.category} alt={upgrade.name}/> : <img className="dash-tile-img" src={ASSETS.workers} alt="Ouvrier"/>}
+       <strong>{upgrade?.name ?? `Ouvrier ${index + 1}`}</strong>
+       {upgrade ? <>{upgrade.levelFrom ? <small>Niv. {upgrade.levelFrom} → {upgrade.levelTo ?? '?'}</small> : null}<span className="dash-tile-time">{formatUpgradeTimer(getUpgradeDisplayEndAt(upgrade, account, 'worker', index, clock), clock)}</span></> : <small>Libre</small>}
       </article>)}</div>
      </section>
-     <section className="lab-section"><div className="section-heading workers-heading">
-      <div className="workers-title-row"><div className="section-title-icon"><FlaskConical size={18}/><div className="workers-heading-copy"><h3>Laboratoire</h3><p>Troupes, sorts, engins de siège et brigades.</p></div></div></div>
-      <div className="heading-boosts">
-       {labBoostOptions.map(item => <div className="mini-boost-card" key={item.kind}>
-        <button className="mini-boost-main" onClick={() => addBoost(account.id, item)} title={`Ajouter ${item.name}`}>
-         <img src={item.image} alt=""/><span>{item.name.split(' · ')[0]}</span>
-         <small>{getBoostCardStatus(activeBoosts, item.kind, clock)}</small>
-        </button>
-        <button className="mini-info" title={`Informations ${item.name}`} onClick={() => window.alert(`${item.name} : durée ${item.duration} minutes. Les boosts de ce type s’accumulent sur un seul chronomètre.`)}>i</button>
-        {activeBoosts.some(boost => boost.kind === item.kind) && <button className="mini-remove-boost" aria-label={`Supprimer le dernier ${item.name}`} title="Supprimer le dernier boost" onClick={() => { const queued = activeBoosts.filter(boost => boost.kind === item.kind).sort((a, b) => a.startedAt - b.startedAt); const lastBoost = queued[queued.length - 1]; if (lastBoost) removeBoost(account.id, lastBoost.id) }}>×</button>}
-       </div>)}
-       <div className="mini-boost-card helper-mini-card" draggable onDragStart={event => event.dataTransfer.setData('text/plain', 'lab-assistant')}><img src="/images/boosts/lab-helper.webp" alt=""/><span>Apprenti labo</span><button className="mini-info" title="Informations apprenti laboratoire" onClick={() => window.alert(`Niveau ${account.labAssistantLevel || 1}. Glisse l’assistant sur le laboratoire. Retire son affectation pour le réaffecter immédiatement.`)}>i</button><small>{getAssistantTimer(account.labAssistantAssignment, account.labHelperReadyAt ?? account.helperReadyAt, clock)}</small></div>
-      </div></div>
-      <article role="button" tabIndex={0} aria-label={account.laboratory ? `Ouvrir ${account.laboratory.name}` : 'Ouvrir le laboratoire'} className={`worker-tile compact-worker-tile compact-lab-tile ${account.laboratory ? 'worker-busy' : 'worker-free-clickable'}`} onClick={() => setEditing({ accountId: account.id, slot: null, upgrade: account.laboratory })} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') setEditing({ accountId: account.id, slot: null, upgrade: account.laboratory }) }} onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); if (event.dataTransfer.getData('text/plain') === 'lab-assistant') assignLabAssistant(account.id, assistantMode === 'until') }}>
-       {account.laboratory ? <UpgradeImage className="worker-upgrade-image" name={account.laboratory.name} category={account.laboratory.category} alt={account.laboratory.name}/> : <img src={ASSETS.labAssistant} alt="Laboratoire"/>}<strong>{account.laboratory?.name ?? 'Laboratoire'}</strong>{account.laboratory?.levelFrom ? <small>Niv. {account.laboratory.levelFrom} → {account.laboratory.levelTo ?? '?'}</small> : null}{account.laboratory && <span className="worker-time">{formatUpgradeTimer(getUpgradeDisplayEndAt(account.laboratory, account, 'lab', null, clock), clock)}</span>}
-      </article></section>
+
+     {/* 3. Laboratoire : même structure que les ouvriers */}
+     <section className="dash-section">
+      <div className="dash-section-head"><h3>Laboratoire</h3><p>Troupes, sorts, engins de siège et brigades.</p><span className="count-pill">{account.laboratory ? 'Occupé' : 'Libre'}</span></div>
+      <div className="dash-boosts">
+       {labBoostOptions.map(item => <BoostChip key={item.kind} option={item} status={getBoostCardStatus(activeBoosts, item.kind, clock)} active={activeBoosts.some(boost => boost.kind === item.kind)} onAdd={() => addBoost(account.id, item)} onRemove={() => removeLastBoost(account, item.kind)} info={`${item.name} : durée ${item.duration} minutes. Les boosts de ce type s’accumulent sur un seul chronomètre.`}/>)}
+       <HelperChip image="/images/boosts/lab-helper.webp" label="Apprenti labo" status={getAssistantTimer(account.labAssistantAssignment, account.labHelperReadyAt ?? account.helperReadyAt, clock)} dragId="lab-assistant" info={`Niveau ${account.labAssistantLevel || 1}. Glisse l’assistant sur le laboratoire. Retire son affectation pour le réaffecter immédiatement.`}/>
+      </div>
+      <div className="dash-grid">
+       <article role="button" tabIndex={0} aria-label={account.laboratory ? `Ouvrir ${account.laboratory.name}` : 'Ouvrir le laboratoire'} className={`dash-tile ${account.laboratory ? 'busy' : 'free'}`} onClick={() => setEditing({ accountId: account.id, slot: null, upgrade: account.laboratory })} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') setEditing({ accountId: account.id, slot: null, upgrade: account.laboratory }) }} onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); if (event.dataTransfer.getData('text/plain') === 'lab-assistant') assignLabAssistant(account.id, assistantMode === 'until') }}>
+        {account.laboratory ? <UpgradeImage className="dash-tile-img" name={account.laboratory.name} category={account.laboratory.category} alt={account.laboratory.name}/> : <img className="dash-tile-img" src={ASSETS.labAssistant} alt="Laboratoire"/>}
+        <strong>{account.laboratory?.name ?? 'Laboratoire'}</strong>
+        {account.laboratory ? <>{account.laboratory.levelFrom ? <small>Niv. {account.laboratory.levelFrom} → {account.laboratory.levelTo ?? '?'}</small> : null}<span className="dash-tile-time">{formatUpgradeTimer(getUpgradeDisplayEndAt(account.laboratory, account, 'lab', null, clock), clock)}</span></> : <small>Libre</small>}
+       </article>
+      </div>
+     </section>
 
     </div>}
    </article>

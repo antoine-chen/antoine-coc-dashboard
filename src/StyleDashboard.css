@@ -1,0 +1,70 @@
+/* Dashboard : mise en page simplifiée (une colonne, sections claires, boosts en rangée compacte). */
+
+.dash-content { display: flex; flex-direction: column; gap: 22px; border-top: 1px solid #dfe2e4; padding: 16px 18px 20px; }
+
+/* Profil */
+.dash-profile { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; padding: 12px 14px; border: 1px solid #e0e3e5; border-radius: 12px; background: #f7f8f8; }
+.dash-identity { display: flex; min-width: 0; align-items: center; gap: 12px; }
+.dash-identity > img, .dash-identity > .unknown-image { width: 44px; height: 44px; flex: 0 0 44px; object-fit: contain; }
+.dash-identity-text { display: flex; min-width: 0; flex-direction: column; gap: 2px; }
+.dash-identity-text strong { color: #30383d; font-size: 15px; font-weight: 800; }
+.dash-identity-text small { display: flex; align-items: center; gap: 5px; color: #788189; font-size: 11px; }
+.dash-identity-text small img { width: 16px; height: 16px; object-fit: contain; }
+.dash-profile-side { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px 14px; min-width: 0; }
+.dash-league { display: flex; align-items: center; gap: 7px; }
+.dash-league img { width: 30px; height: 30px; object-fit: contain; }
+.dash-league span { display: flex; flex-direction: column; gap: 1px; }
+.dash-league small { color: #8a949a; font-size: 10px; }
+.dash-league strong { color: #343d43; font-size: 12px; font-weight: 800; }
+.dash-profile-war { min-width: 0; }
+.dash-profile-war .profile-war-note { margin-top: 4px; text-align: right; }
+
+/* Sections */
+.dash-section { display: flex; flex-direction: column; gap: 12px; }
+.dash-section-head { display: flex; align-items: baseline; gap: 10px; }
+.dash-section-head h3 { margin: 0; color: #30383d; font-size: 15px; font-weight: 800; }
+.dash-section-head p { margin: 0; color: #8a949a; font-size: 11px; }
+.dash-section-head .count-pill { margin-left: auto; }
+
+/* Boosts : une rangée de pastilles, même taille, sans décor */
+.dash-boosts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.dash-chip { display: flex; min-width: 0; align-items: center; gap: 4px; border: 1px solid #dfe3e5; border-radius: 10px; background: #fff; padding-right: 8px; }
+.dash-chip-main { display: flex; min-width: 0; flex: 1; align-items: center; gap: 9px; border: 0; border-radius: 10px; background: transparent; padding: 8px 6px 8px 9px; color: inherit; text-align: left; }
+.dash-chip-main:hover { background: #f4f6f6; }
+.dash-chip img { width: 28px; height: 28px; flex: 0 0 28px; object-fit: contain; }
+.dash-chip-text { display: flex; min-width: 0; flex-direction: column; gap: 2px; }
+.dash-chip-text b { overflow: hidden; color: #39444b; font-size: 11px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.dash-chip-text small { overflow: hidden; color: #7b868c; font-size: 10px; font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
+.dash-chip-text small.on { color: #946a1c; font-weight: 700; }
+.dash-chip-btn { display: grid; width: 20px; height: 20px; flex: 0 0 20px; place-items: center; border: 1px solid #d9dfe2; border-radius: 50%; background: #fff; color: #6c777e; font-size: 11px; font-weight: 700; line-height: 1; }
+.dash-chip-btn:hover { background: #eef1f2; }
+.dash-chip-btn.remove { border-color: #ecd3d3; color: #a65b5b; font-size: 14px; }
+.dash-chip-helper { cursor: grab; padding: 8px 8px 8px 9px; gap: 9px; }
+.dash-chip-helper:active { cursor: grabbing; }
+.dash-chip-helper .dash-chip-text { flex: 1; }
+
+/* Tuiles ouvriers / labo */
+.dash-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 8px; }
+.dash-tile { display: flex; min-height: 118px; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border: 1px solid #dfe3e5; border-radius: 12px; background: #fff; padding: 10px 8px; text-align: center; cursor: pointer; }
+.dash-tile:hover { border-color: #c3ccd0; background: #fafbfb; }
+.dash-tile:focus-visible { outline: 2px solid #718096; outline-offset: 2px; }
+.dash-tile-img { width: 42px; height: 42px; margin-bottom: 3px; object-fit: contain; }
+.dash-tile strong { max-width: 100%; color: #343b41; font-size: 12px; font-weight: 750; }
+.dash-tile small { color: #8a949a; font-size: 10px; }
+.dash-tile .dash-tile-time { color: #946a1c; font-size: 11px; font-weight: 750; font-variant-numeric: tabular-nums; }
+.dash-tile.free strong { color: #6c777e; font-weight: 650; }
+.dash-tile.free .dash-tile-img { opacity: .75; }
+
+@media (max-width: 700px) {
+    .dash-content { gap: 18px; padding: 12px; }
+    .dash-profile { padding: 10px 11px; }
+    .dash-profile-side { justify-content: flex-start; width: 100%; }
+    .dash-profile-war .profile-war-note { text-align: left; }
+    .dash-boosts { grid-template-columns: 1fr; gap: 6px; }
+    .dash-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+    .dash-tile { min-height: 104px; padding: 8px 4px; }
+    .dash-tile-img { width: 36px; height: 36px; }
+}
+@media (max-width: 380px) {
+    .dash-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
