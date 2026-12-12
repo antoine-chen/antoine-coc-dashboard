@@ -17,7 +17,8 @@ const BUILDING_DATA_IDS: Record<string, string> = {
     '1000079': 'Multi Gear Tower', '1000084': 'Multi-Archer Tower', '1000085': 'Ricochet Cannon', '1000086': 'Revenge Tower', '1000089': 'Firespitter', '1000093': 'Helper Hut', '1000097': 'Crafting Station', '1000102': 'Super Wizard Tower', '1000106': 'Squad Barracks', '1000107': 'Spiky Tower', '1000108': 'Firecracker Tower',
     '12000000': 'Bomb', '12000001': 'Spring Trap', '12000002': 'Giant Bomb', '12000005': 'Air Bomb', '12000006': 'Seeking Air Mine', '12000008': 'Skeleton Trap', '12000016': 'Tornado Trap', '12000020': 'Giga Bomb',
 }
-const KNOWN_BUILDINGS = new Set([...Object.values(BUILDING_DATA_IDS), 'Squad Barracks', 'Spirit Launcher', 'Multi Gear Tower', 'Multi-Gear Tower', 'Multi-Archer Tower', 'Ricochet Cannon', 'Firespitter', 'Crafting Station', 'Builder Hut', "Builder's Hut", 'Helper Hut', 'Firecracker Tower', 'Revenge Tower', 'Super Wizard Tower', 'Spiky Tower', 'Inferno Artillery', 'Bomb', 'Giant Bomb', 'Air Bomb', 'Seeking Air Mine', 'Spring Trap', 'Skeleton Trap', 'Tornado Trap', 'Giga Bomb', ...UPGRADE_CATALOG.filter(item => item.category === 'building').map(item => item.name)].map(fold))
+const GUARDIAN_DATA_IDS: Record<string, string> = { '107000000': 'Longshot', '107000001': 'Smasher', '107000008': 'Logger' }
+const KNOWN_BUILDINGS = new Set([...Object.values(BUILDING_DATA_IDS), ...Object.values(GUARDIAN_DATA_IDS), 'Squad Barracks', 'Spirit Launcher', 'Multi Gear Tower', 'Multi-Gear Tower', 'Multi-Archer Tower', 'Ricochet Cannon', 'Firespitter', 'Crafting Station', 'Builder Hut', "Builder's Hut", 'Helper Hut', 'Firecracker Tower', 'Revenge Tower', 'Super Wizard Tower', 'Spiky Tower', 'Inferno Artillery', 'Bomb', 'Giant Bomb', 'Air Bomb', 'Seeking Air Mine', 'Spring Trap', 'Skeleton Trap', 'Tornado Trap', 'Giga Bomb', ...UPGRADE_CATALOG.filter(item => item.category === 'building').map(item => item.name)].map(fold))
 
 function fold(value: string) { return value.toLocaleLowerCase('fr').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '') }
 
@@ -52,7 +53,7 @@ export function extractBuildingLevels(value: unknown): PlayerItemLevel[] {
         const record = node as Record<string, unknown>
         // Dans l'export officiel, l'identifiant est `data` (numérique) et le niveau `lvl`.
         const rawId = record.dataId ?? record.buildingDataId ?? record.id ?? (typeof record.data === 'number' || (typeof record.data === 'string' && /^\d+$/.test(record.data)) ? record.data : undefined)
-        const mappedName = rawId !== undefined && rawId !== null ? BUILDING_DATA_IDS[String(rawId)] : undefined
+        const mappedName = rawId !== undefined && rawId !== null ? (BUILDING_DATA_IDS[String(rawId)] ?? GUARDIAN_DATA_IDS[String(rawId)]) : undefined
         const rawName = mappedName ?? (typeof record.name === 'string' ? record.name
             : typeof record.buildingName === 'string' ? record.buildingName
                 : typeof record.data === 'string' ? record.data

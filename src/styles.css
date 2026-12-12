@@ -1308,3 +1308,33 @@ button:disabled { opacity: .6; cursor: wait; }
 .upgrade-catalog-list .not-found-option { color:#879196; border-top-color:#dce2e4 !important; background:transparent; }
 .upgrade-catalog-list .not-found-option:hover { background:#e9eeee; }
 @media(max-width:560px) { .catalog-option-meta { min-width:58px; } .catalog-option-cost { font-size:10px; } .catalog-option-cost img { width:14px; height:14px; } }
+
+
+/* Catalogue rows: compact resource icons and a strict right-aligned metadata column. */
+.upgrade-catalog-list .catalog-option-meta {
+    margin-left: auto;
+    min-width: 82px;
+    align-items: flex-end;
+    justify-content: center;
+    text-align: right;
+}
+.upgrade-catalog-list .catalog-option-time,
+.upgrade-catalog-list .catalog-option-cost {
+    width: 100%;
+    justify-content: flex-end;
+    text-align: right;
+}
+.upgrade-catalog-list .catalog-option-cost img {
+    width: 12px;
+    height: 12px;
+    flex: 0 0 12px;
+    object-fit: contain;
+}
+@media (max-width: 560px) {
+    .upgrade-catalog-list .catalog-option-meta { min-width: 72px; }
+    .upgrade-catalog-list .catalog-option-cost img {
+        width: 11px;
+        height: 11px;
+        flex-basis: 11px;
+    }
+}

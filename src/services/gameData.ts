@@ -1,4 +1,4 @@
-export type GameDataKind = 'troops' | 'spells' | 'heroes' | 'buildings' | 'traps' | 'squads'
+export type GameDataKind = 'troops' | 'spells' | 'heroes' | 'buildings' | 'traps' | 'squads' | 'guardians'
 export interface GameDataCost {
     amount?: number | string | null
     resource?: string

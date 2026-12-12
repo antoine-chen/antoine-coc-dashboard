@@ -1,7 +1,7 @@
 interface VercelRequest { query: { type?: string } }
 interface VercelResponse { status(code: number): VercelResponse; json(body: unknown): void; setHeader(name: string, value: string): void }
 
-const ALLOWED = new Set(['troops', 'spells', 'heroes', 'buildings', 'traps', 'squads'])
+const ALLOWED = new Set(['troops', 'spells', 'heroes', 'buildings', 'traps', 'squads', 'guardians'])
 
 /** Proxy en lecture seule vers les données statiques du jeu. Aucun TAG ni secret joueur n'est transmis. */
 export default async function handler(req: VercelRequest, res: VercelResponse) {
