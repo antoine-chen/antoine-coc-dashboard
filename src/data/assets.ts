@@ -9,8 +9,7 @@ type AssetCategory = 'building' | 'hero' | 'troop' | 'spell' | 'siege' | 'brigad
 const aliases: Record<string, string> = {
   // Troupes
   barbare:'barbarian', archere:'archer', geant:'giant', gobelin:'goblin', sapeur:'wall_breaker', ballon:'balloon', sorcier:'wizard', guerisseuse:'healer', dragon:'dragon', pekka:'pekka', bebe_dragon:'baby_dragon', mineur:'miner', electro_dragon:'electro_dragon', yeti:'yeti', chevaucheur_de_cochon:'hog_rider', valkyrie:'valkyrie', golem:'golem', sorciere:'witch', molosse_de_lave:'lava_hound', gargouille:'minion', chasseur_de_tetes:'headhunter', chasseuse_de_tete:'headhunter', bouliste:'bowler', golem_de_glace:'ice_golem', electro_titanide:'electro_titan', apprenti_gardien:'apprentice_warden', lancier:'root_rider', chevaucheur_de_dragon:'dragon_rider', druide:'druid', lanceur:'thrower', cyclope:'thrower', golem_meteorique:'meteor_golem', sorciere_des_ruines:'ruin_witch', fourgon_celeste:'sky_wagon', rubble_riser:'rubble_riser', fournaise:'furnace',
-  // Héros et gardiens
-  artilleuse:'longshot', destructeur:'smasher', bucheur:'logger',
+  // Héros
   roi_des_barbares:'barbarian_king', reine_des_archers:'archer_queen', gardien_eternel:'grand_warden', championne_royale:'royal_champion', prince_gargouille:'minion_prince', duc_draconique:'dragon_duke',
   // Sorts : les variantes *_spell servent de repli pour les nouvelles icônes.
   sort_de_foudre:'lightning', guerison:'healing', rage:'rage', saut:'jump', gel:'freeze', clone:'clone', invisibilite:'invisibility', rappel:'recall', poison:'poison', seisme:'earthquake', precipitation:'haste', hate:'haste', sort_de_hate:'haste', sort_de_precipitation:'haste', squelettes:'skeleton', sort_squelettique:'skeleton', chauve_souris:'bat', surcroissance:'overgrowth', floraison:'overgrowth', sort_de_floraison:'overgrowth', bucher:'overgrowth', resurrection:'revive', totem:'totem', sort_de_totem:'totem', bloom:'overgrowth', bloom_spell:'overgrowth', blooming_spell:'overgrowth', bloc_de_glace_squelettique:'ice_block', sort_heroique:'heroic_spell', bloc_de_glace:'ice_block', sort_bloc_de_glace:'ice_block',
@@ -21,7 +20,7 @@ const aliases: Record<string, string> = {
   // Engins de siège
   demolisseur:'wall_wrecker', dirigeable_de_combat:'battle_blimp', broyeur_de_pierres:'stone_slammer', casernes_de_siege:'siege_barracks', lance_buches:'log_launcher', catapulte_d_esprits:'flame_flinger', catapulte_desprits:'flame_flinger', foreuse_de_combat:'battle_drill', lance_troupes:'troop_launcher',
   // Brigades (squads) : ce sont des icônes d'unités, pas des bâtiments.
-  brigade_barbares_et_archeres:'barch_squad', brigade_geants_et_sorciers:'giant_wizard_squad', brigade_sapeurs:'wall_breaker_squad', brigade_gargouilles:'minion_squad', brigade_ballons:'balloon_squad', brigade_golems_et_sorcieres:'golem_witch_squad', brigade_chevaucheurs_de_cochon:'hog_rider_squad', brigade_mineurs:'miner_squad', brigade_guerisseuses:'healer_squad', brigade_pekka_titanide:'pekka_titan_squad', brigade_p_e_k_k_a_titanide:'pekka_titan_squad', brigade_pekka_titan:'pekka_titan_squad', brigade_dragons:'dragon_squad', brigade_bebes_dragons:'baby_dragon_squad',
+  brigade_barbares_et_archeres:'barch_squad', brigade_geants_et_sorciers:'giant_wizard_squad', brigade_sapeurs:'wall_breaker_squad', brigade_gargouilles:'minion_squad', brigade_ballons:'balloon_squad', brigade_golems_et_sorcieres:'golem_witch_squad', brigade_chevaucheurs_de_cochon:'hog_rider_squad', brigade_mineurs:'miner_squad', brigade_guerisseuses:'healer_squad', brigade_pekka_titanide:'pekka_titan_squad', brigade_pekka_titan:'pekka_titan_squad', brigade_dragons:'dragon_squad', brigade_bebes_dragons:'baby_dragon_squad',
 }
 function slug(value: string) {
   const key = value.toLocaleLowerCase('fr').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/œ/g, 'oe').replace(/æ/g, 'ae').replace(/[.’']/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '')
@@ -43,32 +42,22 @@ export function upgradeImageCandidates(name: string, category: AssetCategory): s
   let candidates: string[]
 
   if (category === 'spell') {
-    const spellKey = key.endsWith('_spell') ? key.slice(0, -6) : key
-    candidates = [...new Set([spellKey, `${spellKey}_spell`, key])].flatMap(name => [
-      `${CDN}/spells/${name}.webp`, `${CDN}/spells/${name}.png`,
-      `${CDN}/spells/${name}/icon.webp`, `${CDN}/spells/${name}/level_1.webp`,
-    ])
+    candidates = key === 'overgrowth'
+        ? [`${CDN}/spells/overgrowth_spell.webp`, `${CDN}/spells/overgrowth.webp`, `${CDN}/spells/overgrowth/icon.webp`]
+        : [`${CDN}/spells/${key}.webp`, `${CDN}/spells/${key}_spell.webp`, `${CDN}/spells/${key}/icon.webp`]
   } else if (category === 'hero') {
     candidates = [`${CDN}/heroes/${key}/icon.webp`, `${CDN}/heroes/${key}.webp`]
   } else if (category === 'brigade') {
-    // Illustrations complètes des brigades, jamais un assemblage d'icônes de troupes.
-    // Les deux premières URL ont été ouvertes et vérifiées sur les fiches squads.
-    const squadArtwork: Record<string, string> = {
-      barch_squad: 'barch',
-      giant_wizard_squad: 'giant-wizard',
-      wall_breaker_squad: 'wall-breaker',
-      minion_squad: 'minion',
-      balloon_squad: 'balloon',
-      golem_witch_squad: 'golem-witch',
-      hog_rider_squad: 'hog-rider',
-      miner_squad: 'miner',
-      healer_squad: 'healer',
-      pekka_titan_squad: 'pekka-titan',
-      dragon_squad: 'dragon',
-      baby_dragon_squad: 'baby-dragon',
+    const representative: Record<string, string[]> = {
+      pekka_titan_squad: ['pekka', 'electro_titan'],
+      dragon_squad: ['dragon'],
+      baby_dragon_squad: ['baby_dragon'],
     }
-    const artwork = squadArtwork[key]
-    candidates = artwork ? [`https://cocwiki.com/images/game/squads/${artwork}.webp`] : []
+    candidates = [
+      `${CDN}/squads/${key}/icon.webp`, `${CDN}/squads/${key}.webp`,
+      `${CDN}/troops/${key}/icon.webp`, `${CDN}/troops/${key}.webp`,
+      ...(representative[key] ?? []).flatMap(unit => [`${CDN}/troops/${unit}/icon.webp`, `${CDN}/troops/${unit}.webp`]),
+    ]
   } else if (category === 'troop' || category === 'siege') {
     candidates = [`${CDN}/troops/${key}/icon.webp`, `${CDN}/troops/${key}.webp`]
   } else if (trapNames.has(name)) {
@@ -88,11 +77,11 @@ export function upgradeImageCandidates(name: string, category: AssetCategory): s
       multi_gear_tower: ['multi-gear_tower', 'multi_gear_tower'],
     }
     const variants = specialSlugs[key] ?? [key]
-    candidates = [...(key === 'builder_hut' ? [`${CDN}/buildings/home-village/builder_hut/level_1.webp`, `${CDN}/buildings/home-village/builder_hut/icon.webp`, `${CDN}/buildings/builder_hut.webp`] : []), ...variants.flatMap(slugName => [
+    candidates = variants.flatMap(slugName => [
       `${CDN}/buildings/home-village/${slugName}/level_1.webp`,
       `${CDN}/buildings/home-village/${slugName}/icon.webp`,
       `${CDN}/buildings/${slugName}/icon.webp`, `${CDN}/buildings/${slugName}.webp`,
-    ])]
+    ])
   }
   return [...new Set(candidates)]
 }
