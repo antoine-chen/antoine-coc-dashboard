@@ -7,35 +7,21 @@ type Props = { expectedTag: string; onImport: (levels: PlayerItemLevel[]) => voi
 
 const BUILDING_DATA_IDS: Record<string, string> = {
     '1000000': 'Army Camp', '1000001': 'Town Hall', '1000002': 'Elixir Collector', '1000003': 'Elixir Storage',
-    '1000004': 'Gold Mine', '1000005': 'Gold Storage', '1000006': 'Barracks', '1000008': 'Cannon',
-    '1000009': 'Archer Tower', '1000011': 'Wizard Tower', '1000012': 'Air Defense', '1000013': 'Mortar',
-    '1000014': 'Clan Castle', '1000015': "Builder's Hut", '1000019': 'Hidden Tesla', '1000020': 'Spell Factory', '1000021': 'X-Bow',
-    '1000023': 'Dark Elixir Drill', '1000024': 'Dark Elixir Storage', '1000026': 'Dark Barracks',
-    '1000027': 'Inferno Tower', '1000028': 'Air Sweeper', '1000029': 'Dark Spell Factory',
-    '1000031': 'Eagle Artillery', '1000032': 'Bomb Tower', '1000059': 'Workshop', '1000067': 'Scattershot',
-    '1000068': 'Pet House', '1000070': 'Blacksmith', '1000071': 'Hero Hall', '1000072': 'Spell Tower', '1000077': 'Monolith',
-    '1000079': 'Multi Gear Tower', '1000084': 'Multi-Archer Tower', '1000085': 'Ricochet Cannon', '1000089': 'Firespitter', '1000097': 'Crafting Station',
-    '12000000': 'Bomb', '12000001': 'Spring Trap', '12000002': 'Giant Bomb', '12000005': 'Air Bomb', '12000006': 'Seeking Air Mine', '12000008': 'Skeleton Trap', '12000016': 'Tornado Trap', '12000020': 'Giga Bomb',
+    '1000004': 'Gold Mine', '1000005': 'Gold Storage', '1000006': 'Barracks', '1000007': 'Dark Barracks',
+    '1000008': 'Cannon', '1000009': 'Archer Tower', '1000010': 'Wall', '1000011': 'Wizard Tower',
+    '1000012': 'Air Defense', '1000013': 'Mortar', '1000014': 'Clan Castle', '1000015': "Builder's Hut",
+    '1000019': 'Hidden Tesla', '1000020': 'Spell Factory', '1000021': 'X-Bow', '1000023': 'Dark Elixir Drill',
+    '1000024': 'Dark Elixir Storage', '1000026': 'Dark Barracks', '1000027': 'Inferno Tower', '1000028': 'Air Sweeper',
+    '1000029': 'Dark Spell Factory', '1000031': 'Eagle Artillery', '1000032': 'Bomb Tower', '1000059': 'Workshop',
+    '1000064': 'Goblin Builder Hut', '1000068': 'Pet House', '1000070': 'Blacksmith', '1000071': 'Hero Hall',
+    '1000072': 'Spell Tower', '1000077': 'Monolith', '1000079': 'Multi Gear Tower', '1000084': 'Multi-Archer Tower',
+    '1000085': 'Ricochet Cannon', '1000089': 'Firespitter', '1000093': 'Revenge Tower', '1000097': 'Crafting Station',
+    '1000102': 'Super Wizard Tower', '1000105': 'Firecracker Tower', '1000106': 'Inferno Artillery',
+    '1000107': 'Spiky Tower', '1000108': 'Spirit Launcher',
+    '12000000': 'Bomb', '12000001': 'Spring Trap', '12000002': 'Giant Bomb', '12000005': 'Air Bomb',
+    '12000006': 'Seeking Air Mine', '12000008': 'Skeleton Trap', '12000016': 'Tornado Trap', '12000020': 'Giga Bomb',
 }
-const ENGLISH_BUILDING_NAMES: Record<string, string> = {
-    'Cannon': 'Canon', 'Archer Tower': 'Tour d’archers', 'Wizard Tower': 'Tour de sorciers', 'Air Defense': 'Défense antiaérienne',
-    'Mortar': 'Mortier', 'Clan Castle': 'Château de clan', 'Builder Hut': 'Cabane d’ouvrier', "Builder's Hut": 'Cabane d’ouvrier',
-    'Hidden Tesla': 'Tesla camouflée', 'Spell Factory': 'Usine de sorts', 'X-Bow': 'Arc-X', 'Dark Elixir Drill': 'Foreuse d’élixir noir',
-    'Dark Elixir Storage': 'Réserve d’élixir noir', 'Dark Barracks': 'Caserne noire', 'Inferno Tower': 'Tour de l’enfer',
-    'Air Sweeper': 'Propulseur d’air', 'Eagle Artillery': 'Aigle artilleur', 'Bomb Tower': 'Tour à bombes',
-    'Workshop': 'Atelier', 'Scattershot': 'Catapulte erratique', 'Pet House': 'Maison des animaux', 'Blacksmith': 'Forge',
-    'Hero Hall': 'Bâtiment de héros', 'Spell Tower': 'Tour runique', 'Monolith': 'Monolithe', 'Multi Gear Tower': 'Tour multi-équipée',
-    'Multi-Gear Tower': 'Tour multi-équipée', 'Multi-Archer Tower': 'Tour multi-archères', 'Ricochet Cannon': 'Canon à ricochet',
-    'Firespitter': 'Cracheur de feu', 'Crafting Station': 'Établi de défenses', 'Firecracker Tower': 'Tour artificière',
-    'Revenge Tower': 'Tour vengeuse', 'Super Wizard Tower': 'Tour de super sorciers', 'Spiky Tower': 'Tour à piques',
-    'Inferno Artillery': 'Artillerie infernale', 'Army Camp': 'Camp militaire', 'Town Hall': 'Hôtel de ville',
-    'Elixir Collector': 'Extracteur d’élixir', 'Elixir Storage': 'Réserve d’élixir', 'Gold Mine': 'Mine d’or',
-    'Gold Storage': 'Réserve d’or', 'Barracks': 'Caserne', 'Dark Spell Factory': 'Usine de sorts noirs',
-    'Giant Bomb': 'Bombe géante', 'Air Bomb': 'Bombe aérienne', 'Seeking Air Mine': 'Mine chercheuse',
-    'Spring Trap': 'Piège à ressort', 'Skeleton Trap': 'Piège squelettique', 'Tornado Trap': 'Piège tornade',
-    'Giga Bomb': 'Bombe giga', 'Bomb': 'Bombe', 'Squad Barracks': 'Caserne des brigades', 'Spirit Launcher': 'Lance-troupes',
-}
-const KNOWN_BUILDINGS = new Set([...Object.values(BUILDING_DATA_IDS), ...Object.values(ENGLISH_BUILDING_NAMES), 'Multi Gear Tower', 'Multi-Gear Tower', 'Multi-Archer Tower', 'Ricochet Cannon', 'Firespitter', 'Crafting Station', 'Builder Hut', "Builder's Hut", 'Firecracker Tower', 'Revenge Tower', 'Super Wizard Tower', 'Spiky Tower', 'Inferno Artillery', 'Bomb', 'Giant Bomb', 'Air Bomb', 'Seeking Air Mine', 'Spring Trap', 'Skeleton Trap', 'Tornado Trap', 'Giga Bomb', ...UPGRADE_CATALOG.filter(item => item.category === 'building').map(item => item.name)].map(fold))
+const KNOWN_BUILDINGS = new Set([...Object.values(BUILDING_DATA_IDS), 'Squad Barracks', 'Spirit Launcher', 'Multi Gear Tower', 'Multi-Gear Tower', 'Multi-Archer Tower', 'Ricochet Cannon', 'Firespitter', 'Crafting Station', 'Builder Hut', "Builder's Hut", 'Firecracker Tower', 'Revenge Tower', 'Super Wizard Tower', 'Spiky Tower', 'Inferno Artillery', 'Bomb', 'Giant Bomb', 'Air Bomb', 'Seeking Air Mine', 'Spring Trap', 'Skeleton Trap', 'Tornado Trap', 'Giga Bomb', ...UPGRADE_CATALOG.filter(item => item.category === 'building').map(item => item.name)].map(fold))
 
 function fold(value: string) { return value.toLocaleLowerCase('fr').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '') }
 
@@ -62,28 +48,36 @@ export function extractPlayerTag(value: unknown): string | null {
 }
 
 export function extractBuildingLevels(value: unknown): PlayerItemLevel[] {
-    const found: PlayerItemLevel[] = []
-    const visit = (node: unknown) => {
-        if (Array.isArray(node)) { node.forEach(visit); return }
-        if (!node || typeof node !== 'object') return
-        const record = node as Record<string, unknown>
-        const rawId = record.dataId ?? record.buildingDataId ?? record.id
-        const mappedName = rawId !== undefined && rawId !== null ? BUILDING_DATA_IDS[String(rawId)] : undefined
-        const sourceName = mappedName ?? (typeof record.name === 'string' ? record.name
-            : typeof record.buildingName === 'string' ? record.buildingName
-                : typeof record.data === 'string' ? record.data
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return []
+    const root = value as Record<string, unknown>
+    const found = new Map<string, PlayerItemLevel>()
+
+    // L'export officiel utilise { data: <identifiant numérique>, lvl: <niveau> }.
+    // On lit uniquement les collections de bâtiments et de pièges du village principal.
+    for (const collectionName of ['buildings', 'traps']) {
+        const collection = root[collectionName]
+        if (!Array.isArray(collection)) continue
+        for (const entry of collection) {
+            if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue
+            const record = entry as Record<string, unknown>
+            const rawId = record.dataId ?? record.buildingDataId ?? record.data ?? record.id
+            const mappedName = rawId !== undefined && rawId !== null ? BUILDING_DATA_IDS[String(rawId)] : undefined
+            const rawName = mappedName ?? (typeof record.name === 'string' ? record.name
+                : typeof record.buildingName === 'string' ? record.buildingName
                     : typeof record.building === 'string' ? record.building : undefined)
-        const rawName = sourceName ? (ENGLISH_BUILDING_NAMES[sourceName] ?? sourceName) : undefined
-        const rawLevel = record.level ?? record.buildingLevel ?? record.lvl ?? record.currentLevel
-        const level = typeof rawLevel === 'number' ? rawLevel
-            : typeof rawLevel === 'string' && /^\d+$/.test(rawLevel.trim()) ? Number(rawLevel) : null
-        if (rawName && level !== null && Number.isInteger(level) && level > 0 && (mappedName || KNOWN_BUILDINGS.has(fold(rawName)))) {
-            found.push({ name: rawName, level })
+            const rawLevel = record.level ?? record.buildingLevel ?? record.lvl ?? record.currentLevel
+            const level = typeof rawLevel === 'number' ? rawLevel : Number(rawLevel)
+            if (!rawName || !Number.isFinite(level) || level <= 0) continue
+            if (!KNOWN_BUILDINGS.has(fold(rawName))) continue
+
+            const key = fold(rawName)
+            const previous = found.get(key)
+            // Plusieurs exemplaires d'un même bâtiment peuvent avoir des niveaux différents.
+            // Le formulaire utilise le niveau le plus élevé disponible comme niveau de référence.
+            if (!previous || level > previous.level) found.set(key, { name: rawName, level })
         }
-        Object.values(record).forEach(visit)
     }
-    visit(value)
-    return [...new Map(found.map(item => [fold(item.name), item])).values()]
+    return [...found.values()]
 }
 
 export function VillageImport({ expectedTag, onImport }: Props) {
@@ -99,7 +93,7 @@ export function VillageImport({ expectedTag, onImport }: Props) {
             const levels = extractBuildingLevels(parsed)
             if (!levels.length) throw new Error('Aucun niveau de bâtiment reconnu. Vérifie que tu as copié l’export JSON du village depuis le jeu.')
             onImport(levels)
-            setMessage(`Import réussi : ${levels.length} niveaux de bâtiments reconnus pour #${jsonTag}. Tu peux maintenant sélectionner un bâtiment pour récupérer son niveau et sa durée.`)
+            setMessage(`${levels.length} niveaux de bâtiments importés pour #${jsonTag}. Les niveaux ont été lus depuis les collections buildings et traps. Les timers existants sont conservés.`)
         } catch (error) {
             setMessage(error instanceof Error ? error.message : 'JSON invalide.')
         }
@@ -113,7 +107,7 @@ export function VillageImport({ expectedTag, onImport }: Props) {
     return <section className="village-import-field">
         <label className="field"><span>Importer les niveaux du village (export JSON)</span><textarea rows={3} value={raw} onChange={event => setRaw(event.target.value)} placeholder="Colle ici le JSON copié dans Clash of Clans…" /></label>
         <div className="village-import-actions"><button className="btn btn-small" type="button" disabled={!raw.trim()} onClick={() => apply(raw)}>Importer le JSON</button><label className="btn btn-small village-file-button">Choisir un fichier JSON<input type="file" accept=".json,application/json" onChange={onFile}/></label></div>
-        {message && <p className={`village-import-status ${message.startsWith('Import réussi') ? 'success' : 'error'}`} role="status">{message}</p>}
-        <p className="helper-text">Dans le jeu : Paramètres → Plus de paramètres → Exporter les données du village. Le JSON est lu uniquement dans ton navigateur. Le TAG doit être présent et correspondre exactement au compte sélectionné ; sinon l’import est bloqué. Un nouvel import actualise les niveaux sans toucher aux améliorations ni aux timers en cours.</p>
+        {message && <p className="helper-text" role="status">{message}</p>}
+        <p className="helper-text">Dans le jeu : Paramètres → Plus de paramètres → Exporter les données du village. Le JSON est lu dans ton navigateur et n’est pas envoyé à un service externe. Le TAG doit être présent et correspondre exactement au compte sélectionné ; sinon l’import est bloqué.</p>
     </section>
 }
