@@ -178,6 +178,26 @@ export function DashboardPage({ accounts, onChange, onAdd }: { accounts: Account
   })
  }, [clock])
  const saveUpgrade = (id: string, slot: number | null, upgrade: Upgrade) => update(id, account => ({ ...account, workers: slot === null ? account.workers : account.workers.map((item, index) => index === slot ? upgrade : item), laboratory: slot === null ? upgrade : account.laboratory }))
+ const completeUpgrade = (id: string, slot: number | null) => update(id, account => {
+  const upgrade = slot === null ? account.laboratory : account.workers[slot]
+  if (!upgrade) return account
+  const levelField = upgrade.category === 'building' ? 'buildingLevels' : upgrade.category === 'hero' ? 'heroes' : upgrade.category === 'troop' ? 'troops' : upgrade.category === 'spell' ? 'spells' : 'squads'
+  const currentLevels = account.profile[levelField] ?? []
+  const index = currentLevels.findIndex(item => item.name.localeCompare(upgrade.name, 'fr', { sensitivity: 'base' }) === 0)
+  const currentLevel = currentLevels[index]?.level
+  const nextLevel = upgrade.levelTo ?? (upgrade.levelFrom !== undefined ? upgrade.levelFrom + 1 : currentLevel !== undefined ? currentLevel + 1 : undefined)
+  const updatedLevels = nextLevel === undefined ? currentLevels : (() => {
+   if (index < 0) return [...currentLevels, { name: upgrade.name, level: nextLevel }]
+   return currentLevels.map((item, itemIndex) => itemIndex === index ? { ...item, level: nextLevel } : item)
+  })()
+  return {
+   ...account,
+   profile: { ...account.profile, [levelField]: updatedLevels },
+   workers: slot === null ? account.workers : account.workers.map((item, index) => index === slot ? null : item),
+   laboratory: slot === null ? null : account.laboratory,
+   ...(slot === null ? { labAssistantAssignment: null, labHelperReadyAt: undefined } : account.apprenticeAssignment?.slot === slot ? { apprenticeAssignment: null, builderHelperReadyAt: undefined } : {})
+  }
+ })
  const moveWorkerUpgrade = (id: string, from: number, to: number) => { if (from === to) return; update(id, account => { const workers = [...account.workers]; const source = workers[from]; if (!source) return account; workers[from] = workers[to] ?? null; workers[to] = source; const assignment = account.apprenticeAssignment; const apprenticeAssignment = assignment ? { ...assignment, slot: assignment.slot === from ? to : assignment.slot === to ? from : assignment.slot } : assignment; return { ...account, workers, apprenticeAssignment } }); setEditing(null) }
  const removeUpgrade = (id: string, slot: number | null, confirm = true) => { if (confirm && !window.confirm('Annuler cette amélioration ? Cette action est définitive.')) return; update(id, account => ({ ...account, workers: slot === null ? account.workers : account.workers.map((item, index) => index === slot ? null : item), laboratory: slot === null ? null : account.laboratory, ...(slot === null ? { labAssistantAssignment: null, labHelperReadyAt: undefined } : account.apprenticeAssignment?.slot === slot ? { apprenticeAssignment: null, builderHelperReadyAt: undefined } : {}) })) }
  // Les boosts du même type s'accumulent en file : le suivant démarre à la fin du précédent.
@@ -313,7 +333,7 @@ export function DashboardPage({ accounts, onChange, onAdd }: { accounts: Account
       </div>
       {assignment && <div className="upgrade-helper-assignment"><img src={isLab ? '/images/boosts/lab-helper.webp' : '/images/boosts/builder-helper.webp'} alt=""/><span><strong>{isLab ? 'Apprenti labo' : 'Apprenti ouvrier'}</strong><small>Niveau {helperLevel} · {getAssistantTimer(assignment, isLab ? account.labHelperReadyAt : account.builderHelperReadyAt, clock)}</small></span><button className="btn-danger btn-small" onClick={cancelHelper}>Retirer</button></div>}
       <div className="upgrade-active-actions">
-       <button className="btn-primary" onClick={() => { removeUpgrade(account.id, slot, false); setEditing(null) }}><Check size={15}/> Terminer</button>
+       <button className="btn-primary" onClick={() => { completeUpgrade(account.id, slot); setEditing(null) }}><Check size={15}/> Terminer</button>
        <button className="btn-danger" onClick={() => { removeUpgrade(account.id, slot, false); setEditing(null) }}><Trash2 size={15}/> Annuler l’amélioration</button>
        <button className="btn" onClick={() => setUpgradeEditOpen(value => !value)}><Pencil size={14}/>{upgradeEditOpen ? 'Fermer la modification' : 'Modifier'}</button>
       </div>

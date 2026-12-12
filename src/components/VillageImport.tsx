@@ -77,11 +77,11 @@ export function VillageImport({ expectedTag, onImport }: Props) {
             const jsonTag = extractPlayerTag(parsed)
             const normalizedExpected = expectedTag.trim().replace(/^#/, '').replace(/\s+/g, '').toUpperCase()
             if (jsonTag && jsonTag !== normalizedExpected) throw new Error(`Ce JSON appartient au joueur #${jsonTag}, pas au compte #${normalizedExpected}. Aucun changement effectué.`)
-            if (!jsonTag && !window.confirm('Le JSON ne contient pas de TAG de joueur identifiable. Vérifie que tu as bien exporté le village du compte actuellement ouvert. Continuer quand même ?')) return
+            if (!jsonTag) throw new Error('TAG du joueur introuvable dans ce JSON. Import bloqué pour éviter de modifier le mauvais village.')
             const levels = extractBuildingLevels(parsed)
             if (!levels.length) throw new Error('Aucun niveau de bâtiment reconnu. Vérifie que tu as copié l’export JSON du village depuis le jeu.')
             onImport(levels)
-            setMessage(`${levels.length} niveaux de bâtiments importés${jsonTag ? ` pour #${jsonTag}` : ''}. Les ouvriers et le laboratoire restent gérés par le dashboard.`)
+            setMessage(`${levels.length} niveaux de bâtiments importés pour #${jsonTag}. Les ouvriers et le laboratoire restent gérés par le dashboard.`)
         } catch (error) {
             setMessage(error instanceof Error ? error.message : 'JSON invalide.')
         }
@@ -96,6 +96,6 @@ export function VillageImport({ expectedTag, onImport }: Props) {
         <label className="field"><span>Importer les niveaux du village (export JSON)</span><textarea rows={3} value={raw} onChange={event => setRaw(event.target.value)} placeholder="Colle ici le JSON copié dans Clash of Clans…" /></label>
         <div className="village-import-actions"><button className="btn btn-small" type="button" disabled={!raw.trim()} onClick={() => apply(raw)}>Importer le JSON</button><label className="btn btn-small village-file-button">Choisir un fichier JSON<input type="file" accept=".json,application/json" onChange={onFile}/></label></div>
         {message && <p className="helper-text" role="status">{message}</p>}
-        <p className="helper-text">Dans le jeu : Paramètres → Plus de paramètres → Exporter les données du village. Le JSON est lu dans ton navigateur et n’est pas envoyé à un service externe. Si le TAG est présent dans le fichier, il est vérifié avant import.</p>
+        <p className="helper-text">Dans le jeu : Paramètres → Plus de paramètres → Exporter les données du village. Le JSON est lu dans ton navigateur et n’est pas envoyé à un service externe. Le TAG doit être présent et correspondre exactement au compte sélectionné ; sinon l’import est bloqué.</p>
     </section>
 }
