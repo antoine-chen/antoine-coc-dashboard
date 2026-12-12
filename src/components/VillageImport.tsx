@@ -14,10 +14,10 @@ const BUILDING_DATA_IDS: Record<string, string> = {
     '1000027': 'Inferno Tower', '1000028': 'Air Sweeper', '1000029': 'Dark Spell Factory',
     '1000031': 'Eagle Artillery', '1000032': 'Bomb Tower', '1000059': 'Workshop', '1000067': 'Scattershot',
     '1000068': 'Pet House', '1000070': 'Blacksmith', '1000071': 'Hero Hall', '1000072': 'Spell Tower', '1000077': 'Monolith',
-    '1000079': 'Multi Gear Tower', '1000084': 'Multi-Archer Tower', '1000085': 'Ricochet Cannon', '1000086': 'Revenge Tower', '1000089': 'Firespitter', '1000097': 'Crafting Station', '1000102': 'Super Wizard Tower', '1000106': 'Squad Barracks', '1000107': 'Spiky Tower', '1000108': 'Firecracker Tower',
+    '1000079': 'Multi Gear Tower', '1000084': 'Multi-Archer Tower', '1000085': 'Ricochet Cannon', '1000086': 'Revenge Tower', '1000089': 'Firespitter', '1000093': 'Helper Hut', '1000097': 'Crafting Station', '1000102': 'Super Wizard Tower', '1000106': 'Squad Barracks', '1000107': 'Spiky Tower', '1000108': 'Firecracker Tower',
     '12000000': 'Bomb', '12000001': 'Spring Trap', '12000002': 'Giant Bomb', '12000005': 'Air Bomb', '12000006': 'Seeking Air Mine', '12000008': 'Skeleton Trap', '12000016': 'Tornado Trap', '12000020': 'Giga Bomb',
 }
-const KNOWN_BUILDINGS = new Set([...Object.values(BUILDING_DATA_IDS), 'Squad Barracks', 'Spirit Launcher', 'Multi Gear Tower', 'Multi-Gear Tower', 'Multi-Archer Tower', 'Ricochet Cannon', 'Firespitter', 'Crafting Station', 'Builder Hut', "Builder's Hut", 'Firecracker Tower', 'Revenge Tower', 'Super Wizard Tower', 'Spiky Tower', 'Inferno Artillery', 'Bomb', 'Giant Bomb', 'Air Bomb', 'Seeking Air Mine', 'Spring Trap', 'Skeleton Trap', 'Tornado Trap', 'Giga Bomb', ...UPGRADE_CATALOG.filter(item => item.category === 'building').map(item => item.name)].map(fold))
+const KNOWN_BUILDINGS = new Set([...Object.values(BUILDING_DATA_IDS), 'Squad Barracks', 'Spirit Launcher', 'Multi Gear Tower', 'Multi-Gear Tower', 'Multi-Archer Tower', 'Ricochet Cannon', 'Firespitter', 'Crafting Station', 'Builder Hut', "Builder's Hut", 'Helper Hut', 'Firecracker Tower', 'Revenge Tower', 'Super Wizard Tower', 'Spiky Tower', 'Inferno Artillery', 'Bomb', 'Giant Bomb', 'Air Bomb', 'Seeking Air Mine', 'Spring Trap', 'Skeleton Trap', 'Tornado Trap', 'Giga Bomb', ...UPGRADE_CATALOG.filter(item => item.category === 'building').map(item => item.name)].map(fold))
 
 function fold(value: string) { return value.toLocaleLowerCase('fr').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '') }
 

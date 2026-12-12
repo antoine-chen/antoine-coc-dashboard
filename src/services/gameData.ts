@@ -1,12 +1,18 @@
 export type GameDataKind = 'troops' | 'spells' | 'heroes' | 'buildings' | 'traps' | 'squads'
+export interface GameDataCost {
+    amount?: number | string | null
+    resource?: string
+}
 export interface GameDataRecord {
     level: number
     town_hall?: number | string
     research_time_seconds?: number | null
     upgrade_time_seconds?: number | null
     build_time_seconds?: number | null
-    cost?: number | string | null
-    upgrade_cost?: number | string | null
+    cost?: number | string | GameDataCost | null
+    upgrade_cost?: number | string | GameDataCost | null
+    research_cost?: number | string | GameDataCost | null
+    build_cost?: number | string | GameDataCost | null
     cost_resource?: string
     resource_type?: string
 }
@@ -46,8 +52,16 @@ export function findUpgradeGameInfo(file: GameDataFile | undefined, englishName:
     if (!next) return { level: currentLevel, maxLevel, durationSeconds: null }
     const rawTime = next.research_time_seconds ?? next.upgrade_time_seconds ?? next.build_time_seconds ?? null
     const rawTownHall = typeof next.town_hall === 'number' ? next.town_hall : Number(String(next.town_hall ?? '').replace(/\D/g, '')) || undefined
-    const rawCost = next.upgrade_cost ?? next.cost ?? undefined
-    return { level: currentLevel, maxLevel, durationSeconds: typeof rawTime === 'number' && rawTime > 0 ? rawTime : null, townHallRequired: rawTownHall, cost: rawCost, costResource: next.cost_resource ?? next.resource_type }
+    const rawCost = next.upgrade_cost ?? next.research_cost ?? next.build_cost ?? next.cost ?? undefined
+    const costAmount: number | string | undefined =
+        rawCost !== null && typeof rawCost === 'object'
+            ? (rawCost.amount ?? undefined)
+            : (rawCost ?? undefined)
+    const costResource =
+        rawCost !== null && typeof rawCost === 'object'
+            ? rawCost.resource ?? next.cost_resource ?? next.resource_type
+            : next.cost_resource ?? next.resource_type
+    return { level: currentLevel, maxLevel, durationSeconds: typeof rawTime === 'number' && rawTime > 0 ? rawTime : null, townHallRequired: rawTownHall, cost: costAmount, costResource }
 }
 
 function sameGameName(left: string, right: string) {

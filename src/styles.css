@@ -1280,3 +1280,31 @@ button:disabled { opacity: .6; cursor: wait; }
     .duration-input-wrap { grid-template-columns:34px minmax(0,1fr) 34px; gap:5px; }
     .duration-input-wrap button { min-height:36px; font-size:17px; }
 }
+
+
+/* Catalogue d'améliorations : même fond gris clair que le reste de l'application. */
+.upgrade-catalog-sidebar { background:#f1f3f3; border-color:#dfe4e5; color:#354047; }
+.upgrade-catalog-heading strong { color:#354047; }
+.upgrade-catalog-heading small { color:#7e898e; }
+.upgrade-catalog-sidebar .field input { color:#354047; border-color:#d7dfe1; background:#fff; }
+.upgrade-catalog-sidebar .field input::placeholder { color:#899398; }
+.upgrade-category-filters button { color:#59666d; border-color:#d8dfe1; background:#e8ecee; }
+.upgrade-category-filters button:hover { color:#34434a; border-color:#a9c5b2; background:#f5f8f6; }
+.upgrade-category-filters button.active { color:#344b3c; border-color:#b7d0c0; background:#fff; }
+.upgrade-catalog-list .upgrade-option { justify-content:space-between; width:100%; color:#354047; background:#fff; border:1px solid transparent; text-align:left; }
+.upgrade-catalog-list .upgrade-option:hover { background:#f7f9f8; }
+.upgrade-catalog-list .upgrade-option.selected { border:1px solid #65bd91; box-shadow:inset 3px 0 0 #65bd91; background:#eaf3ed; }
+.upgrade-catalog-list .upgrade-option.selected::after { content:none !important; display:none !important; }
+.upgrade-catalog-list .upgrade-option:disabled { opacity:.48; }
+.catalog-option-main { display:flex; min-width:0; flex:1 1 auto; align-items:center; gap:9px; }
+.catalog-option-main .catalog-level-image { flex:0 0 38px; }
+.catalog-image-empty { background:transparent !important; }
+.catalog-option-main .upgrade-option-name { color:#354047; font-size:12px; font-weight:750; }
+.catalog-option-main .upgrade-option-name small { display:block; margin-top:3px; color:#879196; font-size:10px; font-weight:500; }
+.catalog-option-meta { display:flex; min-width:66px; flex:0 0 auto; flex-direction:column; align-items:flex-end; justify-content:center; gap:4px; margin-left:8px; text-align:right; }
+.catalog-option-time { color:#66737a; font-size:10px; font-weight:650; white-space:nowrap; }
+.catalog-option-cost { display:inline-flex; align-items:center; gap:4px; color:#9b762d; font-size:11px; font-weight:800; white-space:nowrap; }
+.catalog-option-cost img { width:16px; height:16px; object-fit:contain; }
+.upgrade-catalog-list .not-found-option { color:#879196; border-top-color:#dce2e4 !important; background:transparent; }
+.upgrade-catalog-list .not-found-option:hover { background:#e9eeee; }
+@media(max-width:560px) { .catalog-option-meta { min-width:58px; } .catalog-option-cost { font-size:10px; } .catalog-option-cost img { width:14px; height:14px; } }

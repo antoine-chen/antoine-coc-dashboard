@@ -20,6 +20,7 @@ const boostOptions = [
 ] as const
 
 function formatUpgradeTimer(endAt: number, now: number) {
+ if (!Number.isFinite(endAt) || !Number.isFinite(now)) return '—'
  const seconds = Math.max(0, Math.floor((endAt - now) / 1000))
  if (seconds === 0) return 'Terminé'
  const days = Math.floor(seconds / 86400)
@@ -30,6 +31,7 @@ function formatUpgradeTimer(endAt: number, now: number) {
 }
 
 function formatAssistantCountdown(target: number, now: number) {
+ if (!Number.isFinite(target) || !Number.isFinite(now)) return '—'
  const total = Math.max(0, Math.floor((target - now) / 1000))
  const days = Math.floor(total / 86400)
  const hours = Math.floor((total % 86400) / 3600)

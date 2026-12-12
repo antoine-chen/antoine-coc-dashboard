@@ -1,4 +1,5 @@
 export const formatRemaining = (endsAt: number) => {
+  if (!Number.isFinite(endsAt)) return '—'
   const ms = Math.max(0, endsAt - Date.now())
   const days = Math.floor(ms / 86400000)
   const hours = Math.floor((ms % 86400000) / 3600000)
@@ -14,4 +15,4 @@ export const formatAttackDuration = (seconds: number) => {
   return `${minutes}:${String(remainder).padStart(2, '0')}`
 }
 
-export const formatDate = (timestamp: number) => new Date(timestamp).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })
+export const formatDate = (timestamp: number) => Number.isFinite(timestamp) ? new Date(timestamp).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '—'

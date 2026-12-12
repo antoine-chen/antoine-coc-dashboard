@@ -10,11 +10,14 @@ type Props = { initial?: Upgrade | null; mode: 'worker' | 'laboratory'; townHall
 const WORKER_CATEGORIES: UpgradeCategory[] = ['building', 'hero']
 const LAB_CATEGORIES: UpgradeCategory[] = ['troop', 'spell', 'siege', 'brigade']
 
+function isSpecialGuardian(name: string) { return ['artilleuse', 'destructeur', 'bucheur'].includes(fold(name)) }
 function CatalogImage({ name, category }: { name: string; category: UpgradeCategory }) {
-  const candidates = upgradeImageCandidates(name, category)
+  const hidden = isSpecialGuardian(name)
+  const candidates = hidden ? [] : upgradeImageCandidates(name, category)
   const [loading, setLoading] = useState(true)
   const [imageIndex, setImageIndex] = useState(0)
   const [failed, setFailed] = useState(candidates.length === 0)
+  if (hidden) return <span className="suggestion-image-wrap catalog-image-empty" aria-hidden="true" />
   return <span className="suggestion-image-wrap">
     {loading && !failed && <span className="image-spinner"/>}
     {failed ? <span className="unknown-image">?</span> : <img src={candidates[imageIndex]} alt="" onLoad={() => setLoading(false)} onError={() => { if (imageIndex < candidates.length - 1) setImageIndex(current => current + 1); else { setLoading(false); setFailed(true) } }} />}
@@ -43,7 +46,7 @@ const apiNames: Record<string, string> = {
   Barbarian:'Barbare', Archer:'Archère', Giant:'Géant', Goblin:'Gobelin', 'Wall Breaker':'Sapeur', Balloon:'Ballon', Wizard:'Sorcier', Healer:'Guérisseuse', Dragon:'Dragon', 'P.E.K.K.A':'P.E.K.K.A', 'Baby Dragon':'Bébé dragon', Miner:'Mineur', 'Electro Dragon':'Électro-dragon', Yeti:'Yéti', 'Hog Rider':'Chevaucheur de cochon', Valkyrie:'Valkyrie', Golem:'Golem', Witch:'Sorcière', 'Lava Hound':'Molosse de lave', Minion:'Gargouille', Bowler:'Bouliste', 'Ice Golem':'Golem de glace', Headhunter:'Chasseuse de tête', 'Electro Titan':'Électro-titanide', 'Apprentice Warden':'Apprenti gardien', 'Root Rider':'Lancier', 'Dragon Rider':'Chevaucheur de dragon', Druid:'Druide', Thrower:'Cyclope', Cyclops:'Cyclope', 'Meteor Golem':'Golem météorique', 'Ruin Witch':'Sorcière des ruines', 'Sky Wagon':'Fourgon céleste', 'Rubble Riser':'Rubble Riser', Furnace:'Fournaise',
   'Lightning Spell':'Sort de foudre', 'Healing Spell':'Guérison', 'Rage Spell':'Rage', 'Jump Spell':'Saut', 'Freeze Spell':'Gel', 'Clone Spell':'Clone', 'Invisibility Spell':'Invisibilité', 'Recall Spell':'Rappel', 'Poison Spell':'Poison', 'Earthquake Spell':'Séisme', 'Haste Spell':'Précipitation', 'Skeleton Spell':'Squelettes', 'Bat Spell':'Chauve-souris', 'Overgrowth Spell':'Floraison', 'Revive Spell':'Résurrection', 'Totem Spell':'Totem', Totem:'Totem', 'Ice Block Spell':'Bloc de glace squelettique',
   'Barbarian King':'Roi des barbares', 'Archer Queen':'Reine des archers', 'Grand Warden':'Gardien éternel', 'Royal Champion':'Championne royale', 'Minion Prince':'Prince gargouille', 'Dragon Duke':'Duc draconique', Longshot:'Artilleuse', Smasher:'Destructeur', Logger:'Bûcheur',
-  Cannon:'Canon', 'Ricochet Cannon':'Canon à ricochet', 'Multi-Archer Tower':'Tour multi-archères', 'Multi Gear Tower':'Tour multi-équipée', 'Multi-Gear Tower':'Tour multi-équipée', 'Inferno Artillery':'Artillerie infernale', 'Super Wizard Tower':'Tour de super sorciers', 'Firecracker Tower':'Tour artificière', Firespitter:'Cracheur de feu', 'Revenge Tower':'Tour vengeuse', 'Spiky Tower':'Tour à piques', 'Spell Tower':'Tour runique', 'Archer Tower':'Tour d’archers', Mortar:'Mortier', 'Air Defense':'Défense antiaérienne', 'Hidden Tesla':'Tesla camouflée', 'Wizard Tower':'Tour de sorciers', 'Inferno Tower':'Tour de l’enfer', 'X-Bow':'Arc-X', 'Eagle Artillery':'Aigle artilleur', Scattershot:'Catapulte erratique', Monolith:'Monolithe', Wall:'Rempart', 'Town Hall':'Hôtel de ville', 'Clan Castle':'Château de clan', 'Army Camp':'Camp militaire', 'Gold Storage':'Réserve d’or', 'Elixir Storage':'Réserve d’élixir', 'Dark Elixir Storage':'Réserve d’élixir noir', 'Gold Mine':'Mine d’or', 'Elixir Collector':'Extracteur d’élixir', 'Dark Elixir Drill':'Foreuse d’élixir noir', 'Pet House':'Maison des animaux', 'Bomb Tower':'Tour à bombes', 'Air Sweeper':'Propulseur d’air', Barracks:'Caserne', 'Dark Barracks':'Caserne noire', 'Spell Factory':'Usine de sorts', 'Dark Spell Factory':'Usine de sorts noirs', Workshop:'Atelier', Forge:'Forge', Blacksmith:'Forge', 'Hero Hall':'Bâtiment de héros', 'Builder Hut':'Cabane d’ouvrier', "Builder's Hut":'Cabane d’ouvrier', 'Squad Barracks':'Caserne des brigades', 'Crafting Station':'Établi de défenses', 'Guardian Building':'Autel des gardiens', 'Giant Bomb':'Bombe géante', 'Air Bomb':'Bombe aérienne', 'Seeking Air Mine':'Mine chercheuse', 'Spring Trap':'Piège à ressort', 'Skeleton Trap':'Piège squelettique', 'Goblin Trap':'Cabane de gobelin', 'Tornado Trap':'Piège tornade', 'Giga Bomb':'Bombe giga', Bomb:'Bombe', 'Crafted Defense':'Défense artisanale', 'Rocket Balloon':'Ballon à propulsion', 'Inferno Dragon':'Dragon de l’enfer', 'Ice Hound':'Molosse de glace', 'Wall Wrecker':'Démolisseur', 'Battle Blimp':'Dirigeable de combat', 'Log Launcher':'Lance-bûches', 'Siege Barracks':'Casernes de siège', 'Stone Slammer':'Broyeur de pierres', 'Flame Flinger':'Catapulte d’esprits', 'Battle Drill':'Foreuse de combat', 'Troop Launcher':'Lance-troupes', 'Siege Machine':'Engin de siège'
+  Cannon:'Canon', 'Ricochet Cannon':'Canon à ricochet', 'Multi-Archer Tower':'Tour multi-archères', 'Multi Gear Tower':'Tour multi-équipée', 'Multi-Gear Tower':'Tour multi-équipée', 'Inferno Artillery':'Artillerie infernale', 'Super Wizard Tower':'Tour de super sorciers', 'Firecracker Tower':'Tour artificière', Firespitter:'Cracheur de feu', 'Revenge Tower':'Tour vengeuse', 'Spiky Tower':'Tour à piques', 'Spell Tower':'Tour runique', 'Archer Tower':'Tour d’archers', Mortar:'Mortier', 'Air Defense':'Défense antiaérienne', 'Hidden Tesla':'Tesla camouflée', 'Wizard Tower':'Tour de sorciers', 'Inferno Tower':'Tour de l’enfer', 'X-Bow':'Arc-X', 'Eagle Artillery':'Aigle artilleur', Scattershot:'Catapulte erratique', Monolith:'Monolithe', Wall:'Rempart', 'Town Hall':'Hôtel de ville', 'Clan Castle':'Château de clan', 'Army Camp':'Camp militaire', 'Gold Storage':'Réserve d’or', 'Elixir Storage':'Réserve d’élixir', 'Dark Elixir Storage':'Réserve d’élixir noir', 'Gold Mine':'Mine d’or', 'Elixir Collector':'Extracteur d’élixir', 'Dark Elixir Drill':'Foreuse d’élixir noir', 'Pet House':'Maison des animaux', 'Bomb Tower':'Tour à bombes', 'Air Sweeper':'Propulseur d’air', Barracks:'Caserne', 'Dark Barracks':'Caserne noire', 'Spell Factory':'Usine de sorts', 'Dark Spell Factory':'Usine de sorts noirs', Workshop:'Atelier', Forge:'Forge', Blacksmith:'Forge', 'Hero Hall':'Bâtiment de héros', 'Builder Hut':'Cabane d’ouvrier', "Builder's Hut":'Cabane d’ouvrier', 'Helper Hut':'Cabane d’ouvrier', 'Squad Barracks':'Caserne des brigades', 'Crafting Station':'Établi de défenses', 'Guardian Building':'Autel des gardiens', 'Giant Bomb':'Bombe géante', 'Air Bomb':'Bombe aérienne', 'Seeking Air Mine':'Mine chercheuse', 'Spring Trap':'Piège à ressort', 'Skeleton Trap':'Piège squelettique', 'Goblin Trap':'Cabane de gobelin', 'Tornado Trap':'Piège tornade', 'Giga Bomb':'Bombe giga', Bomb:'Bombe', 'Crafted Defense':'Défense artisanale', 'Rocket Balloon':'Ballon à propulsion', 'Inferno Dragon':'Dragon de l’enfer', 'Ice Hound':'Molosse de glace', 'Wall Wrecker':'Démolisseur', 'Battle Blimp':'Dirigeable de combat', 'Log Launcher':'Lance-bûches', 'Siege Barracks':'Casernes de siège', 'Stone Slammer':'Broyeur de pierres', 'Flame Flinger':'Catapulte d’esprits', 'Battle Drill':'Foreuse de combat', 'Troop Launcher':'Lance-troupes', 'Siege Machine':'Engin de siège'
 }
 const brigadeNames: Record<string, string> = {
   'Brigade Barbares et archères':'Barch Squad', 'Brigade Géants et sorciers':'Giant Wizard Squad', 'Brigade Sapeurs':'Wall Breaker Squad', 'Brigade Gargouilles':'Minion Squad', 'Brigade Ballons':'Balloon Squad', 'Brigade Golems et sorcières':'Golem Witch Squad', 'Brigade Chevaucheurs de cochon':'Hog Rider Squad', 'Brigade Mineurs':'Miner Squad', 'Brigade Guérisseuses':'Healer Squad', 'Brigade P.E.K.K.A titanide':'P.E.K.K.A Titan Squad', 'Brigade Dragons':'Dragon Squad', 'Brigade Bébés dragons':'Baby Dragon Squad'
@@ -142,7 +145,7 @@ function dataKind(category: UpgradeCategory, name?: string): GameDataKind {
 function dataName(name: string, category: UpgradeCategory): string {
   if (category === 'brigade') return brigadeNames[name] ?? name
   const preferred: Record<string, string> = {
-    'Cabane d’ouvrier': "Builder's Hut", 'Tour multi-équipée': 'Multi-Gear Tower', 'Précipitation': 'Haste Spell', 'Surcroissance': 'Overgrowth Spell', 'Floraison': 'Overgrowth Spell', 'Bloc de glace squelettique': 'Ice Block Spell', 'Totem': 'Totem Spell', 'Cyclope': 'Thrower', 'Sort héroïque': 'Heroic Spell',
+    'Cabane d’ouvrier': 'Helper Hut', 'Tour multi-équipée': 'Multi-Gear Tower', 'Précipitation': 'Haste Spell', 'Surcroissance': 'Overgrowth Spell', 'Floraison': 'Overgrowth Spell', 'Bloc de glace squelettique': 'Ice Block Spell', 'Totem': 'Totem Spell', 'Cyclope': 'Thrower', 'Sort héroïque': 'Heroic Spell',
     'Catapulte d’esprits': 'Flame Flinger', 'Fourgon céleste': 'Sky Wagon',
     'Lance-troupes': 'Troop Launcher', 'Caserne des brigades': 'Squad Barracks',
     'Démolisseur': 'Wall Wrecker', 'Molosse de lave': 'Lava Hound',
@@ -155,9 +158,9 @@ export function UpgradeForm({ initial, mode, townHallLevel, playerLevels = [], h
   const [search, setSearch] = useState(initial?.name ?? '')
   const [selectedItem, setSelectedItem] = useState<{ name: string; category: UpgradeCategory; playerItemId?: string } | null>(initial ? { name: initial.name, category: initial.category, playerItemId: initial.playerItemId } : null)
   const [categoryFilter, setCategoryFilter] = useState<UpgradeCategory | 'all' | 'defense' | 'buildings' | 'traps'>('all')
-  const [duration, setDuration] = useState(minutesToDuration(initial?.durationMinutes))
-  const [durationEdited, setDurationEdited] = useState(Boolean(initial?.manualDuration))
-  const [selectedLevels, setSelectedLevels] = useState<{ from?: number; to?: number }>({ from: initial?.levelFrom, to: initial?.levelTo })
+  const [duration, setDuration] = useState(initial && isSpecialGuardian(initial.name) ? '' : minutesToDuration(initial?.durationMinutes))
+  const [durationEdited, setDurationEdited] = useState(Boolean(initial?.manualDuration) && !isSpecialGuardian(initial?.name ?? ''))
+  const [selectedLevels, setSelectedLevels] = useState<{ from?: number; to?: number }>(initial && isSpecialGuardian(initial.name) ? {} : { from: initial?.levelFrom, to: initial?.levelTo })
   const [open, setOpen] = useState(true)
   const [error, setError] = useState('')
   const [gameData, setGameData] = useState<Partial<Record<GameDataKind, GameDataFile>>>({})
@@ -223,12 +226,12 @@ export function UpgradeForm({ initial, mode, townHallLevel, playerLevels = [], h
     setSelectedItem({ name: item.name, category: item.category, playerItemId: instance?.instanceId })
     setOpen(false)
     setError('')
-    const known = instance ?? getLevel(item.name, playerLevels, item.category)
+    const known = isSpecialGuardian(item.name) ? undefined : instance ?? getLevel(item.name, playerLevels, item.category)
     const kind = dataKind(item.category, item.name)
     const file = gameData[kind]
     const info = known ? findUpgradeGameInfo(file, dataName(item.name, item.category), known.level) : null
-    setSelectedLevels({ from: known?.level, to: known ? known.level + 1 : undefined })
-    if (info?.durationSeconds) {
+    setSelectedLevels(isSpecialGuardian(item.name) ? {} : { from: known?.level, to: known ? known.level + 1 : undefined })
+    if (!isSpecialGuardian(item.name) && info?.durationSeconds) {
       setDuration(minutesToDuration(info.durationSeconds / 60))
       setDurationEdited(false)
     } else {
@@ -244,7 +247,7 @@ export function UpgradeForm({ initial, mode, townHallLevel, playerLevels = [], h
     if (!item) { setError('Choisis un élément dans la liste ou « élément non trouvé ».'); return }
     if (!Number.isFinite(minutes) || minutes < 1) { setError('Durée invalide. Exemple : 3 = 3 jours, 3.14 = 3 jours et 14 h, 0.6 = 6 h (maximum 23 h après le point).'); return }
     const now = Date.now()
-    onSave({ id: initial?.id ?? crypto.randomUUID(), name: item.name, category: item.category, playerItemId: item.playerItemId, levelFrom: selectedLevels.from, levelTo: selectedLevels.to, durationMinutes: minutes, startedAt: initial?.startedAt ?? now, endsAt: now + minutes * 60000, status: 'active', manualDuration: durationEdited })
+    onSave({ id: initial?.id ?? crypto.randomUUID(), name: item.name, category: item.category, playerItemId: item.playerItemId, levelFrom: isSpecialGuardian(item.name) ? undefined : selectedLevels.from, levelTo: isSpecialGuardian(item.name) ? undefined : selectedLevels.to, durationMinutes: minutes, startedAt: initial?.startedAt ?? now, endsAt: now + minutes * 60000, status: 'active', manualDuration: durationEdited })
   }
 
   const selectedFile = selectedItem ? gameData[dataKind(selectedItem.category, selectedItem.name)] : undefined
@@ -271,7 +274,7 @@ export function UpgradeForm({ initial, mode, townHallLevel, playerLevels = [], h
           const instances = item.category === 'building' ? Math.max(1, getLevels(item.name, playerLevels, item.category).length) : 1
           return Array.from({ length: instances }, (_, instanceIndex) => ({ item, instanceIndex }))
         }).slice(0, 40).map(({ item, instanceIndex }) => {
-          const known = item.category === 'building' ? getLevels(item.name, playerLevels, item.category)[instanceIndex] ?? getLevel(item.name, playerLevels, item.category) : getLevel(item.name, playerLevels, item.category)
+          const known = isSpecialGuardian(item.name) ? undefined : item.category === 'building' ? getLevels(item.name, playerLevels, item.category)[instanceIndex] ?? getLevel(item.name, playerLevels, item.category) : getLevel(item.name, playerLevels, item.category)
           const info = known ? findUpgradeGameInfo(gameData[dataKind(item.category, item.name)], dataName(item.name, item.category), known.level) : null
           const max = known?.maxLevel ?? info?.maxLevel
           const locked = false
@@ -280,9 +283,20 @@ export function UpgradeForm({ initial, mode, townHallLevel, playerLevels = [], h
           const cost = getCostFact(gameData[dataKind(item.category, item.name)], dataName(item.name, item.category))
           const resourceName = (info?.costResource ?? '').toLowerCase()
           const resourceImage = /dark|black|noir/.test(resourceName) ? 'dark-elixir' : /elixir/.test(resourceName) ? 'elixir' : /gold|or/.test(resourceName) ? 'gold' : cost?.resource ?? null
-          const costValue = info?.cost ?? cost?.value
-          return <button type="button" disabled={unavailable} title={isMax ? 'Niveau maximum atteint' : locked ? 'Pas encore débloqué dans ce village' : ''} className={`upgrade-option ${unavailable ? 'unavailable' : ''} ${selectedItem?.category === item.category && selectedItem?.name === item.name && (selectedItem.playerItemId === known?.instanceId || !selectedItem.playerItemId) ? 'selected' : ''}`} role="option" aria-selected={selectedItem?.category === item.category && selectedItem?.name === item.name} key={`${item.category}-${item.name}-${instanceIndex}`} onClick={() => selectItem(item, known)}>
-            <span className="catalog-level-image"><CatalogImage name={item.name} category={item.category}/>{known ? <b className={isMax ? 'level-max' : ''}>{known.level}</b> : null}</span><span className="upgrade-option-name">{item.name}<small className="catalog-item-state">{isMax ? 'Niveau maximum' : locked ? 'Non débloqué' : <>{costValue !== undefined && <span className="catalog-cost">{Number(costValue).toLocaleString('fr-FR')} {resourceImage && <img src={`/images/resources/${resourceImage}.webp`} alt=""/>}</span>}{info?.durationSeconds ? ` · ${minutesToDuration(info.durationSeconds / 60).replace('.', 'j ')}${minutesToDuration(info.durationSeconds / 60).includes('.') ? 'h' : 'j'}` : ''}</>}</small></span>
+          const rawCost = info?.cost ?? cost?.value
+          const costValue = rawCost !== undefined && Number.isFinite(Number(rawCost)) ? Number(rawCost).toLocaleString('fr-FR') : null
+          const durationValue = info?.durationSeconds ? minutesToDuration(info.durationSeconds / 60) : ''
+          const durationLabel = durationValue ? `${durationValue.replace('.', 'j ')}${durationValue.includes('.') ? 'h' : 'j'}` : null
+          const selected = selectedItem?.category === item.category && selectedItem?.name === item.name && (selectedItem.playerItemId === known?.instanceId || !selectedItem.playerItemId)
+          return <button type="button" disabled={unavailable} title={isMax ? 'Niveau maximum atteint' : locked ? 'Pas encore débloqué dans ce village' : ''} className={`upgrade-option ${unavailable ? 'unavailable' : ''} ${selected ? 'selected' : ''}`} role="option" aria-selected={selected} key={`${item.category}-${item.name}-${instanceIndex}`} onClick={() => selectItem(item, known)}>
+            <span className="catalog-option-main">
+              <span className="catalog-level-image">{!isSpecialGuardian(item.name) && <CatalogImage name={item.name} category={item.category} />}{known && !isSpecialGuardian(item.name) ? <b className={isMax ? 'level-max' : ''}>{known.level}</b> : null}</span>
+              <span className="upgrade-option-name">{item.name}{isMax ? <small>Niveau maximum</small> : locked ? <small>Non débloqué</small> : null}</span>
+            </span>
+            {!isSpecialGuardian(item.name) && <span className="catalog-option-meta">
+              <span className="catalog-option-time">{durationLabel ?? '—'}</span>
+              <span className="catalog-option-cost">{costValue && resourceImage ? <>{costValue}<img src={`/images/resources/${resourceImage}.webp`} alt="" /></> : costValue ?? '—'}</span>
+            </span>}
           </button>
         }) : <span>Aucun résultat. Essaie un autre nom.</span>}
       </div>
@@ -290,7 +304,7 @@ export function UpgradeForm({ initial, mode, townHallLevel, playerLevels = [], h
     <section className="upgrade-selection-panel">
       <div className="upgrade-selection-preview">
         {selectedItem ? <CatalogImage name={selectedItem.name} category={selectedItem.category}/> : <span className="unknown-image">?</span>}
-        <div className="upgrade-preview-copy"><small>{mode === 'worker' ? 'Amélioration ouvrière' : 'Recherche laboratoire'}</small><h3>{selectedItem?.name ?? (initial?.name || 'Sélectionne un élément')}</h3>{selectedLevels.from !== undefined && <span>Niveau {selectedLevels.from} → {selectedLevels.to ?? '?'}</span>}<div className="upgrade-preview-meta"><span><b>Temps</b>{duration ? duration.replace('.', 'j ') + (duration.includes('.') ? 'h' : 'j') : '—'}</span><span><b>Coût</b>{(() => { const known = selectedItem ? playerLevels.find(level => level.instanceId === selectedItem.playerItemId) ?? getLevel(selectedItem.name, playerLevels, selectedItem.category) : undefined; const info = known && selectedItem ? findUpgradeGameInfo(gameData[dataKind(selectedItem.category, selectedItem.name)], dataName(selectedItem.name, selectedItem.category), known.level) : null; const cost = selectedItem ? getCostFact(gameData[dataKind(selectedItem.category, selectedItem.name)], dataName(selectedItem.name, selectedItem.category)) : null; const value = info?.cost ?? cost?.value; return value !== undefined && Number.isFinite(Number(value)) ? Number(value).toLocaleString('fr-FR') : '—' })()}</span></div></div>
+        <div className="upgrade-preview-copy"><small>{mode === 'worker' ? 'Amélioration ouvrière' : 'Recherche laboratoire'}</small><h3>{selectedItem?.name ?? (initial?.name || 'Sélectionne un élément')}</h3>{selectedLevels.from !== undefined && selectedItem && !isSpecialGuardian(selectedItem.name) && <span>Niveau {selectedLevels.from} → {selectedLevels.to ?? '?'}</span>}{selectedItem && !isSpecialGuardian(selectedItem.name) && <div className="upgrade-preview-meta"><span><b>Temps</b>{duration ? duration.replace('.', 'j ') + (duration.includes('.') ? 'h' : 'j') : '—'}</span><span><b>Coût</b>{(() => { const known = playerLevels.find(level => level.instanceId === selectedItem.playerItemId) ?? getLevel(selectedItem.name, playerLevels, selectedItem.category); const info = known ? findUpgradeGameInfo(gameData[dataKind(selectedItem.category, selectedItem.name)], dataName(selectedItem.name, selectedItem.category), known.level) : null; const cost = getCostFact(gameData[dataKind(selectedItem.category, selectedItem.name)], dataName(selectedItem.name, selectedItem.category)); const value = info?.cost ?? cost?.value; return value !== undefined && Number.isFinite(Number(value)) ? Number(value).toLocaleString('fr-FR') : '—' })()}</span></div>}</div>
       </div>
       <label className="field duration-field"><span>Durée (jours.heures)</span><div className="duration-input-wrap"><button type="button" aria-label="Retirer une heure" onClick={() => { const minutes = durationToMinutes(duration); setDuration(minutesToDuration(Number.isFinite(minutes) ? Math.max(0, minutes - 60) : 0)); setDurationEdited(true) }}>−</button><input required inputMode="decimal" value={duration} onChange={event => { setDuration(event.target.value); setDurationEdited(true) }} placeholder="3.14 = 3j14h" /><button type="button" aria-label="Ajouter une heure" onClick={() => { const minutes = durationToMinutes(duration); setDuration(minutesToDuration((Number.isFinite(minutes) ? minutes : 0) + 60)); setDurationEdited(true) }}>+</button></div></label>
       {mode === 'worker' && !hasVillageImport && <p className="upgrade-duration-hint">Village non importé : tu peux gérer tes améliorations manuellement. Les niveaux et les bâtiments débloqués ne sont pas vérifiables sans le JSON du village.</p>}
