@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { PlayerItemLevel, Upgrade, UpgradeCategory } from '../types'
 import { UPGRADE_CATALOG } from '../data/catalog'
@@ -13,12 +13,10 @@ const LAB_CATEGORIES: UpgradeCategory[] = ['troop', 'spell', 'siege', 'brigade']
 function isGuardian(name: string) { return ['artilleuse', 'destructeur', 'bucheur'].includes(fold(name)) }
 function CatalogImage({ name, category }: { name: string; category: UpgradeCategory }) {
   const candidates = upgradeImageCandidates(name, category)
-  const [loading, setLoading] = useState(true)
   const [imageIndex, setImageIndex] = useState(0)
   const [failed, setFailed] = useState(candidates.length === 0)
   return <span className="suggestion-image-wrap">
-    {loading && !failed && <span className="image-spinner"/>}
-    {failed ? <span className="unknown-image">?</span> : <img src={candidates[imageIndex]} alt="" onLoad={() => setLoading(false)} onError={() => { if (imageIndex < candidates.length - 1) setImageIndex(current => current + 1); else { setLoading(false); setFailed(true) } }} />}
+    {failed ? <span className="unknown-image">?</span> : <img src={candidates[imageIndex]} alt="" loading="lazy" decoding="async" fetchPriority="low" onError={() => { if (imageIndex < candidates.length - 1) setImageIndex(current => current + 1); else setFailed(true) }} />}
     </span>
 }
 
@@ -154,6 +152,8 @@ function dataName(name: string, category: UpgradeCategory): string {
 export function UpgradeForm({ initial, mode, townHallLevel, playerLevels = [], hasVillageImport = false, onSave, onCancel }: Props) {
   const allowed = mode === 'worker' ? WORKER_CATEGORIES : LAB_CATEGORIES
   const [search, setSearch] = useState(initial?.name ?? '')
+  // Garde la saisie instantanée et décale le recalcul du catalogue, plus coûteux sur mobile.
+  const deferredSearch = useDeferredValue(search)
   const [selectedItem, setSelectedItem] = useState<{ name: string; category: UpgradeCategory; playerItemId?: string } | null>(initial ? { name: initial.name, category: initial.category, playerItemId: initial.playerItemId } : null)
   const [categoryFilter, setCategoryFilter] = useState<UpgradeCategory | 'all' | 'defense' | 'buildings' | 'traps'>('all')
   const [duration, setDuration] = useState(minutesToDuration(initial?.durationMinutes))
@@ -184,7 +184,7 @@ export function UpgradeForm({ initial, mode, townHallLevel, playerLevels = [], h
   }, [mode])
 
   const suggestions = useMemo(() => UPGRADE_CATALOG.filter(item => {
-    if (!allowed.includes(item.category) || (categoryFilter === 'defense' && !(item.category === 'building' && buildingGroup(item.name) === 'defense')) || (categoryFilter === 'buildings' && !(item.category === 'building' && buildingGroup(item.name) === 'building')) || (categoryFilter === 'traps' && !(item.category === 'building' && buildingGroup(item.name) === 'trap')) || (['hero','troop','spell','siege','brigade','building'].includes(categoryFilter) && item.category !== categoryFilter) || !fold(item.name).includes(fold(search))) return false
+    if (!allowed.includes(item.category) || (categoryFilter === 'defense' && !(item.category === 'building' && buildingGroup(item.name) === 'defense')) || (categoryFilter === 'buildings' && !(item.category === 'building' && buildingGroup(item.name) === 'building')) || (categoryFilter === 'traps' && !(item.category === 'building' && buildingGroup(item.name) === 'trap')) || (['hero','troop','spell','siege','brigade','building'].includes(categoryFilter) && item.category !== categoryFilter) || !fold(item.name).includes(fold(deferredSearch))) return false
     if (item.name === 'Rempart' || item.name === 'Sorcier de glace' || item.name === 'Tour de bombardier') return false
     // Masquer les défenses absorbées par les fusions, au lieu de les proposer comme améliorations inexistantes.
     if (mode === 'worker' && townHallLevel) {
@@ -219,7 +219,7 @@ export function UpgradeForm({ initial, mode, townHallLevel, playerLevels = [], h
       return Boolean(max && level.level >= max)
     }
     return Number(isMax(a)) - Number(isMax(b))
-  }), [allowed, categoryFilter, search, townHallLevel, playerLevels, mode, gameData, hasVillageImport])
+  }), [allowed, categoryFilter, deferredSearch, townHallLevel, playerLevels, mode, gameData, hasVillageImport])
 
   function selectItem(item: typeof UPGRADE_CATALOG[number], instance?: PlayerItemLevel) {
     // La sélection du catalogue ne modifie pas le texte de recherche.

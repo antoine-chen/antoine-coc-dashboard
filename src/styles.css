@@ -1449,82 +1449,139 @@ button:disabled { opacity: .6; cursor: wait; }
 }
 .upgrade-busy-modal > .upgrade-active-layout { width:min(920px,100%); margin:auto; }
 
-/* Mobile: les six ouvriers tiennent sur une seule ligne et le catalogue gagne de la place. */
+/* Ajustements mobile du sélecteur d'amélioration : onglets compacts et catalogue plus visible. */
 @media (max-width: 650px) {
     .upgrade-modal-topbar {
         align-items: center;
-        gap: 6px;
-        margin-bottom: 10px;
+        gap: 7px;
+        margin-bottom: 8px;
     }
+
     .worker-modal-tabs {
         display: grid;
-        grid-template-columns: repeat(6, minmax(0, 1fr));
+        grid-template-columns: repeat(3, minmax(0, 1fr));
         flex: 1 1 auto;
+        gap: 5px;
         min-width: 0;
-        gap: 4px;
     }
+
     .worker-modal-tab {
-        display: flex;
         min-width: 0;
-        width: 100%;
-        min-height: 54px;
+        min-height: 43px;
         flex: initial;
-        align-items: center;
         justify-content: center;
-        gap: 4px;
-        padding: 5px 1px;
-        border-radius: 9px;
-        text-align: center;
+        gap: 2px;
+        padding: 5px 6px;
+        border-radius: 10px;
+        text-align: left;
     }
-    .worker-modal-tab span {
-        font-size: clamp(7px, 2.15vw, 9px);
-        line-height: 1.1;
-        white-space: nowrap;
-    }
-    .worker-modal-tab small {
-        font-size: clamp(6px, 1.8vw, 8px);
-        line-height: 1.1;
-        white-space: nowrap;
-    }
-    .upgrade-modal-topbar > .icon-button {
-        width: 36px;
-        min-width: 36px;
-        height: 42px;
-        padding: 0;
-    }
+
+    .worker-modal-tab span { font-size: 11px; line-height: 1.15; }
+    .worker-modal-tab small { font-size: 9px; line-height: 1.1; }
+    .upgrade-modal-topbar > .icon-button { flex: 0 0 38px; width: 38px; height: 38px; }
+
     .upgrade-workspace {
         grid-template-columns: minmax(0, 1fr);
-        grid-template-rows: minmax(0, 48dvh) minmax(0, 1fr);
-        gap: 9px;
+        /* Plus de place au catalogue : plusieurs bâtiments restent visibles sans scroller. */
+        grid-template-rows: minmax(280px, 42dvh) minmax(0, 1fr);
+        gap: 7px;
     }
+
     .upgrade-catalog-sidebar {
         min-height: 0;
-        padding: 11px;
-        gap: 9px;
+        padding: 9px;
+        gap: 6px;
     }
-    .upgrade-catalog-heading strong { font-size: 14px; }
-    .upgrade-catalog-heading small { font-size: 11px; }
-    .upgrade-search-field input { min-height: 44px !important; font-size: 14px; }
-    .upgrade-category-filters { gap: 6px; }
+
+    .upgrade-catalog-heading { gap: 2px; }
+    .upgrade-catalog-heading strong { font-size: 12px; }
+    .upgrade-catalog-heading small { font-size: 9px; }
+    .upgrade-search-field input { min-height: 34px !important; height: 34px; padding-top: 6px; padding-bottom: 6px; font-size: 13px; }
+
+    .upgrade-category-filters {
+        display: flex;
+        flex-wrap: nowrap;
+        gap: 5px;
+        overflow-x: auto;
+        padding: 1px 0 3px;
+        scrollbar-width: none;
+        -webkit-overflow-scrolling: touch;
+    }
+    .upgrade-category-filters::-webkit-scrollbar { display: none; }
     .upgrade-category-filters button {
-        min-height: 34px;
-        padding: 7px 11px;
+        flex: 0 0 auto;
+        min-height: 29px;
+        padding: 5px 9px;
         font-size: 10px;
+        white-space: nowrap;
     }
-    .upgrade-catalog-list { gap: 5px; }
-    .upgrade-catalog-list .upgrade-option {
-        min-height: 58px;
-        padding: 7px 9px;
+
+    .upgrade-catalog-list { min-height: 0; gap: 3px; }
+    .upgrade-catalog-list .not-found-option { min-height: 36px; padding: 3px 6px; }
+    .upgrade-catalog-list .unknown-option-image { width: 28px; height: 28px; }
+    .upgrade-catalog-list .upgrade-option { min-height: 45px; padding: 4px 7px; }
+    .upgrade-catalog-list .catalog-level-image { width: 32px; height: 32px; flex-basis: 32px; }
+    .upgrade-catalog-list .suggestion-image-wrap { width: 29px; height: 29px; }
+    .upgrade-catalog-list .upgrade-option-name { font-size: 11px; }
+    .upgrade-catalog-list .catalog-option-meta { min-width: 72px; gap: 2px; }
+
+    .upgrade-selection-panel { min-height: 0; padding: 8px; gap: 6px; }
+    .upgrade-selection-preview { min-height: 54px; padding: 5px 7px; gap: 8px; }
+    .upgrade-selection-preview > .suggestion-image-wrap,
+    .upgrade-selection-preview > .unknown-image { width: 42px; height: 42px; flex-basis: 42px; }
+    .upgrade-selection-preview img { width: 40px; height: 40px; }
+    .upgrade-selection-preview small { font-size: 8px; }
+    .upgrade-selection-preview h3 { margin: 2px 0; font-size: 13px; }
+    .upgrade-selection-preview .upgrade-preview-meta { gap: 5px; margin-top: 4px; }
+    .upgrade-selection-preview .upgrade-preview-meta > span { min-height: 25px; padding: 3px 5px; font-size: 9px; }
+    .upgrade-selection-preview .upgrade-preview-cost img { width: 14px; height: 14px; }
+
+    .upgrade-selection-panel .duration-field { gap: 4px; }
+    .upgrade-selection-panel .duration-field > span { font-size: 10px; }
+    .duration-input-wrap { grid-template-columns: 32px minmax(0, 1fr) 32px; gap: 5px; }
+    .duration-input-wrap button { min-height: 34px; }
+    .duration-input-wrap input { min-height: 34px; font-size: 13px; }
+    .upgrade-duration-hint { font-size: 9px; line-height: 1.25; }
+    .upgrade-selection-panel .inline-form-actions { gap: 7px; padding-top: 5px; }
+    .upgrade-selection-panel .inline-form-actions button { min-height: 38px; padding: 7px 8px; font-size: 11px; }
+}
+
+@media (max-width: 380px) {
+    .worker-modal-tabs { gap: 4px; }
+    .worker-modal-tab { min-height: 40px; padding: 4px; }
+    .worker-modal-tab span { font-size: 10px; }
+    .worker-modal-tab small { font-size: 8px; }
+    .upgrade-workspace { grid-template-rows: minmax(260px, 40dvh) minmax(0, 1fr); }
+    .upgrade-category-filters button { padding-inline: 8px; }
+}
+
+
+/* Fluidité mobile : le catalogue défile indépendamment et ne repeint que les lignes visibles. */
+.upgrade-catalog-list {
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+    contain: layout paint;
+}
+.upgrade-catalog-list .upgrade-option {
+    content-visibility: auto;
+    contain-intrinsic-size: 58px;
+}
+.upgrade-catalog-list .suggestion-image-wrap img {
+    display: block;
+    transform: translateZ(0);
+}
+.upgrade-management-modal {
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+}
+.upgrade-search-field input {
+    touch-action: manipulation;
+}
+@media (max-width: 520px) {
+    .upgrade-catalog-list {
+        overscroll-behavior-y: contain;
+        scroll-behavior: auto;
     }
-    .upgrade-catalog-list .catalog-level-image {
-        width: 42px;
-        height: 42px;
-        flex-basis: 42px;
-    }
-    .upgrade-catalog-list .suggestion-image-wrap {
-        width: 38px;
-        height: 38px;
-    }
-    .upgrade-catalog-list .upgrade-option-name { font-size: 12px; }
-    .catalog-item-state { font-size: 9px; }
+    .upgrade-catalog-list .upgrade-option { contain-intrinsic-size: 58px; }
 }
