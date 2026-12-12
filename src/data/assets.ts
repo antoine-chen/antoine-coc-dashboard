@@ -9,7 +9,8 @@ type AssetCategory = 'building' | 'hero' | 'troop' | 'spell' | 'siege' | 'brigad
 const aliases: Record<string, string> = {
   // Troupes
   barbare:'barbarian', archere:'archer', geant:'giant', gobelin:'goblin', sapeur:'wall_breaker', ballon:'balloon', sorcier:'wizard', guerisseuse:'healer', dragon:'dragon', pekka:'pekka', bebe_dragon:'baby_dragon', mineur:'miner', electro_dragon:'electro_dragon', yeti:'yeti', chevaucheur_de_cochon:'hog_rider', valkyrie:'valkyrie', golem:'golem', sorciere:'witch', molosse_de_lave:'lava_hound', gargouille:'minion', chasseur_de_tetes:'headhunter', chasseuse_de_tete:'headhunter', bouliste:'bowler', golem_de_glace:'ice_golem', electro_titanide:'electro_titan', apprenti_gardien:'apprentice_warden', lancier:'root_rider', chevaucheur_de_dragon:'dragon_rider', druide:'druid', lanceur:'thrower', cyclope:'thrower', golem_meteorique:'meteor_golem', sorciere_des_ruines:'ruin_witch', fourgon_celeste:'sky_wagon', rubble_riser:'rubble_riser', fournaise:'furnace',
-  // Héros
+  // Héros et gardiens
+  artilleuse:'longshot', destructeur:'smasher', bucheur:'logger',
   roi_des_barbares:'barbarian_king', reine_des_archers:'archer_queen', gardien_eternel:'grand_warden', championne_royale:'royal_champion', prince_gargouille:'minion_prince', duc_draconique:'dragon_duke',
   // Sorts : les variantes *_spell servent de repli pour les nouvelles icônes.
   sort_de_foudre:'lightning', guerison:'healing', rage:'rage', saut:'jump', gel:'freeze', clone:'clone', invisibilite:'invisibility', rappel:'recall', poison:'poison', seisme:'earthquake', precipitation:'haste', hate:'haste', sort_de_hate:'haste', sort_de_precipitation:'haste', squelettes:'skeleton', sort_squelettique:'skeleton', chauve_souris:'bat', surcroissance:'overgrowth', floraison:'overgrowth', sort_de_floraison:'overgrowth', bucher:'overgrowth', resurrection:'revive', totem:'totem', sort_de_totem:'totem', bloom:'overgrowth', bloom_spell:'overgrowth', blooming_spell:'overgrowth', bloc_de_glace_squelettique:'ice_block', sort_heroique:'heroic_spell', bloc_de_glace:'ice_block', sort_bloc_de_glace:'ice_block',
@@ -87,11 +88,11 @@ export function upgradeImageCandidates(name: string, category: AssetCategory): s
       multi_gear_tower: ['multi-gear_tower', 'multi_gear_tower'],
     }
     const variants = specialSlugs[key] ?? [key]
-    candidates = variants.flatMap(slugName => [
+    candidates = [...(key === 'builder_hut' ? [`${CDN}/buildings/home-village/builder_hut/level_1.webp`, `${CDN}/buildings/home-village/builder_hut/icon.webp`, `${CDN}/buildings/builder_hut.webp`] : []), ...variants.flatMap(slugName => [
       `${CDN}/buildings/home-village/${slugName}/level_1.webp`,
       `${CDN}/buildings/home-village/${slugName}/icon.webp`,
       `${CDN}/buildings/${slugName}/icon.webp`, `${CDN}/buildings/${slugName}.webp`,
-    ])
+    ])]
   }
   return [...new Set(candidates)]
 }
