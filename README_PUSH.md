@@ -1,87 +1,61 @@
 # Configuration des notifications Push
 
-Les données du village, les comptes, les améliorations et les timers restent dans IndexedDB sur l'appareil. Le serveur ne reçoit que les abonnements Push des appareils et les informations minimales nécessaires à la planification (identifiant/nom du compte, identifiant/nom de l'amélioration, échéance et réglages de notification).
+Les données du village, les comptes, les améliorations et les timers restent dans IndexedDB sur chaque appareil. Le serveur conserve uniquement l'abonnement Push et les informations minimales nécessaires à la planification des notifications.
 
-## 1. Installer les dépendances
+## 1. Variables d'environnement Vercel
 
-À la racine du projet :
+Dans Vercel > Project > Settings > Environment Variables :
+
+| Variable | Utilisation |
+|---|---|
+| `VAPID_PUBLIC_KEY` | Clé publique VAPID côté serveur |
+| `VAPID_PRIVATE_KEY` | Clé privée VAPID, secrète et côté serveur uniquement |
+| `VAPID_SUBJECT` | Exemple : `mailto:ton-email@example.com` |
+| `VITE_VAPID_PUBLIC_KEY` | Copie publique de la clé VAPID utilisée par le navigateur |
+| `UPSTASH_REDIS_REST_URL` | URL REST de la base Upstash |
+| `UPSTASH_REDIS_REST_TOKEN` | Token privé REST Upstash |
+| `CRON_SECRET` | Secret utilisé uniquement par cron-job.org pour appeler le cron |
+
+Ne mets jamais `VAPID_PRIVATE_KEY`, `UPSTASH_REDIS_REST_TOKEN` ou `CRON_SECRET` dans une variable `VITE_` ou dans le code source.
+
+**Il n'y a plus de `PUSH_SYNC_TOKEN`** : l'utilisateur active les notifications via l'autorisation du navigateur. L'API vérifie l'origine, valide les données, limite la fréquence des synchronisations et isole les échéances par installation.
+
+## 2. Générer les clés VAPID (si elles ne sont pas déjà créées)
 
 ```bash
-npm install
 npx web-push generate-vapid-keys
 ```
 
-La commande affiche une clé publique et une clé privée. Garde la clé privée secrète.
+Conserve la clé privée secrète. `VAPID_PUBLIC_KEY` et `VITE_VAPID_PUBLIC_KEY` doivent contenir la même clé publique.
 
-## 2. Créer le stockage technique
+## 3. Planificateur
 
-Crée une base Redis dans Upstash et récupère son URL REST et son token REST. Elle sert uniquement à conserver les abonnements Push et les notifications programmées ; elle ne contient pas les données complètes du village.
-
-## 3. Variables d'environnement Vercel
-
-Ajoute ces variables dans Vercel > Project > Settings > Environment Variables :
-
-| Variable | Valeur |
-|---|---|
-| `VAPID_PUBLIC_KEY` | Clé publique générée à l'étape 1 |
-| `VAPID_PRIVATE_KEY` | Clé privée générée à l'étape 1 |
-| `VAPID_SUBJECT` | `mailto:ton-email@example.com` |
-| `VITE_VAPID_PUBLIC_KEY` | La même clé publique VAPID |
-| `UPSTASH_REDIS_REST_URL` | URL REST Upstash |
-| `UPSTASH_REDIS_REST_TOKEN` | Token REST Upstash |
-| `PUSH_SYNC_TOKEN` | Secret aléatoire partagé avec tes appareils |
-| `CRON_SECRET` | Autre secret aléatoire, réservé au déclencheur Cron |
-
-Génère les deux secrets avec deux commandes séparées :
-
-```bash
-openssl rand -hex 32
-openssl rand -hex 32
-```
-
-Ne mets jamais `VAPID_PRIVATE_KEY`, `UPSTASH_REDIS_REST_TOKEN`, `PUSH_SYNC_TOKEN` ou `CRON_SECRET` dans une variable `VITE_` ou dans le code source.
-
-## 4. Installer / mettre à jour le lockfile
-
-Après avoir récupéré les fichiers, exécute :
-
-```bash
-npm install
-npm run build
-```
-
-`npm install` met à jour `package-lock.json`. Committe aussi ce fichier avant de déployer, car Vercel utilise `npm ci`.
-
-## 5. Déclencher le planificateur toutes les minutes
-
-**Important pour Vercel Hobby (gratuit) :** les Cron Jobs Vercel ne peuvent pas être exécutés toutes les minutes sur ce plan. Pour garder les relances toutes les 5 minutes, utilise un planificateur externe gratuit comme cron-job.org :
+Garde cron-job.org :
 
 - URL : `https://TON-DOMAINE.vercel.app/api/push-cron`
 - Méthode : `GET`
 - Fréquence : toutes les minutes
 - En-tête HTTP : `Authorization: Bearer TON_CRON_SECRET`
 
-Le endpoint refuse les appels sans ce secret. Si ton projet Vercel est sur Pro, tu peux plutôt ajouter un Cron Vercel chaque minute dans `vercel.json` avec `"crons": [{"path":"/api/push-cron","schedule":"* * * * *"}]`.
+Le endpoint cron refuse les appels sans ce secret.
 
-## 6. Activer les appareils
+## 4. Activer les notifications
 
 1. Déploie le projet sur Vercel et ouvre le site en HTTPS.
-2. Ouvre le bouton Notifications dans le dashboard.
-3. Autorise les notifications du navigateur.
-4. Au premier enregistrement de chaque appareil, colle le `PUSH_SYNC_TOKEN` demandé dans la fenêtre. Il est conservé localement sur cet appareil.
-5. Dans les paramètres de chaque compte, active les notifications et règle les options souhaitées.
+2. Ouvre Notifications dans le dashboard.
+3. Clique sur **Autoriser les notifications**, puis accepte la demande du navigateur.
+4. Active les notifications dans les paramètres de chaque compte.
 
-Sur iPhone/iPad, ajoute d'abord la PWA à l'écran d'accueil, puis ouvre-la depuis cette icône pour autoriser les notifications Web Push. L'appareil doit être allumé, connecté à Internet et ne pas bloquer les notifications du site.
+Aucun compte, mot de passe ou token à copier n'est demandé. Chaque navigateur/profil possède un identifiant d'installation aléatoire différent. Les notifications ne sont envoyées qu'à l'abonnement Push enregistré pour cette installation.
 
-## 7. Fonctionnement
+Sur iPhone/iPad, ajoute d'abord la PWA à l'écran d'accueil, puis ouvre-la depuis cette icône pour autoriser les notifications Web Push. L'appareil doit être allumé et connecté à Internet.
 
-Le navigateur envoie au serveur les échéances et les réglages des comptes activés. Le planificateur interroge le serveur chaque minute et envoie les notifications dues. Valider/retirer une amélioration dans le dashboard la retire de la prochaine synchronisation ; ses rappels futurs sont alors supprimés. Les réglages sont indépendants pour chaque compte.
+## 5. Fonctionnement et limites
 
-Le serveur envoie les notifications à tous les appareils enregistrés. Les appareils peuvent être retirés individuellement dans les réglages de notification du navigateur/système. Désactiver les notifications d'un compte dans le dashboard supprime ses rappels, mais conserve les abonnements des appareils pour les autres comptes.
+Le navigateur envoie au serveur les échéances des comptes locaux activés. Le cron vérifie les échéances chaque minute. Les rappels futurs sont recalculés à chaque synchronisation ; valider ou retirer une amélioration les supprime de la prochaine synchronisation.
 
-## Limites
+Les données restent locales : les timers doivent être configurés séparément sur chaque appareil. Les appareils d'un même utilisateur ne sont pas automatiquement regroupés ; chaque installation reçoit uniquement les notifications dont elle a synchronisé les échéances.
 
-- Un appareil éteint ne peut pas afficher une notification pendant qu'il est éteint. Le service Push peut la remettre après rallumage, selon le système et la validité de la notification.
-- Le navigateur / système peut retarder ou limiter la livraison ; Web Push n'est pas une garantie de livraison à la seconde exacte.
-- Les échéances ne sont synchronisées que depuis l'appareil où les données locales existent. Si tu réimportes/recrées un compte sur un autre appareil, ses timers doivent aussi y être configurés pour alimenter le serveur.
-- Il n'y a pas de connexion utilisateur dans ce projet : protège `PUSH_SYNC_TOKEN` et `CRON_SECRET`. Toute personne disposant du jeton Push pourrait enregistrer un appareil sur ton installation.
+La séparation par identifiant d'installation évite les mélanges accidentels, mais ce n'est pas une authentification forte : une API publique sans compte ne peut pas garantir qu'un identifiant ne sera jamais usurpé. L'origine, la validation des données et la limitation de débit réduisent les abus sans demander de mot de passe.
+
+Web Push n'est pas une garantie de livraison à la seconde exacte : le navigateur ou le système peut retarder une notification. Un appareil éteint ne peut pas afficher une notification pendant qu'il est éteint.

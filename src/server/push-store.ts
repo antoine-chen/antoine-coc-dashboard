@@ -3,49 +3,127 @@ import type { VercelRequest, VercelResponse } from '@vercel/node'
 export type PushSettings = { enabled: boolean; beforeEnabled: boolean; beforeMinutes: number; endEnabled: boolean; remindersEnabled: boolean; reminderCount: number; reminderIntervalMinutes: number }
 export type PushUpgrade = { id: string; name: string; endsAt: number }
 export type PushAccount = { id: string; name: string; enabled: boolean; settings: PushSettings; upgrades: PushUpgrade[] }
-export type PushData = { subscriptions: Record<string, any>; jobs: Record<string, { accountId: string; accountName: string; upgradeId: string; upgradeName: string; type: 'before'|'end'|'reminder'; dueAt: number; sent: boolean; reminderIndex?: number }> }
+export type PushJob = { accountId: string; accountName: string; upgradeId: string; upgradeName: string; type: 'before'|'end'|'reminder'; dueAt: number; sent: boolean; reminderIndex?: number }
+export type PushInstallation = { installationId: string; subscription: Record<string, unknown>; jobs: Record<string, PushJob>; updatedAt: number }
 
-const KEY = 'coc-dashboard:push:v1'
+const PREFIX = 'coc-dashboard:push:v2:'
+export const INSTALLATION_ID_PATTERN = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i
+
 export function json(res: VercelResponse, status: number, body: unknown) { res.status(status); res.setHeader('Cache-Control', 'no-store'); res.json(body) }
-export async function redis(command: string[]): Promise<any> {
+export async function redis(command: (string|number)[]): Promise<any> {
     const url = process.env.UPSTASH_REDIS_REST_URL
     const token = process.env.UPSTASH_REDIS_REST_TOKEN
     if (!url || !token) throw new Error('Configuration Upstash manquante (UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN).')
     const response = await fetch(url, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(command) })
     if (!response.ok) throw new Error('Erreur de stockage Upstash.')
-    const result = await response.json() as { result: string | null }
+    const result = await response.json() as { result: any }
+    if (result && 'error' in result && result.error) throw new Error('Erreur Redis.')
     return result.result
 }
-export async function loadPushData(): Promise<PushData> {
-    const raw = await redis(['GET', KEY])
-    if (!raw) return { subscriptions: {}, jobs: {} }
-    try { return JSON.parse(raw) as PushData } catch { return { subscriptions: {}, jobs: {} } }
+
+export async function loadInstallation(installationId: string): Promise<PushInstallation | null> {
+    const raw = await redis(['GET', `${PREFIX}${installationId}`])
+    if (!raw) return null
+    try { return JSON.parse(raw) as PushInstallation } catch { return null }
 }
-export async function savePushData(data: PushData): Promise<void> { await redis(['SET', KEY, JSON.stringify(data)]) }
-export function buildJobs(accounts: PushAccount[], previous: PushData['jobs']): PushData['jobs'] {
-    const jobs: PushData['jobs'] = {}
+export async function saveInstallation(data: PushInstallation): Promise<void> {
+    await redis(['SET', `${PREFIX}${data.installationId}`, JSON.stringify(data)])
+}
+export async function loadInstallations(): Promise<PushInstallation[]> {
+    let cursor = '0'
+    const keys: string[] = []
+    do {
+        const result = await redis(['SCAN', cursor, 'MATCH', `${PREFIX}*`, 'COUNT', '100']) as [string, string[]]
+        cursor = String(result?.[0] ?? '0')
+        keys.push(...(result?.[1] ?? []))
+    } while (cursor !== '0')
+    const installations: PushInstallation[] = []
+    for (const key of keys) {
+        const raw = await redis(['GET', key])
+        if (!raw) continue
+        try { installations.push(JSON.parse(raw) as PushInstallation) } catch { /* ignore corrupted record */ }
+    }
+    return installations
+}
+export async function deleteInstallation(installationId: string): Promise<void> {
+    await redis(['DEL', `${PREFIX}${installationId}`])
+}
+
+export function buildJobs(accounts: PushAccount[], previous: Record<string, PushJob>): Record<string, PushJob> {
+    const jobs: Record<string, PushJob> = {}
     const now = Date.now()
     for (const account of accounts) {
         if (!account.enabled || !account.settings?.enabled) continue
         for (const upgrade of account.upgrades ?? []) {
             if (!upgrade.id || !Number.isFinite(upgrade.endsAt) || upgrade.endsAt <= now - 24*60*60*1000) continue
-            const add = (type: 'before'|'end'|'reminder', dueAt: number, reminderIndex?: number) => {
-                if ((type === 'before' || type === 'reminder') && dueAt <= now) return
+            const add = (type: PushJob['type'], dueAt: number, reminderIndex?: number) => {
+                if (type !== 'end' && dueAt <= now) return
                 const id = `${account.id}:${upgrade.id}:${type}:${reminderIndex ?? 0}`
                 jobs[id] = { accountId: account.id, accountName: account.name, upgradeId: upgrade.id, upgradeName: upgrade.name, type, dueAt, sent: previous[id]?.dueAt === dueAt ? (previous[id]?.sent ?? false) : false, reminderIndex }
             }
-            if (account.settings.beforeEnabled) add('before', upgrade.endsAt - Math.max(1, account.settings.beforeMinutes) * 60000)
+            if (account.settings.beforeEnabled) add('before', upgrade.endsAt - Math.max(1, Math.min(1440, account.settings.beforeMinutes || 15)) * 60000)
             if (account.settings.endEnabled) add('end', upgrade.endsAt)
             if (account.settings.remindersEnabled) {
-                const count = Math.max(0, Math.min(5, account.settings.reminderCount || 0))
-                const interval = Math.max(1, account.settings.reminderIntervalMinutes || 5) * 60000
+                const count = Math.max(0, Math.min(5, Math.floor(account.settings.reminderCount || 0)))
+                const interval = Math.max(1, Math.min(1440, account.settings.reminderIntervalMinutes || 5)) * 60000
                 for (let i=1; i<=count; i++) add('reminder', upgrade.endsAt + interval*i, i)
             }
         }
     }
     return jobs
 }
+
 export function method(req: VercelRequest, res: VercelResponse, allowed: string): boolean {
     if (req.method !== allowed) { json(res, 405, { error: 'Method not allowed' }); return false }
     return true
+}
+
+// Browser-origin guard: useful against cross-site form/fetch abuse, but not a replacement for authentication.
+export function hasTrustedOrigin(req: VercelRequest): boolean {
+    const origin = req.headers.origin
+    const host = req.headers.host
+    if (typeof origin !== 'string' || typeof host !== 'string') return false
+    try {
+        const parsed = new URL(origin)
+        return (parsed.protocol === 'https:' || (parsed.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(parsed.hostname))) && parsed.host.toLowerCase() === host.toLowerCase()
+    } catch { return false }
+}
+
+export function isValidSubscription(value: any): boolean {
+    return Boolean(value && typeof value.endpoint === 'string' && value.endpoint.startsWith('https://') && value.endpoint.length <= 2048 && value.keys && typeof value.keys.p256dh === 'string' && value.keys.p256dh.length <= 256 && typeof value.keys.auth === 'string' && value.keys.auth.length <= 128)
+}
+
+export function sanitizeAccounts(value: any): PushAccount[] | null {
+    if (!Array.isArray(value) || value.length > 30) return null
+    const accounts: PushAccount[] = []
+    for (const account of value) {
+        if (!account || typeof account.id !== 'string' || account.id.length > 128 || typeof account.name !== 'string' || account.name.length > 100 || !Array.isArray(account.upgrades) || account.upgrades.length > 20) return null
+        const settings = account.settings ?? {}
+        const cleanSettings: PushSettings = {
+            enabled: settings.enabled === true,
+            beforeEnabled: settings.beforeEnabled !== false,
+            beforeMinutes: Math.max(1, Math.min(1440, Number(settings.beforeMinutes) || 15)),
+            endEnabled: settings.endEnabled !== false,
+            remindersEnabled: settings.remindersEnabled === true,
+            reminderCount: Math.max(0, Math.min(5, Math.floor(Number(settings.reminderCount) || 0))),
+            reminderIntervalMinutes: Math.max(1, Math.min(1440, Number(settings.reminderIntervalMinutes) || 5)),
+        }
+        const upgrades: PushUpgrade[] = []
+        for (const upgrade of account.upgrades) {
+            if (!upgrade || typeof upgrade.id !== 'string' || upgrade.id.length > 128 || typeof upgrade.name !== 'string' || upgrade.name.length > 100 || !Number.isFinite(Number(upgrade.endsAt))) return null
+            upgrades.push({ id: upgrade.id, name: upgrade.name, endsAt: Number(upgrade.endsAt) })
+        }
+        accounts.push({ id: account.id, name: account.name, enabled: account.enabled === true, settings: cleanSettings, upgrades })
+    }
+    return accounts
+}
+
+export async function allowRateLimitedRequest(req: VercelRequest, installationId: string): Promise<boolean> {
+    const forwarded = req.headers['x-forwarded-for']
+    const ip = (typeof forwarded === 'string' ? forwarded.split(',')[0] : 'unknown').trim().slice(0, 64)
+    const minute = Math.floor(Date.now() / 60000)
+    const key = `coc-dashboard:push:rate:${minute}:${ip}:${installationId}`
+    const count = Number(await redis(['INCR', key]))
+    if (count === 1) await redis(['EXPIRE', key, 120])
+    return count <= 30
 }
