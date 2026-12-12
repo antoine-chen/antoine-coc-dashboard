@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { memo, useEffect, useMemo, useState } from 'react'
 import { Timer } from 'lucide-react'
 import { formatAttackDuration, formatRemaining } from '../utils/time'
 
@@ -81,7 +81,7 @@ function playerAttackStatus(war: Item | null, playerTag: string, attacksPerMembe
     return attacks >= attacksPerMember ? 'done' : 'remaining'
 }
 
-export function ActivityPanel({ tag, clanTag, regularClanTag, leagueClanTag, mode = 'all' }: Props) {
+function ActivityPanelComponent({ tag, clanTag, regularClanTag, leagueClanTag, mode = 'all' }: Props) {
     const [clock, setClock] = useState(Date.now())
     const [timers, setTimers] = useState<{ regular: number | null; league: number | null }>({ regular: null, league: null })
     const [attackStatus, setAttackStatus] = useState<{ regular: AttackStatus; league: AttackStatus }>({ regular: 'unknown', league: 'unknown' })
@@ -99,7 +99,12 @@ export function ActivityPanel({ tag, clanTag, regularClanTag, leagueClanTag, mod
     }, [])
 
     useEffect(() => {
-        const interval = window.setInterval(() => setClock(Date.now()), 1000)
+        // Les minuteurs sont affichés à la minute : éviter un rendu par seconde.
+        const updateClock = () => {
+            if (document.visibilityState === 'visible') setClock(Date.now())
+        }
+        const interval = window.setInterval(updateClock, 30_000)
+        document.addEventListener('visibilitychange', updateClock)
         const controller = new AbortController()
         const loadClan = async (type: string, target: string) => {
             const response = await fetch(`/api/clan-activity?tag=${encodeURIComponent(target)}&type=${type}`, { signal: controller.signal })
@@ -124,9 +129,9 @@ export function ActivityPanel({ tag, clanTag, regularClanTag, leagueClanTag, mod
         Promise.allSettled([
             regularTag ? loadClan('currentwar', regularTag) : Promise.resolve(null),
             leagueTag ? loadClan('leaguegroup', leagueTag) : Promise.resolve(null),
-            loadPlayerStats('random'),
-            loadPlayerStats('cwl'),
-            regularTag ? loadClan('capitalraids', regularTag) : Promise.resolve(null),
+            mode === 'all' ? loadPlayerStats('random') : Promise.resolve([]),
+            mode === 'all' ? loadPlayerStats('cwl') : Promise.resolve([]),
+            mode === 'all' && regularTag ? loadClan('capitalraids', regularTag) : Promise.resolve(null),
         ]).then(async results => {
             if (controller.signal.aborted) return
             const currentWar = results[0].status === 'fulfilled' ? results[0].value as WarResponse | null : null
@@ -178,8 +183,12 @@ export function ActivityPanel({ tag, clanTag, regularClanTag, leagueClanTag, mod
             }
         }).finally(() => { if (!controller.signal.aborted) setLoading(false) })
 
-        return () => { controller.abort(); window.clearInterval(interval) }
-    }, [tag, regularClanTag, leagueClanTag, refreshKey])
+        return () => {
+            controller.abort()
+            window.clearInterval(interval)
+            document.removeEventListener('visibilitychange', updateClock)
+        }
+    }, [tag, regularClanTag, leagueClanTag, refreshKey, mode])
 
     useEffect(() => {
         if (typeof Notification === 'undefined' || Notification.permission !== 'granted' || localStorage.getItem('coc-notifications-enabled') !== 'true') return
@@ -279,3 +288,6 @@ export function ActivityPanel({ tag, clanTag, regularClanTag, leagueClanTag, mod
     </div>
 }
 
+// Les panneaux sont coûteux (données de guerre et timers) : ne pas les
+// rerendre quand seule l'horloge du dashboard ou un autre compte change.
+export const ActivityPanel = memo(ActivityPanelComponent)

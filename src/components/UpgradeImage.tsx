@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { memo, useEffect, useMemo, useState } from 'react'
 import { upgradeImageCandidates } from '../data/assets'
 import type { UpgradeCategory } from '../types'
 
@@ -9,7 +9,7 @@ type Props = {
     alt?: string
 }
 
-export function UpgradeImage({ name, category, className, alt = '' }: Props) {
+function UpgradeImageComponent({ name, category, className, alt = '' }: Props) {
     const candidates = useMemo(
         () => upgradeImageCandidates(name, category),
         [name, category],
@@ -48,3 +48,7 @@ export function UpgradeImage({ name, category, className, alt = '' }: Props) {
         />
     )
 }
+
+// Les props étant primitives, React peut conserver l'image entre deux ticks
+// de l'horloge globale sans recalculer ses candidats.
+export const UpgradeImage = memo(UpgradeImageComponent)

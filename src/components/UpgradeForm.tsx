@@ -70,8 +70,15 @@ function isBuildingAvailableAtTownHall(name: string, level?: number | null): boo
 const DEFENSE_NAMES = new Set(['Canon','Canon à ricochet','Tour d’archers','Tour multi-archères','Tour multi-équipée','Mortier','Défense antiaérienne','Tesla camouflée','Tour de sorciers','Tour de super sorciers','Tour de l’enfer','Arc-X','Aigle artilleur','Artillerie infernale','Catapulte erratique','Tour artificière','Cracheur de feu','Tour vengeuse','Tour à piques','Monolithe','Tour runique','Tour à bombes','Propulseur d’air'])
 const TRAP_NAMES = new Set(['Bombe','Bombe géante','Bombe aérienne','Mine chercheuse','Piège à ressort','Piège squelettique','Piège tornade','Bombe giga','Cabane de gobelin'])
 function buildingGroup(name: string): 'defense' | 'building' | 'trap' { return TRAP_NAMES.has(name) ? 'trap' : DEFENSE_NAMES.has(name) ? 'defense' : 'building' }
+const entryIndexes = new WeakMap<GameDataFile, Map<string, GameDataEntry>>()
+function findEntry(file: GameDataFile | undefined, englishName: string): GameDataEntry | undefined {
+  if (!file) return undefined
+  let index = entryIndexes.get(file)
+  if (!index) { index = new Map(file.entries.map(entry => [fold(entry.name), entry])); entryIndexes.set(file, index) }
+  return index.get(fold(englishName))
+}
 function getCostFact(file: GameDataFile | undefined, englishName: string): { label: string; value: string; resource: 'gold' | 'elixir' | 'dark-elixir' | null } | null {
-  const entry = file?.entries.find(item => fold(item.name) === fold(englishName))
+  const entry = findEntry(file, englishName)
   const pair = Object.entries(entry?.facts ?? {}).find(([key]) => /cost|price|co[uû]t/i.test(key))
   if (!pair) return null
   const key = pair[0].toLowerCase()
@@ -79,7 +86,7 @@ function getCostFact(file: GameDataFile | undefined, englishName: string): { lab
   return { label: pair[0], value: pair[1], resource }
 }
 function getGameEntry(file: GameDataFile | undefined, englishName: string): GameDataEntry | undefined {
-  return file?.entries.find(entry => fold(entry.name) === fold(englishName))
+  return findEntry(file, englishName)
 }
 function numericStat(source: Record<string, unknown> | undefined, pattern: RegExp): number | undefined {
   if (!source) return undefined
@@ -208,18 +215,15 @@ export function UpgradeForm({ initial, mode, townHallLevel, playerLevels = [], h
     // Les éléments max et non débloqués restent visibles, mais seront désactivés dans la liste.
     // Les éléments verrouillés par HDV restent dans le catalogue ; ils sont désactivés dans le rendu.
     return true
-  }).sort((a, b) => {
-    // Les éléments déjà au niveau maximum restent visibles, mais passent après
-    // toutes les améliorations encore possibles, dans les deux catalogues.
-    const isMax = (item: typeof UPGRADE_CATALOG[number]) => {
-      const level = getLevel(item.name, playerLevels, item.category)
-      if (!level) return false
-      const file = gameData[dataKind(item.category, item.name)]
-      const max = level.maxLevel ?? findUpgradeGameInfo(file, dataName(item.name, item.category), level.level)?.maxLevel
-      return Boolean(max && level.level >= max)
-    }
-    return Number(isMax(a)) - Number(isMax(b))
-  }), [allowed, categoryFilter, deferredSearch, townHallLevel, playerLevels, mode, gameData, hasVillageImport])
+  }).map((item, index) => {
+    // Calculer une seule fois le statut max de chaque entrée : le recalculer
+    // dans le comparateur de tri multipliait les recherches de niveaux par N log N.
+    const level = getLevel(item.name, playerLevels, item.category)
+    if (!level) return { item, index, isMax: false }
+    const file = gameData[dataKind(item.category, item.name)]
+    const max = level.maxLevel ?? findUpgradeGameInfo(file, dataName(item.name, item.category), level.level)?.maxLevel
+    return { item, index, isMax: Boolean(max && level.level >= max) }
+  }).sort((a, b) => Number(a.isMax) - Number(b.isMax) || a.index - b.index).map(({ item }) => item), [allowed, categoryFilter, deferredSearch, townHallLevel, playerLevels, mode, gameData, hasVillageImport])
 
   function selectItem(item: typeof UPGRADE_CATALOG[number], instance?: PlayerItemLevel) {
     // La sélection du catalogue ne modifie pas le texte de recherche.

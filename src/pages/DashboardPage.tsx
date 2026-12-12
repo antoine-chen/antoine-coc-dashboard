@@ -142,7 +142,9 @@ export function DashboardPage({ accounts, onChange, onAdd }: { accounts: Account
   document.addEventListener('visibilitychange', refreshOnReturn)
   return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', refreshOnReturn) }
  }, [])
- useEffect(() => { void syncPushSchedules(accounts).catch(error => console.warn('Push schedule sync failed', error)) }, [JSON.stringify(accounts.map(account => ({ id: account.id, notifications: account.notifications, workers: account.workers, laboratory: account.laboratory })))])
+ // La référence accounts ne change que lors d'une vraie mise à jour des données.
+ // Évite de sérialiser tout le contenu des villages à chaque rafraîchissement de l'horloge.
+ useEffect(() => { void syncPushSchedules(accounts).catch(error => console.warn('Push schedule sync failed', error)) }, [accounts])
  useEffect(() => {
   accounts.forEach(account => {
    const workerAssignment = account.apprenticeAssignment
