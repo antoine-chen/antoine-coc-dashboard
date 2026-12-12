@@ -251,7 +251,20 @@ export function UpgradeForm({ initial, mode, townHallLevel, playerLevels = [], h
     if (!item) { setError('Choisis un élément dans la liste ou « élément non trouvé ».'); return }
     if (!Number.isFinite(minutes) || minutes < 1) { setError('Durée invalide. Exemple : 3 = 3 jours, 3.14 = 3 jours et 14 h, 0.6 = 6 h (maximum 23 h après le point).'); return }
     const now = Date.now()
-    onSave({ id: initial?.id ?? crypto.randomUUID(), name: item.name, category: item.category, playerItemId: item.playerItemId, levelFrom: selectedLevels.from, levelTo: selectedLevels.to, durationMinutes: minutes, startedAt: initial?.startedAt ?? now, endsAt: now + minutes * 60000, status: 'active', manualDuration: durationEdited })
+    const sameItem = Boolean(initial) && initial!.name === item.name && initial!.category === item.category && initial!.playerItemId === item.playerItemId
+    if (initial && sameItem) {
+      // Modification d'une amélioration en cours : le timer ne repart pas de zéro.
+      if (duration === minutesToDuration(initial.durationMinutes)) {
+        // Durée inchangée : on garde tel quel endsAt (aides, boosts et potions déjà appliqués inclus).
+        onSave({ ...initial, levelFrom: selectedLevels.from, levelTo: selectedLevels.to, manualDuration: durationEdited || initial.manualDuration })
+      } else {
+        // Durée modifiée : recalcul depuis le vrai début de l'amélioration.
+        onSave({ ...initial, levelFrom: selectedLevels.from, levelTo: selectedLevels.to, durationMinutes: minutes, endsAt: initial.startedAt + minutes * 60000, manualDuration: durationEdited, notifiedBefore: false, notifiedEnd: false, lastReminderAt: undefined })
+      }
+      return
+    }
+    // Nouvelle amélioration (ou élément remplacé) : le timer démarre maintenant.
+    onSave({ id: initial?.id ?? crypto.randomUUID(), name: item.name, category: item.category, playerItemId: item.playerItemId, levelFrom: selectedLevels.from, levelTo: selectedLevels.to, durationMinutes: minutes, startedAt: now, endsAt: now + minutes * 60000, status: 'active', manualDuration: durationEdited })
   }
 
   const selectedFile = selectedItem ? gameData[dataKind(selectedItem.category, selectedItem.name)] : undefined
