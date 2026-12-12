@@ -1,0 +1,80 @@
+/* Page Stats */
+.stats-page { display:flex; flex-direction:column; gap:14px; }
+.stats-header h2 { margin:0; color:#30383d; font-size:22px; font-weight:800; letter-spacing:-.02em; }
+.stats-search { display:flex; align-items:center; gap:9px; padding:7px 8px 7px 13px; border:1px solid #d5dadd; border-radius:12px; background:#fff; color:#79858c; }
+.stats-search:focus-within { border-color:#c69b42; box-shadow:0 0 0 3px rgb(198 155 66 / 14%); }
+.stats-search input { flex:1; min-width:0; border:0; outline:0; background:transparent; color:#343b41; font-size:14px; }
+.stats-favorites h3 { display:flex; align-items:center; gap:6px; margin:0 0 8px; color:#6b767d; font-size:12px; font-weight:800; }
+.stats-favorites h3 svg { color:#d9a42f; }
+.stats-favorites-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); gap:8px; }
+.stats-favorite-card { position:relative; border:1px solid #dfe3e5; border-radius:12px; background:#f7f8f8; transition:border-color .15s, box-shadow .15s, transform .15s; }
+.stats-favorite-card:hover { border-color:#c3ccd0; box-shadow:0 4px 12px rgba(30,45,52,.07); transform:translateY(-1px); }
+.stats-favorite-main { display:flex; width:100%; align-items:center; gap:10px; border:0; border-radius:12px; background:transparent; padding:10px 30px 10px 10px; color:inherit; text-align:left; }
+.stats-favorite-badge { width:38px; height:38px; flex:0 0 38px; object-fit:contain; }
+.stats-badge-empty { display:grid; place-items:center; border-radius:10px; background:#e5e9eb; color:#7d8990; }
+.stats-favorite-text { display:flex; min-width:0; flex:1; flex-direction:column; gap:2px; }
+.stats-favorite-text strong { overflow:hidden; color:#30383d; font-size:13px; text-overflow:ellipsis; white-space:nowrap; }
+.stats-favorite-text small { overflow:hidden; color:#7d878e; font-size:10px; text-overflow:ellipsis; white-space:nowrap; }
+.stats-favorite-rank { display:flex; flex:0 0 auto; flex-direction:column; align-items:center; gap:2px; max-width:74px; }
+.stats-favorite-rank img { width:28px; height:28px; object-fit:contain; }
+.stats-favorite-rank small { overflow:hidden; max-width:100%; color:#6f7a81; font-size:9px; text-overflow:ellipsis; white-space:nowrap; }
+.stats-favorite-remove { position:absolute; top:6px; right:6px; display:grid; width:20px; height:20px; place-items:center; border:0; border-radius:6px; background:transparent; color:#9aa3a8; }
+.stats-favorite-remove:hover { background:#f0e4e4; color:#a05555; }
+
+.stats-player-card { display:flex; align-items:center; gap:14px; flex-wrap:wrap; padding:16px; border:1px solid #d5d9dc; border-radius:16px; background:linear-gradient(120deg,#f1f2f3,#f9fafa); }
+.stats-player-badge { width:62px; height:62px; flex:0 0 62px; object-fit:contain; }
+.stats-player-info { display:flex; min-width:140px; flex:1; flex-direction:column; gap:3px; }
+.stats-player-info strong { color:#252b31; font-size:20px; font-weight:800; letter-spacing:-.02em; }
+.stats-player-info span { color:#68747b; font-size:12px; font-variant-numeric:tabular-nums; }
+.stats-player-info small { color:#8a949a; font-size:12px; }
+.stats-player-meta { display:flex; flex-wrap:wrap; gap:8px; }
+.stats-meta-chip { display:flex; align-items:center; gap:8px; padding:7px 11px; border:1px solid #e0e4e6; border-radius:11px; background:#fff; }
+.stats-meta-chip img { width:36px; height:36px; object-fit:contain; }
+.stats-meta-chip span { display:flex; flex-direction:column; gap:2px; }
+.stats-meta-chip small { color:#8a949a; font-size:9px; text-transform:uppercase; letter-spacing:.06em; }
+.stats-meta-chip strong { color:#30383d; font-size:13px; }
+.stats-star { align-self:flex-start; color:#8b969c; }
+.stats-star.active { border-color:#e3c37a; background:#fbf2dc; color:#c8921a; }
+
+.stats-mode-tiles { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.stats-mode-tile { display:flex; flex-direction:column; gap:5px; border:1px solid #dfe3e5; border-radius:14px; background:#f7f8f8; padding:14px 15px; color:#59636a; text-align:left; transition:border-color .15s, background .15s, box-shadow .15s; }
+.stats-mode-tile:hover { border-color:#c5cdd1; }
+.stats-mode-tile.active { border-color:#d2a33e; background:#fffaf0; box-shadow:inset 0 0 0 1px #ecd29a; }
+.stats-mode-title { display:flex; align-items:center; gap:7px; font-size:12px; font-weight:700; }
+.stats-mode-title img { width:22px; height:22px; object-fit:contain; }
+.stats-mode-rate { color:#252b31; font-size:30px; font-weight:850; line-height:1.1; letter-spacing:-.03em; }
+.stats-mode-tile small { color:#7d878e; font-size:11px; }
+.stats-mode-tile small b { color:#3f4a51; }
+
+.stats-war-list { display:flex; flex-direction:column; gap:9px; }
+.stats-war-card { border:1px solid #dfe3e5; border-radius:13px; background:#f7f8f8; padding:12px 14px; }
+.stats-war-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; margin-bottom:8px; padding-bottom:9px; border-bottom:1px solid #e6e9ea; }
+.stats-war-heading > div:first-child { display:flex; min-width:0; flex-direction:column; gap:3px; }
+.stats-war-heading strong { overflow:hidden; color:#30383d; font-size:13px; text-overflow:ellipsis; white-space:nowrap; }
+.stats-war-heading small { color:#8a949a; font-size:11px; }
+.stats-war-score { display:flex; flex:0 0 auto; flex-direction:column; align-items:flex-end; gap:3px; }
+.stats-score-stars { color:#454f56; font-size:13px; font-variant-numeric:tabular-nums; }
+.stats-result { border-radius:999px; padding:2px 8px; font-size:10px; font-weight:800; }
+.stats-result.win { background:#dcebe1; color:#2f7a4f; }
+.stats-result.draw { background:#ecebe2; color:#7a7433; }
+.stats-result.loss { background:#f4e1e1; color:#a34949; }
+.stats-attack-row { display:grid; grid-template-columns:minmax(0,1fr) 54px 48px 56px; align-items:center; gap:8px; padding:6px 0; color:#5f6a71; font-size:12px; }
+.stats-attack-row + .stats-attack-row { border-top:1px dashed #e4e8ea; }
+.stats-attack-target { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.stats-attack-target b { color:#39434a; }
+.stats-attack-target small { margin-left:4px; color:#8a949a; font-size:10px; }
+.stats-stars { color:#c9ced1; font-size:12px; letter-spacing:1px; text-align:center; }
+.stats-stars.s1, .stats-stars.s2 { color:#e0a82c; }
+.stats-stars.s3 { color:#e8a000; }
+.stats-attack-percent { color:#39434a; font-weight:700; text-align:right; font-variant-numeric:tabular-nums; }
+.stats-attack-time { display:inline-flex; align-items:center; justify-content:flex-end; gap:3px; color:#7d878e; font-size:11px; font-variant-numeric:tabular-nums; }
+.stats-more { align-self:center; }
+.stats-note { color:#8a949a; font-size:10px; line-height:1.5; }
+@media (max-width:560px) {
+    .stats-mode-rate { font-size:26px; }
+    .stats-attack-row { grid-template-columns:minmax(0,1fr) 46px 40px 48px; gap:5px; font-size:11px; }
+    .stats-war-heading { flex-direction:column; gap:6px; }
+    .stats-war-score { align-items:flex-start; flex-direction:row; flex-wrap:wrap; gap:8px; }
+    .stats-player-card { padding:13px; }
+    .stats-player-meta { width:100%; }
+}
