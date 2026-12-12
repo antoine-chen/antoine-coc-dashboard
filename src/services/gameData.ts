@@ -45,6 +45,14 @@ export function findUpgradeGameInfo(file: GameDataFile | undefined, englishName:
     return { level: currentLevel, maxLevel, durationSeconds: typeof rawTime === 'number' && rawTime > 0 ? rawTime : null, townHallRequired: rawTownHall }
 }
 
+export function findMaxUpgradeLevel(file: GameDataFile | undefined, englishName: string): number | undefined {
+    if (!file) return undefined
+    const entry = file.entries.find(item => sameGameName(item.name, englishName))
+    if (!entry) return undefined
+    const levels = (entry.tables ?? []).flatMap(table => table.records ?? []).map(record => record.level).filter(Number.isFinite)
+    return levels.length ? Math.max(...levels) : undefined
+}
+
 function sameGameName(left: string, right: string) {
     const normalize = (value: string) => fold(value).replace(/spell$/, '')
     return normalize(left) === normalize(right)

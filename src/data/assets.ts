@@ -20,7 +20,7 @@ const aliases: Record<string, string> = {
   // Engins de siège
   demolisseur:'wall_wrecker', dirigeable_de_combat:'battle_blimp', broyeur_de_pierres:'stone_slammer', casernes_de_siege:'siege_barracks', lance_buches:'log_launcher', catapulte_d_esprits:'flame_flinger', catapulte_desprits:'flame_flinger', foreuse_de_combat:'battle_drill', lance_troupes:'troop_launcher',
   // Brigades (squads) : ce sont des icônes d'unités, pas des bâtiments.
-  brigade_barbares_et_archeres:'barch_squad', brigade_geants_et_sorciers:'giant_wizard_squad', brigade_sapeurs:'wall_breaker_squad', brigade_gargouilles:'minion_squad', brigade_ballons:'balloon_squad', brigade_golems_et_sorcieres:'golem_witch_squad', brigade_chevaucheurs_de_cochon:'hog_rider_squad', brigade_mineurs:'miner_squad', brigade_guerisseuses:'healer_squad', brigade_pekka_titanide:'pekka_titan_squad', brigade_pekka_titan:'pekka_titan_squad', brigade_dragons:'dragon_squad', brigade_bebes_dragons:'baby_dragon_squad',
+  brigade_barbares_et_archeres:'barch_squad', brigade_geants_et_sorciers:'giant_wizard_squad', brigade_sapeurs:'wall_breaker_squad', brigade_gargouilles:'minion_squad', brigade_ballons:'balloon_squad', brigade_golems_et_sorcieres:'golem_witch_squad', brigade_chevaucheurs_de_cochon:'hog_rider_squad', brigade_mineurs:'miner_squad', brigade_guerisseuses:'healer_squad', brigade_pekka_titanide:'pekka_titan_squad', brigade_p_e_k_k_a_titanide:'pekka_titan_squad', brigade_pekka_titan:'pekka_titan_squad', brigade_dragons:'dragon_squad', brigade_bebes_dragons:'baby_dragon_squad',
 }
 function slug(value: string) {
   const key = value.toLocaleLowerCase('fr').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/œ/g, 'oe').replace(/æ/g, 'ae').replace(/[.’']/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '')
@@ -42,22 +42,17 @@ export function upgradeImageCandidates(name: string, category: AssetCategory): s
   let candidates: string[]
 
   if (category === 'spell') {
-    candidates = key === 'overgrowth'
-        ? [`${CDN}/spells/overgrowth_spell.webp`, `${CDN}/spells/overgrowth.webp`, `${CDN}/spells/overgrowth/icon.webp`]
-        : [`${CDN}/spells/${key}.webp`, `${CDN}/spells/${key}_spell.webp`, `${CDN}/spells/${key}/icon.webp`]
+    const spellKey = key.endsWith('_spell') ? key.slice(0, -6) : key
+    candidates = [...new Set([spellKey, `${spellKey}_spell`, key])].flatMap(name => [
+      `${CDN}/spells/${name}.webp`, `${CDN}/spells/${name}.png`,
+      `${CDN}/spells/${name}/icon.webp`, `${CDN}/spells/${name}/level_1.webp`,
+    ])
   } else if (category === 'hero') {
     candidates = [`${CDN}/heroes/${key}/icon.webp`, `${CDN}/heroes/${key}.webp`]
   } else if (category === 'brigade') {
-    const representative: Record<string, string[]> = {
-      pekka_titan_squad: ['pekka', 'electro_titan'],
-      dragon_squad: ['dragon'],
-      baby_dragon_squad: ['baby_dragon'],
-    }
-    candidates = [
-      `${CDN}/squads/${key}/icon.webp`, `${CDN}/squads/${key}.webp`,
-      `${CDN}/troops/${key}/icon.webp`, `${CDN}/troops/${key}.webp`,
-      ...(representative[key] ?? []).flatMap(unit => [`${CDN}/troops/${unit}/icon.webp`, `${CDN}/troops/${unit}.webp`]),
-    ]
+    // L'illustration de chaque brigade est composée dans UpgradeForm avec
+    // les vraies icônes de toutes les troupes qui la constituent.
+    candidates = []
   } else if (category === 'troop' || category === 'siege') {
     candidates = [`${CDN}/troops/${key}/icon.webp`, `${CDN}/troops/${key}.webp`]
   } else if (trapNames.has(name)) {

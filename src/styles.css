@@ -1136,3 +1136,45 @@ button:disabled { opacity: .6; cursor: wait; }
 .suggestion-image-missing { background:rgba(125,139,145,.08); border-radius:7px; }
 .catalog-level-image > b.is-max-level { min-width:20px; padding:2px 6px; border-color:#fff1c7; background:#c49a35; color:#fff; }
 .not-unlocked-label { display:block; margin-top:3px; color:#9aa3a7; font-size:10px; font-weight:600; }
+
+
+/* Alignement du catalogue et libellés courts des éléments verrouillés. */
+.upgrade-catalog-list { flex-direction:column; align-items:stretch; width:100%; }
+.upgrade-catalog-list > .upgrade-option,
+.upgrade-catalog-list > .not-found-option { width:100%; min-width:0; justify-content:flex-start; text-align:left; }
+.upgrade-catalog-list .upgrade-option-name { flex:1 1 auto; min-width:0; }
+.upgrade-option-locked { opacity:.58; cursor:not-allowed; background:rgba(125,139,145,.045); }
+.upgrade-option-locked:hover { transform:none; }
+
+
+/* Icônes de brigades : composition des véritables troupes de chaque groupe. */
+.brigade-composite {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    flex: 0 0 48px;
+}
+.brigade-composite img {
+    position: absolute;
+    width: 34px;
+    height: 34px;
+    object-fit: contain;
+    filter: drop-shadow(0 1px 1px rgb(0 0 0 / 18%));
+}
+.brigade-composite-2 img:first-child {
+    left: 0;
+    bottom: 1px;
+    z-index: 1;
+}
+.brigade-composite-2 img:last-child {
+    right: 0;
+    top: 0;
+    z-index: 2;
+}
+
+.catalog-level-image > img { width:34px; height:34px; object-fit:contain; }
+.catalog-level-image .brigade-composite { width:38px; height:38px; flex:0 0 38px; }
+.catalog-level-image .brigade-composite img { width:29px; height:29px; }
