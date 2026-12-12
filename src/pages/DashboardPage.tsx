@@ -296,6 +296,12 @@ export function DashboardPage({ accounts, onChange, onAdd }: { accounts: Account
    const currentUpgrade = isLab ? account.laboratory : account.workers[slot as number]
    const assignment = isLab ? account.labAssistantAssignment : account.apprenticeAssignment?.slot === slot ? account.apprenticeAssignment : null
    const helperLevel = isLab ? (account.labAssistantLevel || 1) : (account.builderApprenticeLevel || 1)
+   const displayEndAt = currentUpgrade ? getUpgradeDisplayEndAt(currentUpgrade, account, isLab ? 'lab' : 'worker', isLab ? null : slot as number, clock) : clock
+   const upgradeProgress = currentUpgrade && displayEndAt > currentUpgrade.startedAt
+       ? Math.min(100, Math.max(0, ((clock - currentUpgrade.startedAt) / (displayEndAt - currentUpgrade.startedAt)) * 100))
+       : currentUpgrade && clock >= displayEndAt ? 100 : 0
+   const startedLabel = currentUpgrade ? new Date(currentUpgrade.startedAt).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' }) : ''
+   const finishLabel = currentUpgrade ? new Date(displayEndAt).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' }) : ''
    const cancelHelper = () => update(account.id, current => {
     const now = Date.now()
     if (isLab) {
@@ -331,8 +337,13 @@ export function DashboardPage({ accounts, onChange, onAdd }: { accounts: Account
      {currentUpgrade ? <div className="upgrade-active-layout">
       <div className="upgrade-active-summary">
        <UpgradeImage className="upgrade-active-image" name={currentUpgrade.name} category={currentUpgrade.category} alt={currentUpgrade.name}/>
-       <div className="upgrade-active-info"><span className="upgrade-state-label">AMÉLIORATION EN COURS</span><h3>{currentUpgrade.name}</h3>{currentUpgrade.levelFrom && <small>Niveau {currentUpgrade.levelFrom} → {currentUpgrade.levelTo ?? '?'}</small>}<strong className="upgrade-active-timer">{formatUpgradeTimer(getUpgradeDisplayEndAt(currentUpgrade, account, isLab ? 'lab' : 'worker', isLab ? null : slot as number, clock), clock)}</strong></div>
+       <div className="upgrade-active-info"><span className="upgrade-state-label"><i/> AMÉLIORATION EN COURS</span><h3>{currentUpgrade.name}</h3>{currentUpgrade.levelFrom && <small>Niveau {currentUpgrade.levelFrom} → {currentUpgrade.levelTo ?? '?'}</small>}<strong className="upgrade-active-timer">{formatUpgradeTimer(displayEndAt, clock)}</strong><span className="upgrade-active-remaining-label">Temps restant</span></div>
       </div>
+      <section className="upgrade-progress-panel" aria-label="Progression de l’amélioration">
+       <div className="upgrade-progress-heading"><strong>Progression</strong><b>{Math.round(upgradeProgress)}%</b></div>
+       <div className="upgrade-progress-track"><span style={{ width: `${upgradeProgress}%` }}/></div>
+       <div className="upgrade-progress-dates"><span><small>Début</small><strong>{startedLabel}</strong></span><span><small>Fin estimée</small><strong>{finishLabel}</strong></span></div>
+      </section>
       {assignment && <div className="upgrade-helper-assignment"><img src={isLab ? '/images/boosts/lab-helper.webp' : '/images/boosts/builder-helper.webp'} alt=""/><span><strong>{isLab ? 'Apprenti labo' : 'Apprenti ouvrier'}</strong><small>Niveau {helperLevel} · {getAssistantTimer(assignment, isLab ? account.labHelperReadyAt : account.builderHelperReadyAt, clock)}</small></span><button className="btn-danger btn-small" onClick={cancelHelper}>Retirer</button></div>}
       <div className="upgrade-active-actions">
        <button className="btn-primary" onClick={() => { completeUpgrade(account.id, slot); setEditing(null) }}><Check size={15}/> Terminer</button>

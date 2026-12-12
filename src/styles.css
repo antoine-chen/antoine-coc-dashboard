@@ -1413,3 +1413,38 @@ button:disabled { opacity: .6; cursor: wait; }
     align-self: center;
     margin: 0;
 }
+
+
+/* Vue détaillée d'une amélioration active : progression et échéance lisibles. */
+.upgrade-busy-modal { background:linear-gradient(180deg,#ffffff 0%,#f8faf9 100%); }
+.upgrade-busy-modal .upgrade-active-layout { gap:16px; }
+.upgrade-busy-modal .upgrade-active-summary { position:relative; min-height:190px; align-items:center; gap:26px; padding:28px 32px; border-color:#dce7df; background:radial-gradient(circle at 12% 50%,rgba(226,239,229,.8),transparent 42%),linear-gradient(125deg,#f9fbf9,#edf3ef); box-shadow:0 8px 24px rgba(45,68,53,.045); }
+.upgrade-busy-modal .upgrade-active-image { width:142px; height:142px; flex-basis:142px; padding:8px; border-radius:18px; background:rgba(255,255,255,.62); }
+.upgrade-busy-modal .upgrade-active-info { gap:7px; }
+.upgrade-busy-modal .upgrade-state-label { display:flex; align-items:center; gap:8px; color:#66816d; letter-spacing:.1em; }
+.upgrade-state-label i { width:7px; height:7px; border-radius:50%; background:#4ca873; box-shadow:0 0 0 4px rgba(76,168,115,.13); }
+.upgrade-busy-modal .upgrade-active-info h3 { font-size:26px; letter-spacing:-.025em; }
+.upgrade-busy-modal .upgrade-active-info > small { font-size:13px; }
+.upgrade-busy-modal .upgrade-active-timer { margin-top:5px; color:#936b22; font-size:30px; line-height:1.1; }
+.upgrade-active-remaining-label { color:#89948d; font-size:10px; font-weight:750; letter-spacing:.08em; text-transform:uppercase; }
+.upgrade-progress-panel { padding:18px 20px; border:1px solid #e3e9e5; border-radius:14px; background:#fff; box-shadow:0 3px 12px rgba(40,55,45,.035); }
+.upgrade-progress-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:11px; color:#4c5b51; font-size:12px; }
+.upgrade-progress-heading b { color:#557b60; font-size:14px; font-variant-numeric:tabular-nums; }
+.upgrade-progress-track { height:9px; overflow:hidden; border-radius:99px; background:#edf1ee; box-shadow:inset 0 1px 2px rgba(35,50,40,.07); }
+.upgrade-progress-track span { display:block; height:100%; border-radius:inherit; background:linear-gradient(90deg,#8eb99a,#4c9d69); transition:width .35s ease; }
+.upgrade-progress-dates { display:flex; justify-content:space-between; gap:14px; margin-top:12px; }
+.upgrade-progress-dates > span { display:flex; min-width:0; flex-direction:column; gap:4px; }
+.upgrade-progress-dates > span:last-child { text-align:right; }
+.upgrade-progress-dates small { color:#929d96; font-size:9px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; }
+.upgrade-progress-dates strong { color:#657269; font-size:11px; font-weight:700; font-variant-numeric:tabular-nums; }
+.upgrade-busy-modal .upgrade-helper-assignment { margin:0; padding:12px 14px; border-radius:12px; background:linear-gradient(110deg,#f7faf8,#f0f5f1); }
+.upgrade-busy-modal .upgrade-active-actions { padding-top:2px; }
+@media(max-width:650px) {
+    .upgrade-busy-modal .upgrade-active-summary { min-height:0; gap:12px; padding:15px; }
+    .upgrade-busy-modal .upgrade-active-image { width:82px; height:82px; flex-basis:82px; padding:4px; border-radius:12px; }
+    .upgrade-busy-modal .upgrade-active-info h3 { font-size:18px; }
+    .upgrade-busy-modal .upgrade-active-timer { font-size:21px; }
+    .upgrade-progress-panel { padding:13px; }
+    .upgrade-progress-dates strong { font-size:9px; }
+}
+.upgrade-busy-modal > .upgrade-active-layout { width:min(920px,100%); margin:auto; }
