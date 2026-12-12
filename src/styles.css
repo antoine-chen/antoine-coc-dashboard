@@ -1587,3 +1587,82 @@ button:disabled { opacity: .6; cursor: wait; }
     }
     .upgrade-catalog-list .upgrade-option { contain-intrinsic-size: 58px; }
 }
+
+
+/* Mobile: six ouvriers sur une seule ligne, repérés par numéro et couleur. */
+@media (max-width: 650px) {
+    .worker-modal-tabs {
+        display: grid;
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+        align-items: center;
+        gap: 6px;
+        min-width: 0;
+    }
+    .worker-modal-tab {
+        width: 100%;
+        min-width: 0;
+        min-height: 38px;
+        aspect-ratio: 1;
+        display: grid;
+        place-items: center;
+        padding: 0;
+        border-radius: 50%;
+        border: 1px solid #b8d8c2;
+        background: #e7f5eb;
+        color: #176b3a;
+        box-shadow: none;
+    }
+    .worker-modal-tab.busy {
+        border-color: #efb4b4;
+        background: #fdeaea;
+        color: #b42323;
+    }
+    .worker-modal-tab span { font-size: 14px; font-weight: 850; line-height: 1; }
+    .worker-modal-tab.active {
+        outline: 2px solid #637d6b;
+        outline-offset: 2px;
+        box-shadow: none;
+    }
+    .worker-modal-tab:hover { transform: none; }
+}
+
+/* Le catalogue était positionné comme une liste déroulante et recouvrait les filtres. */
+.upgrade-catalog-sidebar .upgrade-catalog-list {
+    position: relative;
+    inset: auto;
+    z-index: 1;
+    width: 100%;
+    max-height: none;
+    min-height: 0;
+    flex: 1 1 auto;
+    margin: 0;
+}
+@media (max-width: 650px) {
+    .upgrade-catalog-sidebar {
+        display: flex;
+        min-height: 0;
+        height: 100%;
+        overflow: hidden;
+        gap: 7px;
+    }
+    .upgrade-category-filters {
+        position: relative;
+        z-index: 2;
+        display: flex;
+        flex: 0 0 auto;
+        flex-wrap: nowrap;
+        min-height: 34px;
+        overflow-x: auto;
+        overflow-y: hidden;
+        padding: 2px 1px 5px;
+        margin: 0;
+        scrollbar-width: none;
+        -webkit-overflow-scrolling: touch;
+    }
+    .upgrade-category-filters button { flex: 0 0 auto; }
+    .upgrade-catalog-sidebar .upgrade-catalog-list {
+        flex: 1 1 0;
+        min-height: 0;
+        overflow-y: auto;
+    }
+}

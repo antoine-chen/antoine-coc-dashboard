@@ -339,8 +339,10 @@ export function DashboardPage({ accounts, onChange, onAdd }: { accounts: Account
            role="tab"
            aria-selected={Number(slot) === index}
            className={`worker-modal-tab ${Number(slot) === index ? 'active' : ''} ${worker ? 'busy' : 'free'}`}
+           aria-label={`Ouvrier ${index + 1} : ${worker ? 'occupé, amélioration en cours' : 'disponible'}`}
+           title={`Ouvrier ${index + 1} · ${worker ? 'Occupé' : 'Disponible'}`}
            onClick={() => { setUpgradeEditOpen(false); setEditing({ accountId: account.id, slot: index, upgrade: worker }) }}
-       ><span>Ouvrier {index + 1}</span><small>{worker ? 'En cours' : 'Disponible'}</small></button>)}
+       ><span>{index + 1}</span></button>)}
       </div> : <div className="lab-modal-title"><FlaskConical size={20}/><strong>Laboratoire</strong></div>}
       <button className="icon-button" onClick={() => setEditing(null)} aria-label="Fermer"><X size={18}/></button>
      </div>
