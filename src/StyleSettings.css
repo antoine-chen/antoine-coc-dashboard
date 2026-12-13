@@ -1,0 +1,82 @@
+/* ───────── Fenêtre Paramètres ───────── */
+.modal-card.st-modal { display: flex; width: min(560px, 100%); max-height: min(88dvh, 820px); flex-direction: column; padding: 0; overflow: hidden; }
+.st-head { display: flex; align-items: center; justify-content: space-between; padding: 16px 18px 12px; }
+.st-head h2 { margin: 0; color: #30373d; font-size: 19px; font-weight: 800; }
+.st-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: 0 18px 14px; padding: 4px; border-radius: 12px; background: #e3e6e8; }
+.st-tabs button { display: flex; align-items: center; justify-content: center; gap: 7px; border: 0; border-radius: 9px; background: transparent; padding: 9px; color: #6b767d; font-size: 12px; font-weight: 700; transition: background .15s, color .15s; }
+.st-tabs button.on { background: #fff; color: #30383d; box-shadow: 0 1px 3px rgb(30 45 52 / 12%); }
+.st-body { display: flex; flex-direction: column; gap: 12px; overflow-y: auto; overscroll-behavior: contain; padding: 0 18px 18px; scrollbar-width: none; }
+.st-body::-webkit-scrollbar { display: none; }
+.st-section-title { margin: 4px 0 -2px; color: #8a949a; font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.st-status { margin: 0; color: #6b767d; font-size: 12px; }
+
+/* Carte appareil */
+.st-device { display: flex; align-items: center; gap: 12px; padding: 14px; border: 1px solid #dfe3e5; border-radius: 14px; background: #fff; }
+.st-device.is-on { border-color: #cfe3d6; background: #f3f9f5; }
+.st-device-icon { display: grid; width: 40px; height: 40px; flex: 0 0 40px; place-items: center; border-radius: 12px; background: #e8ebed; color: #6b767d; }
+.st-device.is-on .st-device-icon { background: #dcebe1; color: #3d7955; }
+.st-device-text { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 2px; }
+.st-device-text strong { color: #30383d; font-size: 13px; }
+.st-device-text small { color: #7d878e; font-size: 11px; line-height: 1.35; }
+.st-device-actions { display: flex; gap: 6px; }
+
+/* Cartes de comptes */
+.st-list { display: flex; flex-direction: column; gap: 8px; }
+.st-account { border: 1px solid #dfe3e5; border-radius: 14px; background: #fff; transition: border-color .15s; }
+.st-account.is-on { border-color: #e3c37a; }
+.st-account-head { display: flex; align-items: center; gap: 12px; padding: 12px 14px; }
+.st-th { width: 42px; height: 42px; flex: 0 0 42px; object-fit: contain; }
+.st-th-empty { display: grid; place-items: center; border: 1px dashed #aeb8bd; border-radius: 10px; color: #748087; font-weight: 800; }
+.st-identity { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 2px; }
+.st-identity strong { overflow: hidden; color: #30383d; font-size: 14px; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
+.st-identity small { color: #7d878e; font-size: 11px; font-variant-numeric: tabular-nums; }
+
+.st-options { display: flex; flex-direction: column; margin: 0 14px; padding: 4px 0 6px; border-top: 1px solid #eceff0; }
+.st-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 0; color: #4b565d; font-size: 12px; font-weight: 650; }
+.st-row + .st-row { border-top: 1px dashed #e8ebed; }
+.st-controls { display: flex; align-items: center; gap: 7px; }
+.st-select { min-width: 0; border: 1px solid #d7dddf; border-radius: 8px; background: #f7f8f8; padding: 6px 8px; color: #465159; font-size: 11px; }
+.st-select:disabled { opacity: .5; }
+
+/* Interrupteur */
+.st-switch { position: relative; width: 38px; height: 22px; flex: 0 0 38px; }
+.st-switch input { position: absolute; inset: 0; z-index: 1; margin: 0; opacity: 0; cursor: pointer; }
+.st-switch i { position: absolute; inset: 0; border-radius: 99px; background: #cfd5d9; transition: background .18s; }
+.st-switch i::after { content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / 20%); transition: transform .18s; }
+.st-switch input:checked + i { background: #d9a63a; }
+.st-switch input:checked + i::after { transform: translateX(16px); }
+.st-switch input:disabled { cursor: not-allowed; }
+
+/* Onglet Comptes */
+.st-pick { display: flex; align-items: center; gap: 12px; padding: 10px 14px; cursor: pointer; }
+.st-pick input { width: 16px; height: 16px; accent-color: #b98524; }
+.st-pick.is-on { border-color: #e6caca; background: #fbf4f4; }
+.st-pick-all { background: #eceff0; }
+.st-pick-all small { margin-left: auto; color: #7d878e; font-size: 11px; }
+
+@media (max-width: 520px) {
+    .st-device { flex-wrap: wrap; }
+    .st-device-text { flex-basis: calc(100% - 56px); }
+    .st-device > .btn-primary, .st-device-actions { margin-left: 52px; }
+    .st-row { align-items: flex-start; flex-direction: column; gap: 6px; }
+}
+
+/* ───────── Barre de navigation flottante ───────── */
+.bottom-navigation {
+    position: fixed; z-index: 40; right: auto; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom));
+    transform: translateX(-50%); display: flex; width: min(420px, calc(100% - 24px)); gap: 4px; padding: 6px;
+    border: 1px solid rgb(255 255 255 / 70%); border-radius: 24px;
+    background: rgb(255 255 255 / 78%); backdrop-filter: blur(18px) saturate(1.4); -webkit-backdrop-filter: blur(18px) saturate(1.4);
+    box-shadow: 0 10px 30px rgb(30 45 52 / 16%), 0 1px 0 rgb(255 255 255 / 80%) inset;
+}
+.bottom-navigation button {
+    display: flex; min-width: 0; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+    border: 0; border-radius: 18px; background: transparent; padding: 9px 6px; color: #7b858b; font-size: 11px; font-weight: 700;
+    transition: background .2s ease, color .2s ease, transform .2s ease;
+}
+.bottom-navigation button svg { transition: transform .2s ease, color .2s ease; }
+.bottom-navigation button:active { transform: scale(.95); }
+.bottom-navigation button.active { background: #2c353b; color: #fff; box-shadow: 0 4px 12px rgb(44 53 59 / 28%); }
+.bottom-navigation button.active svg { color: #e8b94f; transform: translateY(-1px); }
+.dashboard-stack { padding-bottom: 104px; }
+@media (max-width: 700px) { .bottom-navigation button { flex: 1; } .dashboard-stack { padding-bottom: 104px; } }

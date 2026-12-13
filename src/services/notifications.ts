@@ -63,6 +63,20 @@ export async function enablePushNotifications(): Promise<NotificationPermission 
   return 'granted'
 }
 
+/** Désactive les notifications sur cet appareil : désabonnement Push + oubli de l'abonnement local. */
+export async function disablePushNotifications(): Promise<void> {
+  try {
+    if ('serviceWorker' in navigator) {
+      const registration = await navigator.serviceWorker.ready
+      const subscription = await registration.pushManager.getSubscription()
+      await subscription?.unsubscribe()
+    }
+  } finally {
+    localStorage.removeItem(SUBSCRIPTION_KEY)
+    lastSyncedPayload = null
+  }
+}
+
 /** Extrait le message d'erreur renvoyé par le serveur, s'il existe. */
 async function serverError(response: Response, fallback: string): Promise<string> {
   const payload = await response.json().catch(() => null) as { error?: string } | null
@@ -72,7 +86,7 @@ async function serverError(response: Response, fallback: string): Promise<string
 /** Envoie immédiatement une notification de test à cet appareil. */
 export async function sendTestPush(): Promise<void> {
   const raw = localStorage.getItem(SUBSCRIPTION_KEY)
-  if (!raw) throw new Error('Appareil non enregistré : clique d’abord sur « Autoriser les notifications ».')
+  if (!raw) throw new Error('Appareil non enregistré : clique d’abord sur « Activer ».')
 
   const response = await fetch('/api/push-sync', {
     method: 'POST',
