@@ -160,7 +160,7 @@ export function DashboardPage({ accounts, onChange, onAdd }: { accounts: Account
   // L'horloge globale pilote les affectations et les petits compteurs de la page.
   const timer = window.setInterval(() => {
    if (document.visibilityState === 'visible') setClock(Date.now())
-  }, 5000)
+  }, 1000)
   const refreshOnReturn = () => { if (document.visibilityState === 'visible') setClock(Date.now()) }
   document.addEventListener('visibilitychange', refreshOnReturn)
   return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', refreshOnReturn) }
