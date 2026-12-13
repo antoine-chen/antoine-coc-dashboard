@@ -123,6 +123,7 @@ export async function syncPushSchedules(accounts: Account[]): Promise<void> {
         .map(({ upgrade, group, slot }) => ({
           id: upgrade.id,
           name: upgrade.name,
+          // Fin réelle : potions et apprenti inclus (même modèle que l'affichage).
           endsAt: projectUpgradeEndAt(upgrade, account, group, slot),
         }))
 
@@ -159,6 +160,10 @@ export async function syncPushSchedules(accounts: Account[]): Promise<void> {
             : await serverError(response, 'Impossible de synchroniser les notifications avec le serveur')
     )
   }
+
+  // Diagnostic : nombre de tâches réellement programmées côté serveur.
+  const result = await response.json().catch(() => null) as { jobs?: number } | null
+  console.info('[push] tâches programmées côté serveur :', result?.jobs)
 
   // On mémorise uniquement après une synchronisation réussie.
   lastSyncedPayload = body

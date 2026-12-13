@@ -66,9 +66,13 @@ export function buildJobs(accounts: PushAccount[], previous: Record<string, Push
         for (const upgrade of account.upgrades ?? []) {
             if (!upgrade.id || !Number.isFinite(upgrade.endsAt) || upgrade.endsAt <= now - 24*60*60*1000) continue
             const add = (type: PushJob['type'], dueAt: number, reminderIndex?: number) => {
-                if (type !== 'end' && dueAt <= now) return
                 const id = `${account.id}:${upgrade.id}:${type}:${reminderIndex ?? 0}`
-                jobs[id] = { accountId: account.id, accountName: account.name, upgradeId: upgrade.id, upgradeName: upgrade.name, type, dueAt, sent: previous[id]?.dueAt === dueAt ? (previous[id]?.sent ?? false) : false, reminderIndex }
+                const known = previous[id]
+                // Une tâche déjà connue (même échéance) est conservée même si elle est passée :
+                // le cron ne l'a peut-être pas encore envoyée. Sinon une resynchronisation
+                // pendant la minute précédant l'envoi la supprimait.
+                if (type !== 'end' && dueAt <= now && known?.dueAt !== dueAt) return
+                jobs[id] = { accountId: account.id, accountName: account.name, upgradeId: upgrade.id, upgradeName: upgrade.name, type, dueAt, sent: known?.dueAt === dueAt ? known.sent : false, reminderIndex }
             }
             if (account.settings.beforeEnabled) add('before', upgrade.endsAt - Math.max(1, Math.min(1440, account.settings.beforeMinutes || 15)) * 60000)
             if (account.settings.endEnabled) add('end', upgrade.endsAt)

@@ -74,7 +74,21 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 console.error('Installation processing failed', installation.installationId, error)
             }
         }
-        return json(res, 200, { ok: true, sent, failed, errors, installations: installations.length })
+
+        // Diagnostic : tâches encore en attente après cet envoi et prochaine échéance.
+        let pending = 0
+        let nextDueAt: number | null = null
+        for (const installation of installations) {
+            for (const job of Object.values(installation.jobs ?? {})) {
+                if (job.sent || job.dueAt <= now) continue
+                pending++
+                if (nextDueAt === null || job.dueAt < nextDueAt) nextDueAt = job.dueAt
+            }
+        }
+        return json(res, 200, {
+            ok: true, sent, failed, errors, installations: installations.length,
+            pending, nextDueInMinutes: nextDueAt === null ? null : Math.round((nextDueAt - now) / 60000),
+        })
     } catch (error) {
         console.error('Push cron failed', error)
         return json(res, 500, { error: 'Cron failed' })
