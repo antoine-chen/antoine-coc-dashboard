@@ -6,14 +6,15 @@ import type { UpgradeCategory } from '../types'
 type Props = {
     name: string
     category: UpgradeCategory
+    level?: number | null
     className?: string
     alt?: string
 }
 
-function UpgradeImageComponent({ name, category, className, alt = '' }: Props) {
+function UpgradeImageComponent({ name, category, level, className, alt = '' }: Props) {
     const candidates = useMemo(
-        () => upgradeImageCandidates(name, category),
-        [name, category],
+        () => upgradeImageCandidates(name, category, level),
+        [name, category, level],
     )
     const cacheKey = candidates[0] ?? ''
     const [index, setIndex] = useState(() => getCachedImage(cacheKey).index)

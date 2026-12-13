@@ -23,8 +23,8 @@ const MAX_ROWS = 40
 
 function isGuardian(name: string) { return ['artilleuse', 'destructeur', 'bucheur'].includes(fold(name)) }
 
-const CatalogImage = memo(function CatalogImage({ name, category }: { name: string; category: UpgradeCategory }) {
-  const candidates = useMemo(() => upgradeImageCandidates(name, category), [name, category])
+const CatalogImage = memo(function CatalogImage({ name, category, level }: { name: string; category: UpgradeCategory; level?: number | null }) {
+  const candidates = useMemo(() => upgradeImageCandidates(name, category, level), [name, category, level])
   const cacheKey = candidates[0] ?? ''
   const [imageIndex, setImageIndex] = useState(() => getCachedImage(cacheKey).index)
   const [failed, setFailed] = useState(() => candidates.length === 0 || getCachedImage(cacheKey).failed)
@@ -380,7 +380,7 @@ function UpgradeFormComponent({ initial, mode, townHallLevel, playerLevels = EMP
           const selected = selectedItem?.category === item.category && selectedItem?.name === item.name && (selectedItem.playerItemId === known?.instanceId || !selectedItem.playerItemId)
           return <button type="button" disabled={unavailable} title={isMax ? 'Niveau maximum atteint' : ''} className={`uf-row ${selected ? 'is-selected' : ''} ${unavailable ? 'is-off' : ''}`} role="option" aria-selected={selected} key={row.key} onClick={() => selectItem(item, known)}>
             <span className="uf-thumb">
-              <span className="uf-img"><CatalogImage name={item.name} category={item.category} /></span>
+              <span className="uf-img"><CatalogImage name={item.name} category={item.category} level={known?.level} /></span>
               {known ? <b className={isMax ? 'is-max' : ''}>{known.level}</b> : null}
             </span>
             <span className="uf-row-name">{item.name}{isMax ? <small>Niveau maximum</small> : null}</span>
@@ -401,7 +401,7 @@ function UpgradeFormComponent({ initial, mode, townHallLevel, playerLevels = EMP
     <section className="uf-detail">
       <div className="uf-head">
         <div className="uf-head-img">
-          {selectedItem ? <span className="uf-img"><CatalogImage key={`${selectedItem.category}-${selectedItem.name}`} name={selectedItem.name} category={selectedItem.category} /></span> : <span className="unknown-image">?</span>}
+          {selectedItem ? <span className="uf-img"><CatalogImage key={`${selectedItem.category}-${selectedItem.name}-${selectedLevels.from ?? 0}`} name={selectedItem.name} category={selectedItem.category} level={selectedLevels.from} /></span> : <span className="unknown-image">?</span>}
         </div>
         <div className="uf-head-text">
           <small>{mode === 'worker' ? 'Amélioration ouvrier' : 'Recherche laboratoire'}</small>

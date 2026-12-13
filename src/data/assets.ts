@@ -37,10 +37,18 @@ const trapNames = new Set([
   'Piège squelettique', 'Piège tornade', 'Bombe giga', 'Cabane de gobelin',
 ])
 
+/** Niveaux à essayer, du plus précis au plus général : N, N-1, N-2, puis 1. */
+function levelSteps(level?: number | null): number[] {
+  const target = level && Number.isFinite(level) && level > 0 ? Math.floor(level) : 1
+  return [...new Set([target, target - 1, target - 2, 1].filter(value => value >= 1))]
+}
+
 // Aucun SVG de remplacement : si ClashKing ne fournit pas l'image, l'interface affiche « ? ».
-export function upgradeImageCandidates(name: string, category: AssetCategory): string[] {
+// `level` ne sert que pour les bâtiments et les pièges (le design change selon le niveau).
+export function upgradeImageCandidates(name: string, category: AssetCategory, level?: number | null): string[] {
   if (name === 'Bâtiment non trouvé' || name === 'Élément de labo non trouvé' || ['artilleuse', 'destructeur', 'bucheur'].includes(slug(name))) return []
   const key = slug(name)
+  const steps = levelSteps(level)
   let candidates: string[]
 
   if (category === 'spell') {
@@ -68,8 +76,11 @@ export function upgradeImageCandidates(name: string, category: AssetCategory): s
   } else if (trapNames.has(name)) {
     candidates = [
       `${CDN}/traps/${key}/icon.webp`, `${CDN}/traps/${key}.webp`,
-      `${CDN}/traps/home-village/${key}/level_1.webp`,
-      `${CDN}/buildings/home-village/${key}/level_1.webp`, `${CDN}/buildings/home-village/${key}/icon.webp`,
+      ...steps.flatMap(step => [
+        `${CDN}/traps/home-village/${key}/level_${step}.webp`,
+        `${CDN}/buildings/home-village/${key}/level_${step}.webp`,
+      ]),
+      `${CDN}/buildings/home-village/${key}/icon.webp`,
     ]
   } else {
     // Les noms ClashKing conservent les tirets : x-bow, multi-archer_tower, multi-gear_tower.
@@ -87,7 +98,7 @@ export function upgradeImageCandidates(name: string, category: AssetCategory): s
     }
     const variants = specialSlugs[key] ?? [key]
     candidates = variants.flatMap(slugName => [
-      `${CDN}/buildings/home-village/${slugName}/level_1.webp`,
+      ...steps.map(step => `${CDN}/buildings/home-village/${slugName}/level_${step}.webp`),
       ...(key === 'builder_hut' ? Array.from({ length: 8 }, (_, i) => `${CDN}/buildings/home-village/${slugName}/level_${i + 2}.webp`) : []),
       `${CDN}/buildings/home-village/${slugName}/icon.webp`,
       `${CDN}/buildings/${slugName}/icon.webp`, `${CDN}/buildings/${slugName}.webp`,
@@ -95,5 +106,4 @@ export function upgradeImageCandidates(name: string, category: AssetCategory): s
   }
   return [...new Set(candidates)]
 }
-export function upgradeImage(name: string, category: AssetCategory): string { return upgradeImageCandidates(name, category)[0] }
-
+export function upgradeImage(name: string, category: AssetCategory, level?: number | null): string { return upgradeImageCandidates(name, category, level)[0] }

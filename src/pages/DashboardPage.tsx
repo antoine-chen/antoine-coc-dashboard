@@ -321,7 +321,8 @@ export function DashboardPage({ accounts, onChange, onAdd }: { accounts: Account
        <HelperChip image="/images/boosts/builder-helper.webp" label="Apprenti" status={getAssistantTimer(account.apprenticeAssignment, account.builderHelperReadyAt ?? account.helperReadyAt, clock)} dragId="apprentice" info={`Niveau ${account.builderApprenticeLevel || 1}. Glisse l’apprenti sur un ouvrier. Retire son affectation pour le réaffecter immédiatement.`}/>
       </div>
       <div className="dash-grid">{workerUpgrades.map((upgrade, index) => <article role="button" tabIndex={0} aria-label={`Ouvrir ${upgrade ? `l’amélioration ${upgrade.name}` : `l’ouvrier ${index + 1}`}`} onClick={() => setEditing({ accountId: account.id, slot: index, upgrade })} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') setEditing({ accountId: account.id, slot: index, upgrade }) }} className={`dash-tile ${upgrade ? 'busy' : 'free'}`} key={`${account.id}-worker-${index}`} draggable={Boolean(upgrade)} onDragStart={event => { if (!upgrade) { event.preventDefault(); return }; event.dataTransfer.setData('text/plain', `worker:${index}`) }} onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); const payload = event.dataTransfer.getData('text/plain'); if (payload === 'apprentice') assignApprentice(account.id, index, assistantMode === 'until'); else if (payload.startsWith('worker:')) moveWorkerUpgrade(account.id, Number(payload.slice(7)), index) }}>
-       {upgrade ? <UpgradeImage className="dash-tile-img" name={upgrade.name} category={upgrade.category} alt={upgrade.name}/> : <img className="dash-tile-img" src={ASSETS.workers} alt="Ouvrier"/>}
+       {upgrade ? <UpgradeImage className="dash-tile-img" name={upgrade.name} category={upgrade.category} level={upgrade.levelFrom} alt={upgrade.name}/> : <img className="dash-tile-img" src={ASSETS.workers} alt="Ouvrier"/>}
+
        <strong>{upgrade?.name ?? `Ouvrier ${index + 1}`}</strong>
        {upgrade ? <>{upgrade.levelFrom ? <small>Niv. {upgrade.levelFrom} → {upgrade.levelTo ?? '?'}</small> : null}<span className="dash-tile-time">{formatUpgradeTimer(getUpgradeDisplayEndAt(upgrade, account, 'worker', index, clock), clock)}</span></> : <small>Libre</small>}
       </article>)}</div>
@@ -396,7 +397,7 @@ export function DashboardPage({ accounts, onChange, onAdd }: { accounts: Account
      </div>
      {currentUpgrade ? <div className="upgrade-active-layout">
       <div className="upgrade-active-summary">
-       <UpgradeImage className="upgrade-active-image" name={currentUpgrade.name} category={currentUpgrade.category} alt={currentUpgrade.name}/>
+       <UpgradeImage className="upgrade-active-image" name={currentUpgrade.name} category={currentUpgrade.category} level={currentUpgrade.levelFrom} alt={currentUpgrade.name}/>
        <div className="upgrade-active-info"><span className="upgrade-state-label"><i/> AMÉLIORATION EN COURS</span><h3>{currentUpgrade.name}</h3>{currentUpgrade.levelFrom && <small>Niveau {currentUpgrade.levelFrom} → {currentUpgrade.levelTo ?? '?'}</small>}<strong className="upgrade-active-timer">{formatUpgradeTimer(displayEndAt, clock)}</strong><span className="upgrade-active-remaining-label">Temps restant</span></div>
       </div>
       <section className="upgrade-progress-panel" aria-label="Progression de l’amélioration">
