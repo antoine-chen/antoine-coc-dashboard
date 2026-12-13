@@ -17,6 +17,7 @@ function localApi() {
                     'game-data': '/api/game-data.ts',
                     'clan-activity': '/api/clan-activity.ts',
                     'player-war-stats': '/api/player-war-stats.ts',
+                    'player-ranked-history': '/api/player-ranked-history.ts',
                 }
                 const modulePath = modules[route]
                 if (!modulePath) return next()

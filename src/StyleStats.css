@@ -36,15 +36,24 @@
 .stats-star { align-self:flex-start; color:#8b969c; }
 .stats-star.active { border-color:#e3c37a; background:#fbf2dc; color:#c8921a; }
 
-.stats-mode-tiles { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+/* Tuiles de mode : GDC · LDC · Ranked */
+.stats-mode-tiles { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
 .stats-mode-tile { display:flex; flex-direction:column; gap:5px; border:1px solid #dfe3e5; border-radius:14px; background:#f7f8f8; padding:14px 15px; color:#59636a; text-align:left; transition:border-color .15s, background .15s, box-shadow .15s; }
 .stats-mode-tile:hover { border-color:#c5cdd1; }
 .stats-mode-tile.active { border-color:#d2a33e; background:#fffaf0; box-shadow:inset 0 0 0 1px #ecd29a; }
 .stats-mode-title { display:flex; align-items:center; gap:7px; font-size:12px; font-weight:700; }
 .stats-mode-title img { width:22px; height:22px; object-fit:contain; }
+.stats-mode-title svg { color:#c8921a; }
 .stats-mode-rate { color:#252b31; font-size:30px; font-weight:850; line-height:1.1; letter-spacing:-.03em; }
 .stats-mode-tile small { color:#7d878e; font-size:11px; }
 .stats-mode-tile small b { color:#3f4a51; }
+
+/* Compteurs montées / maintiens / descentes dans la tuile Ranked */
+.stats-rank-moves { display:flex; align-items:center; flex-wrap:wrap; gap:4px 14px; font-size:24px; font-variant-numeric:tabular-nums; }
+.stats-rank-moves > span { display:inline-flex; align-items:center; gap:4px; }
+.stats-rank-moves .up { color:#2f7a4f; }
+.stats-rank-moves .stay { color:#8a7a33; }
+.stats-rank-moves .down { color:#a34949; }
 
 .stats-war-list { display:flex; flex-direction:column; gap:9px; }
 .stats-war-card { border:1px solid #dfe3e5; border-radius:13px; background:#f7f8f8; padding:12px 14px; }
@@ -70,11 +79,49 @@
 .stats-attack-time { display:inline-flex; align-items:center; justify-content:flex-end; gap:3px; color:#7d878e; font-size:11px; font-variant-numeric:tabular-nums; }
 .stats-more { align-self:center; }
 .stats-note { color:#8a949a; font-size:10px; line-height:1.5; }
+
+/* Historique Ranked : une carte par saison (couleurs via les variables de thème, avec repli clair) */
+.stats-rank-list { display:flex; flex-direction:column; gap:9px; }
+.stats-rank-card { position:relative; display:grid; grid-template-columns:56px minmax(130px,1fr) minmax(0,2fr); align-items:center; gap:14px; padding:12px 14px 12px 17px; overflow:hidden; border:1px solid var(--t-line, #dfe3e5); border-radius:13px; background:var(--t-card, #f7f8f8); }
+/* Liseré de couleur : vert = montée, rouge = descente, doré = maintien */
+.stats-rank-card::before { content:''; position:absolute; top:0; bottom:0; left:0; width:4px; background:#b4bcc1; }
+.stats-rank-card.up::before { background:#3f9a63; }
+.stats-rank-card.down::before { background:#c25a5a; }
+.stats-rank-card.stay::before { background:#d2a33e; }
+.stats-rank-icon { display:grid; width:56px; height:56px; place-items:center; border-radius:14px; background:var(--t-card-2, #e9ecee); color:var(--t-muted, #8a949a); }
+.stats-rank-icon img { width:48px; height:48px; object-fit:contain; }
+.stats-rank-main { display:flex; min-width:0; flex-direction:column; align-items:flex-start; gap:3px; }
+.stats-rank-main small { color:var(--t-muted, #8a949a); font-size:11px; font-variant-numeric:tabular-nums; }
+.stats-rank-main strong { max-width:100%; overflow:hidden; color:var(--t-text, #30383d); font-size:15px; font-weight:800; text-overflow:ellipsis; white-space:nowrap; }
+.stats-rank-badge { display:inline-flex; align-items:center; gap:4px; margin-top:2px; border-radius:999px; padding:3px 9px; font-size:10px; font-weight:800; }
+.stats-rank-badge.up { background:#dcebe1; color:#2f7a4f; }
+.stats-rank-badge.down { background:#f4e1e1; color:#a34949; }
+.stats-rank-badge.stay { background:#ecebe2; color:#7a7433; }
+.stats-rank-badge.start { background:var(--t-card-2, #e9ecee); color:var(--t-muted, #7d878e); }
+.stats-rank-metrics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+.stats-rank-metrics > div { display:flex; min-width:0; flex-direction:column; gap:4px; padding:8px 11px; border:1px solid var(--t-line, #e3e7e9); border-radius:9px; background:var(--t-surface, #fff); }
+.stats-rank-metrics span { display:flex; align-items:center; gap:4px; overflow:hidden; color:var(--t-muted, #8a949a); font-size:10px; text-overflow:ellipsis; white-space:nowrap; }
+.stats-rank-metrics span svg { flex:0 0 auto; color:#c8921a; }
+.stats-rank-metrics b { overflow:hidden; color:var(--t-text, #30383d); font-size:14px; font-variant-numeric:tabular-nums; text-overflow:ellipsis; white-space:nowrap; }
+
+@media (max-width:860px) {
+    .stats-rank-card { grid-template-columns:56px minmax(0,1fr); }
+    .stats-rank-metrics { grid-column:1 / -1; }
+}
 @media (max-width:560px) {
+    .stats-mode-tiles { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .stats-mode-tile.ranked { grid-column:1 / -1; }
     .stats-mode-rate { font-size:26px; }
+    .stats-rank-moves { font-size:22px; }
     .stats-attack-row { grid-template-columns:minmax(0,1fr) 46px 40px 48px; gap:5px; font-size:11px; }
     .stats-war-heading { flex-direction:column; gap:6px; }
     .stats-war-score { align-items:flex-start; flex-direction:row; flex-wrap:wrap; gap:8px; }
     .stats-player-card { padding:13px; }
     .stats-player-meta { width:100%; }
+    .stats-rank-card { gap:10px; padding:11px 11px 11px 15px; }
+    .stats-rank-icon { width:48px; height:48px; }
+    .stats-rank-icon img { width:42px; height:42px; }
+    .stats-rank-metrics { gap:6px; }
+    .stats-rank-metrics > div { padding:7px 8px; }
+    .stats-rank-metrics b { font-size:13px; }
 }

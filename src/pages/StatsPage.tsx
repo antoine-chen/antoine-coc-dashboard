@@ -1,13 +1,17 @@
 import { useCallback, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Clock, Search, Shield, Star, X } from 'lucide-react'
+import { Clock, Minus, Search, Shield, ShieldCheck, Star, Swords, TrendingDown, TrendingUp, Trophy, X } from 'lucide-react'
 import type { PlayerProfile } from '../types'
 import { normalizePlayerTag } from '../data/defaults'
 import { fetchPlayerProfile } from '../services/supercell'
 import { fetchPlayerWars, percentage, summarizeWars, timestamp, warResult } from '../services/warStats'
 import type { Item, WarKind, WarStats } from '../services/warStats'
+import { buildRankedHistory, fetchRankedHistory } from '../services/rankedHistory'
+import type { RankMove, RankedSeason, RankedSummary } from '../services/rankedHistory'
 import { useFavoritePlayers } from '../hooks/useFavoritePlayers'
 import { formatAttackDuration } from '../utils/time'
+
+type StatsMode = WarKind | 'ranked'
 
 const MODES: { key: WarKind; label: string; image: string }[] = [
     { key: 'random', label: 'GDC', image: '/images/gdc.webp' },
@@ -15,9 +19,39 @@ const MODES: { key: WarKind; label: string; image: string }[] = [
 ]
 const PAGE_SIZE = 10
 const RESULT_LABEL = { win: 'Victoire', draw: 'Nul', loss: 'Défaite' } as const
+const MOVE_LABEL: Record<NonNullable<RankMove>, string> = { up: 'Montée', down: 'Descente', stay: 'Maintien' }
 
 function townHallImage(level: number | null | undefined) {
     return level ? `https://assets.clashk.ing/buildings/home-village/town_hall/level_${level}.webp` : null
+}
+
+const fmt = (value: number | null) => value === null ? '—' : value.toLocaleString('fr-FR')
+
+function MoveBadge({ move }: { move: RankMove }) {
+    if (!move) return <span className="stats-rank-badge start">Début</span>
+    const Icon = move === 'up' ? TrendingUp : move === 'down' ? TrendingDown : Minus
+    return <span className={`stats-rank-badge ${move}`}><Icon size={12}/>{MOVE_LABEL[move]}</span>
+}
+
+function RankedCard({ season }: { season: RankedSeason }) {
+    const attacks = season.attackWins !== null || season.attackLosses !== null ? (season.attackWins ?? 0) + (season.attackLosses ?? 0) : null
+    return <article className={`stats-rank-card ${season.move ?? 'start'}`}>
+        <div className="stats-rank-icon">
+            {season.iconUrl
+                ? <img src={season.iconUrl} alt="" onError={event => { event.currentTarget.style.visibility = 'hidden' }}/>
+                : <Trophy size={24} aria-hidden="true"/>}
+        </div>
+        <div className="stats-rank-main">
+            <small>{season.label}</small>
+            <strong>{season.tierName}</strong>
+            <MoveBadge move={season.move}/>
+        </div>
+        <div className="stats-rank-metrics">
+            <div title="Trophées de la saison"><span><Trophy size={11}/>Trophées</span><b>{fmt(season.trophies)}</b></div>
+            <div title="Place dans le groupe"><span><ShieldCheck size={11}/>Place</span><b>{season.placement !== null ? `#${fmt(season.placement)}` : '—'}</b></div>
+            <div title="Attaques gagnées / totales"><span><Swords size={11}/>Attaques</span><b>{attacks !== null ? `${fmt(season.attackWins)}/${fmt(attacks)}` : '—'}</b></div>
+        </div>
+    </article>
 }
 
 export function StatsPage() {
@@ -28,7 +62,8 @@ export function StatsPage() {
     const [warning, setWarning] = useState('')
     const [profile, setProfile] = useState<PlayerProfile | null>(null)
     const [stats, setStats] = useState<Record<WarKind, WarStats | null>>({ random: null, cwl: null })
-    const [mode, setMode] = useState<WarKind>('random') // GDC par défaut
+    const [ranked, setRanked] = useState<RankedSummary | null>(null)
+    const [mode, setMode] = useState<StatsMode>('random') // GDC par défaut
     const [visible, setVisible] = useState(PAGE_SIZE)
     const requestRef = useRef(0)
 
@@ -40,10 +75,11 @@ export function StatsPage() {
         setError('')
         setWarning('')
         try {
-            const [player, gdc, ldc] = await Promise.allSettled([
+            const [player, gdc, ldc, rankedResult] = await Promise.allSettled([
                 fetchPlayerProfile(normalized),
                 fetchPlayerWars(normalized, 'random'),
                 fetchPlayerWars(normalized, 'cwl'),
+                fetchRankedHistory(normalized),
             ])
             if (request !== requestRef.current) return
             if (player.status === 'rejected') throw player.reason
@@ -53,9 +89,13 @@ export function StatsPage() {
                 random: gdc.status === 'fulfilled' ? summarizeWars(gdc.value) : null,
                 cwl: ldc.status === 'fulfilled' ? summarizeWars(ldc.value) : null,
             })
-            if (gdc.status === 'rejected' || ldc.status === 'rejected') {
-                setWarning(`Statistiques ${[gdc.status === 'rejected' ? 'GDC' : '', ldc.status === 'rejected' ? 'LDC' : ''].filter(Boolean).join(' et ')} indisponibles pour le moment.`)
-            }
+            setRanked(rankedResult.status === 'fulfilled' ? buildRankedHistory(rankedResult.value) : null)
+            const missing = [
+                gdc.status === 'rejected' ? 'GDC' : '',
+                ldc.status === 'rejected' ? 'LDC' : '',
+                rankedResult.status === 'rejected' ? 'Ranked' : '',
+            ].filter(Boolean)
+            if (missing.length) setWarning(`Statistiques ${missing.join(', ').replace(/, ([^,]*)$/, ' et $1')} indisponibles pour le moment.`)
             setMode('random')
             setVisible(PAGE_SIZE)
         } catch (caught) {
@@ -70,9 +110,11 @@ export function StatsPage() {
     const submit = (event: FormEvent) => { event.preventDefault(); void run(query) }
     // Cliquer sur un favori revient à taper son TAG dans la barre de recherche.
     const openFavorite = (tag: string) => { setQuery(tag); void run(tag) }
+    const selectMode = (next: StatsMode) => { setMode(next); setVisible(PAGE_SIZE) }
 
-    const current = stats[mode]
+    const current = mode === 'ranked' ? null : stats[mode]
     const wars = current?.wars ?? []
+    const rankedSeasons = ranked?.seasons ?? []
     const thImage = townHallImage(profile?.townHallLevel)
 
     return <section className="stats-page">
@@ -129,20 +171,37 @@ export function StatsPage() {
                 </button>
             </article>
 
-            <div className="stats-mode-tiles" role="tablist" aria-label="Type de guerre">
+            <div className="stats-mode-tiles" role="tablist" aria-label="Type de statistiques">
                 {MODES.map(item => {
                     const data = stats[item.key]
-                    return <button key={item.key} type="button" role="tab" aria-selected={mode === item.key} className={`stats-mode-tile ${mode === item.key ? 'active' : ''}`} onClick={() => { setMode(item.key); setVisible(PAGE_SIZE) }}>
+                    return <button key={item.key} type="button" role="tab" aria-selected={mode === item.key} className={`stats-mode-tile ${mode === item.key ? 'active' : ''}`} onClick={() => selectMode(item.key)}>
                         <span className="stats-mode-title"><img src={item.image} alt=""/>{item.label} · taux de 3★</span>
                         <strong className="stats-mode-rate">{data ? percentage(data.triples, data.attacks) : '—'}</strong>
                         <small>{data ? `${data.triples}/${data.attacks} attaques à 3★ · ${data.played} guerre(s)` : 'Indisponible'}</small>
                         <small>Winrate : <b>{data ? percentage(data.wins, data.played) : '—'}</b>{data ? ` · ${data.wins}V ${data.draws}N ${data.defeats}D` : ''}</small>
                     </button>
                 })}
+                <button type="button" role="tab" aria-selected={mode === 'ranked'} className={`stats-mode-tile ranked ${mode === 'ranked' ? 'active' : ''}`} onClick={() => selectMode('ranked')}>
+                    <span className="stats-mode-title"><Trophy size={18} aria-hidden="true"/>Ranked · historique</span>
+                    <strong className="stats-mode-rate stats-rank-moves">
+                        {ranked ? <>
+                            <span className="up"><TrendingUp size={17}/>{ranked.ups}</span>
+                            <span className="stay"><Minus size={17}/>{ranked.stays}</span>
+                            <span className="down"><TrendingDown size={17}/>{ranked.downs}</span>
+                        </> : '—'}
+                    </strong>
+                    <small>{ranked ? `${ranked.seasons.length} saison(s) enregistrée(s)` : 'Indisponible'}</small>
+                    <small>Montées · maintiens · descentes</small>
+                </button>
             </div>
             {warning && <p className="helper-text">{warning}</p>}
 
-            <div className="stats-war-list">
+            {mode === 'ranked' ? <div className="stats-rank-list">
+                {ranked === null ? <p className="muted-empty">Historique Ranked indisponible pour ce joueur.</p>
+                    : rankedSeasons.length === 0 ? <p className="muted-empty">Aucune saison Ranked enregistrée.</p>
+                        : rankedSeasons.slice(0, visible).map(season => <RankedCard key={season.seasonId} season={season}/>)}
+                {rankedSeasons.length > visible && <button type="button" className="btn btn-small stats-more" onClick={() => setVisible(value => value + PAGE_SIZE)}>Voir plus ({rankedSeasons.length - visible} saison(s))</button>}
+            </div> : <div className="stats-war-list">
                 {current === null ? <p className="muted-empty">Statistiques indisponibles pour ce type de guerre.</p>
                     : wars.length === 0 ? <p className="muted-empty">Aucune attaque enregistrée sur les 6 derniers mois.</p>
                         : wars.slice(0, visible).map((war, warIndex) => {
@@ -186,8 +245,12 @@ export function StatsPage() {
                             </article>
                         })}
                 {wars.length > visible && <button type="button" className="btn btn-small stats-more" onClick={() => setVisible(value => value + PAGE_SIZE)}>Voir plus ({wars.length - visible} guerre(s))</button>}
-            </div>
-            <small className="stats-note">Période : 6 derniers mois. Données historiques fournies par ClashKing (service communautaire alimenté par l’observation de l’API officielle) ; elles peuvent être incomplètes si certaines guerres n’ont pas été archivées. La composition d’armée n’est pas fournie par ces sources.</small>
+            </div>}
+            <small className="stats-note">
+                {mode === 'ranked'
+                    ? 'Historique des saisons Ranked fourni par l’API officielle Supercell, complété par ClashKing pour les saisons plus anciennes. Montée, descente ou maintien sont déduits de la ligue atteinte par rapport à la saison précédente ; la première saison enregistrée n’a pas de point de comparaison.'
+                    : 'Période : 6 derniers mois. Données historiques fournies par ClashKing (service communautaire alimenté par l’observation de l’API officielle) ; elles peuvent être incomplètes si certaines guerres n’ont pas été archivées. La composition d’armée n’est pas fournie par ces sources.'}
+            </small>
         </>}
     </section>
 }
