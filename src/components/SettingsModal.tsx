@@ -11,11 +11,17 @@ type Props = {
     onDeleteAccounts: (ids: string[]) => void
 }
 
-const DELAYS = [5, 10, 15, 30, 60, 120, 360, 720, 1440]
-const delayLabel = (n: number) => n < 60 ? `${n} min` : n < 1440 ? `${n / 60} h` : '24 h'
+const BEFORE_OPTIONS = [5, 10, 15, 30]
+const INTERVAL_OPTIONS = [5, 10, 15, 30]
+const FINAL_OPTIONS = [60, 120, 180, 240, 300]
 
-function Switch({ checked, onChange, disabled }: { checked: boolean; onChange: (value: boolean) => void; disabled?: boolean }) {
-    return <span className="st-switch"><input type="checkbox" checked={checked} disabled={disabled} onChange={event => onChange(event.target.checked)} /><i /></span>
+/** Ramène une ancienne valeur (ex. 60 min) à l'option la plus proche. */
+function snap(value: number, options: number[]) {
+    return options.reduce((best, option) => Math.abs(option - value) < Math.abs(best - value) ? option : best, options[0])
+}
+
+function Switch({ checked, onChange }: { checked: boolean; onChange: (value: boolean) => void }) {
+    return <span className="st-switch"><input type="checkbox" checked={checked} onChange={event => onChange(event.target.checked)} /><i /></span>
 }
 
 function AccountIdentity({ account }: { account: Account }) {
@@ -31,40 +37,57 @@ function AccountIdentity({ account }: { account: Account }) {
     </>
 }
 
+function Row({ title, hint, children }: { title: string; hint: string; children: React.ReactNode }) {
+    return <div className="st-row">
+        <span className="st-row-text"><b>{title}</b><small>{hint}</small></span>
+        <div className="st-controls">{children}</div>
+    </div>
+}
+
 function AccountNotifications({ account, onChange }: { account: Account; onChange: (settings: UpgradeNotificationSettings) => void }) {
-    const settings = account.notifications ?? DEFAULT_NOTIFICATION_SETTINGS
+    const settings = { ...DEFAULT_NOTIFICATION_SETTINGS, ...account.notifications }
     const patch = (value: Partial<UpgradeNotificationSettings>) => onChange({ ...settings, ...value })
+    const reminderCount = settings.remindersEnabled ? Math.min(3, Math.max(1, settings.reminderCount)) : 0
+    const finalMinutes = settings.finalEnabled ? snap(settings.finalMinutes ?? 120, FINAL_OPTIONS) : 0
+
     return <article className={`st-account ${settings.enabled ? 'is-on' : ''}`}>
         <div className="st-account-head">
             <AccountIdentity account={account} />
             <Switch checked={settings.enabled} onChange={value => patch({ enabled: value })} />
         </div>
         {settings.enabled && <div className="st-options">
-            <div className="st-row">
-                <span>Avant la fin</span>
-                <div className="st-controls">
-                    <select className="st-select" disabled={!settings.beforeEnabled} value={settings.beforeMinutes} onChange={event => patch({ beforeMinutes: Number(event.target.value) })}>
-                        {DELAYS.map(n => <option key={n} value={n}>{delayLabel(n)}</option>)}
-                    </select>
-                    <Switch checked={settings.beforeEnabled} onChange={value => patch({ beforeEnabled: value })} />
-                </div>
-            </div>
-            <div className="st-row">
-                <span>À la fin</span>
-                <div className="st-controls"><Switch checked={settings.endEnabled} onChange={value => patch({ endEnabled: value })} /></div>
-            </div>
-            <div className="st-row">
-                <span>Relances si non validé</span>
-                <div className="st-controls">
-                    <select className="st-select" disabled={!settings.remindersEnabled} value={settings.reminderCount} onChange={event => patch({ reminderCount: Number(event.target.value) })}>
-                        {[1, 2, 3, 4, 5].map(n => <option key={n} value={n}>{n}×</option>)}
-                    </select>
-                    <select className="st-select" disabled={!settings.remindersEnabled} value={settings.reminderIntervalMinutes} onChange={event => patch({ reminderIntervalMinutes: Number(event.target.value) })}>
-                        {[5, 10, 15, 30, 60].map(n => <option key={n} value={n}>{n} min</option>)}
-                    </select>
-                    <Switch checked={settings.remindersEnabled} onChange={value => patch({ remindersEnabled: value })} />
-                </div>
-            </div>
+            <Row title="Avant la fin" hint="Un avertissement avant que l’amélioration se termine.">
+                <select className="st-select" value={settings.beforeEnabled ? snap(settings.beforeMinutes, BEFORE_OPTIONS) : 0}
+                        onChange={event => { const value = Number(event.target.value); patch(value === 0 ? { beforeEnabled: false } : { beforeEnabled: true, beforeMinutes: value }) }}>
+                    <option value={0}>Désactivé</option>
+                    {BEFORE_OPTIONS.map(n => <option key={n} value={n}>{n} min avant</option>)}
+                </select>
+            </Row>
+            <Row title="À la fin" hint="Une notification quand l’amélioration est terminée.">
+                <select className="st-select" value={settings.endEnabled ? 1 : 0} onChange={event => patch({ endEnabled: event.target.value === '1' })}>
+                    <option value={1}>Activée</option>
+                    <option value={0}>Désactivée</option>
+                </select>
+            </Row>
+            <Row title="Relances" hint="Rappels répétés tant que tu n’as pas validé l’amélioration.">
+                <select className="st-select" value={reminderCount}
+                        onChange={event => { const value = Number(event.target.value); patch(value === 0 ? { remindersEnabled: false } : { remindersEnabled: true, reminderCount: value }) }}>
+                    <option value={0}>Désactivées</option>
+                    {[1, 2, 3].map(n => <option key={n} value={n}>{n} relance{n > 1 ? 's' : ''}</option>)}
+                </select>
+            </Row>
+            {reminderCount > 0 && <Row title="Intervalle" hint="Temps entre chaque relance.">
+                <select className="st-select" value={snap(settings.reminderIntervalMinutes, INTERVAL_OPTIONS)} onChange={event => patch({ reminderIntervalMinutes: Number(event.target.value) })}>
+                    {INTERVAL_OPTIONS.map(n => <option key={n} value={n}>Toutes les {n} min</option>)}
+                </select>
+            </Row>}
+            <Row title="Dernier rappel" hint="Une ultime notification longtemps après la fin, si l’amélioration n’est toujours pas validée.">
+                <select className="st-select" value={finalMinutes}
+                        onChange={event => { const value = Number(event.target.value); patch(value === 0 ? { finalEnabled: false } : { finalEnabled: true, finalMinutes: value }) }}>
+                    <option value={0}>Désactivé</option>
+                    {FINAL_OPTIONS.map(n => <option key={n} value={n}>{n / 60} h après la fin</option>)}
+                </select>
+            </Row>
         </div>}
     </article>
 }
@@ -148,6 +171,7 @@ export function SettingsModal({ accounts, onClose, onUpdateNotifications, onDele
                         ? <p className="muted-empty">Aucun compte pour le moment.</p>
                         : <>
                             <p className="st-section-title">Comptes</p>
+                            <p className="st-hint">Active un compte pour choisir quand il te notifie. Chaque compte a ses propres réglages.</p>
                             {accounts.map(account => <AccountNotifications key={account.id} account={account} onChange={settings => onUpdateNotifications(account.id, settings)} />)}
                         </>)}
                 </>}

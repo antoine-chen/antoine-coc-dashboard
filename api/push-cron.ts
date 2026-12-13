@@ -27,6 +27,8 @@ function buildMessage(job: PushJob, now: number) {
     let situation: string
     if (job.type === 'reminder') {
         situation = `Rappel ${job.reminderIndex ?? 1}${job.reminderTotal ? `/${job.reminderTotal}` : ''}`
+    } else if (job.type === 'final') {
+        situation = 'Dernier rappel'
     } else if (job.type === 'end') {
         situation = 'Terminé'
     } else {

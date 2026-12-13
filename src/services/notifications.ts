@@ -1,4 +1,5 @@
 import type { Account } from '../types'
+import { DEFAULT_NOTIFICATION_SETTINGS } from '../types'
 import { projectUpgradeEndAt } from '../utils/upgradeTiming'
 
 const SUBSCRIPTION_KEY = 'coc-web-push-subscription'
@@ -115,15 +116,7 @@ export async function syncPushSchedules(accounts: Account[]): Promise<void> {
   const subscription = JSON.parse(raw) as PushSubscriptionJSON
 
   const payload = accounts.map(account => {
-    const settings = account.notifications ?? {
-      enabled: false,
-      beforeEnabled: true,
-      beforeMinutes: 15,
-      endEnabled: true,
-      remindersEnabled: true,
-      reminderCount: 5,
-      reminderIntervalMinutes: 5,
-    }
+    const settings = { ...DEFAULT_NOTIFICATION_SETTINGS, ...account.notifications }
 
     const upgrades = [
       ...account.workers.flatMap((upgrade, slot) =>

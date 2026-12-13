@@ -1,9 +1,9 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node'
 
-export type PushSettings = { enabled: boolean; beforeEnabled: boolean; beforeMinutes: number; endEnabled: boolean; remindersEnabled: boolean; reminderCount: number; reminderIntervalMinutes: number }
+export type PushSettings = { enabled: boolean; beforeEnabled: boolean; beforeMinutes: number; endEnabled: boolean; remindersEnabled: boolean; reminderCount: number; reminderIntervalMinutes: number; finalEnabled: boolean; finalMinutes: number }
 export type PushUpgrade = { id: string; name: string; endsAt: number; level?: string }
 export type PushAccount = { id: string; name: string; tag?: string; enabled: boolean; settings: PushSettings; upgrades: PushUpgrade[] }
-export type PushJob = { accountId: string; accountName: string; accountTag?: string; upgradeId: string; upgradeName: string; upgradeLevel?: string; endsAt?: number; type: 'before'|'end'|'reminder'; dueAt: number; sent: boolean; reminderIndex?: number; reminderTotal?: number }
+export type PushJob = { accountId: string; accountName: string; accountTag?: string; upgradeId: string; upgradeName: string; upgradeLevel?: string; endsAt?: number; type: 'before'|'end'|'reminder'|'final'; dueAt: number; sent: boolean; reminderIndex?: number; reminderTotal?: number }
 export type PushInstallation = { installationId: string; subscription: Record<string, unknown>; jobs: Record<string, PushJob>; updatedAt: number }
 
 const PREFIX = 'coc-dashboard:push:v2:'
@@ -65,7 +65,7 @@ export function buildJobs(accounts: PushAccount[], previous: Record<string, Push
         if (!account.enabled || !account.settings?.enabled) continue
         for (const upgrade of account.upgrades ?? []) {
             if (!upgrade.id || !Number.isFinite(upgrade.endsAt) || upgrade.endsAt <= now - 24*60*60*1000) continue
-            const reminderTotal = account.settings.remindersEnabled ? Math.max(0, Math.min(5, Math.floor(account.settings.reminderCount || 0))) : 0
+            const reminderTotal = account.settings.remindersEnabled ? Math.max(0, Math.min(3, Math.floor(account.settings.reminderCount || 0))) : 0
             const add = (type: PushJob['type'], dueAt: number, reminderIndex?: number) => {
                 const id = `${account.id}:${upgrade.id}:${type}:${reminderIndex ?? 0}`
                 const known = previous[id]
@@ -85,6 +85,7 @@ export function buildJobs(accounts: PushAccount[], previous: Record<string, Push
                 const interval = Math.max(1, Math.min(1440, account.settings.reminderIntervalMinutes || 5)) * 60000
                 for (let i=1; i<=reminderTotal; i++) add('reminder', upgrade.endsAt + interval*i, i)
             }
+            if (account.settings.finalEnabled) add('final', upgrade.endsAt + Math.max(1, Math.min(300, account.settings.finalMinutes || 120)) * 60000)
         }
     }
     return jobs
@@ -122,8 +123,10 @@ export function sanitizeAccounts(value: any): PushAccount[] | null {
             beforeMinutes: Math.max(1, Math.min(1440, Number(settings.beforeMinutes) || 15)),
             endEnabled: settings.endEnabled !== false,
             remindersEnabled: settings.remindersEnabled === true,
-            reminderCount: Math.max(0, Math.min(5, Math.floor(Number(settings.reminderCount) || 0))),
+            reminderCount: Math.max(0, Math.min(3, Math.floor(Number(settings.reminderCount) || 0))),
             reminderIntervalMinutes: Math.max(1, Math.min(1440, Number(settings.reminderIntervalMinutes) || 5)),
+            finalEnabled: settings.finalEnabled === true,
+            finalMinutes: Math.max(1, Math.min(300, Number(settings.finalMinutes) || 120)),
         }
         const upgrades: PushUpgrade[] = []
         for (const upgrade of account.upgrades) {
