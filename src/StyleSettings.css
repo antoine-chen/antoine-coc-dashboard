@@ -83,5 +83,15 @@
 /* Onglet actif : clair, teinte dorée, plus de gros bloc noir */
 .bottom-navigation button.active { background: rgb(232 185 79 / 24%); color: #5a4210; box-shadow: inset 0 0 0 1px rgb(198 155 66 / 35%); }
 .bottom-navigation button.active svg { color: #a97a14; transform: translateY(-1px); }
-.dashboard-stack { padding-bottom: 104px; }
-@media (max-width: 700px) { .bottom-navigation button { flex: 1; } .dashboard-stack { padding-bottom: 104px; } }
+.dashboard-stack { padding-bottom: 8px; }
+@media (max-width: 700px) { .bottom-navigation button { flex: 1; } .dashboard-stack { padding-bottom: 8px; } }
+
+/* Pied de page : toujours visible au-dessus de la barre de navigation flottante (PC + mobile). */
+.app-footer {
+    padding: 22px 12px calc(96px + env(safe-area-inset-bottom));
+    line-height: 1.6;
+    text-wrap: balance;
+}
+@media (max-width: 700px) {
+    .app-footer { padding-bottom: calc(100px + env(safe-area-inset-bottom)); }
+}
