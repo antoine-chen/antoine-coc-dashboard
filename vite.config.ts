@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 
@@ -48,5 +50,10 @@ function localApi() {
 export default defineConfig(({ mode }) => {
     // Charge .env.local / .env en environnement serveur uniquement.
     Object.assign(process.env, loadEnv(mode, process.cwd(), ''))
-    return { plugins: [react(), localApi()] }
+    // Lit la version directement dans package.json : fonctionne avec ou sans « npm run ».
+    const { version } = JSON.parse(readFileSync(resolve(process.cwd(), 'package.json'), 'utf-8')) as { version: string }
+    return {
+        plugins: [react(), localApi()],
+        define: { __APP_VERSION__: JSON.stringify(version) },
+    }
 })

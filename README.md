@@ -42,3 +42,13 @@ Les comptes, ouvriers et améliorations sont stockés localement dans IndexedDB.
 Les durées, niveaux maximums et conditions d'hôtel de ville sont chargés depuis le dépôt public [GoblinsFarm/clash-of-clans-data](https://github.com/GoblinsFarm/clash-of-clans-data), qui retranscrit les fichiers du jeu. Les données sont utilisées via la fonction serveur `api/game-data.ts`, limitée à une liste blanche de fichiers statiques. Attribution : Goblins Farm, licence CC BY 4.0. Ces données communautaires ne sont pas affiliées à Supercell ; vérifie en jeu avant de lancer une amélioration.
 
 Les niveaux du profil (troupes, sorts et héros) viennent de l'API Clash of Clans. Les niveaux de bâtiments ne sont pas fournis par cette API ; le dashboard continue de proposer l'import de l'export JSON du village pour les récupérer.
+
+## Licence
+
+Copyright © 2026 Antoine. Tous droits réservés. Le code source est propriétaire : toute copie, modification ou diffusion nécessite l'accord écrit de l'auteur (voir `LICENSE`).
+
+## Mentions légales
+
+Ce contenu n'est pas affilié à, approuvé, sponsorisé ou spécifiquement validé par Supercell, et Supercell n'est pas responsable de celui-ci. Pour plus d'informations, consulte la politique de contenu des fans de Supercell : https://supercell.com/en/fan-content-policy/
+
+Clash of Clans est une marque de Supercell. Les images viennent de ClashKing Assets. Les données de progression viennent de GoblinsFarm/clash-of-clans-data (Goblins Farm, licence CC BY 4.0).

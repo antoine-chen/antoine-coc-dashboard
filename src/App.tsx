@@ -46,7 +46,7 @@ export default function App() {
   <ErrorBoundary>
    <DashboardPage accounts={data.accounts} onChange={accounts => setData(current => ({ ...current, accounts }))} onAdd={() => { setError(''); setShowAdd(true) }}/>
   </ErrorBoundary>
-  <footer className="app-footer">COC Dashboard · Données enregistrées sur cet appareil</footer>
+  <footer className="app-footer">COC Dashboard v{__APP_VERSION__} · © 2026 Antoine. Tous droits réservés · Non affilié à Supercell · Données enregistrées sur cet appareil</footer>
 
   {showAdd && <div className="modal-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setShowAdd(false) }}>
    <form className="modal-card" onSubmit={addAccount}>
