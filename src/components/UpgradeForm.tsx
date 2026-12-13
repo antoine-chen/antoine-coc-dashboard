@@ -33,26 +33,36 @@ const CatalogImage = memo(function CatalogImage({ name, category }: { name: stri
     </span>
 })
 
-// 3 = 3 jours ; 3.14 = 3 jours et 14 heures ; 0.6 = 6 heures.
+// 12 = 12 jours ; 12.23 = 12 j 23 h ; 12.23.40 = 12 j 23 h 40 min ; 0.6 = 6 h.
 function durationToMinutes(raw: string): number {
   const value = raw.trim().replace(',', '.')
-  if (!/^\d+(?:\.\d{1,2})?$/.test(value)) return NaN
-  const [daysText, hoursText] = value.split('.')
+  if (!/^\d{1,3}(?:\.\d{1,2}){0,2}$/.test(value)) return NaN
+  const [daysText, hoursText, minutesText] = value.split('.')
   const days = Number(daysText)
-  if (days > 365) return NaN
   const hours = hoursText === undefined ? 0 : Number(hoursText)
-  if (hours > 23) return NaN
-  return (days * 24 + hours) * 60
+  const minutes = minutesText === undefined ? 0 : Number(minutesText)
+  if (days > 365 || hours > 23 || minutes > 59) return NaN
+  return (days * 24 + hours) * 60 + minutes
 }
 export function minutesToDuration(minutes?: number | null) {
   if (!minutes || minutes <= 0) return ''
-  const totalHours = Math.round(minutes / 60)
-  const days = Math.floor(totalHours / 24)
-  const hours = totalHours % 24
-  return days ? (hours ? `${days}.${String(hours).padStart(2, '0')}` : String(days)) : `0.${hours}`
+  const total = Math.round(minutes)
+  if (total < 1) return ''
+  const days = Math.floor(total / 1440)
+  const hours = Math.floor((total % 1440) / 60)
+  const mins = total % 60
+  const pad = (value: number) => String(value).padStart(2, '0')
+  if (mins) return `${days}.${pad(hours)}.${pad(mins)}`
+  if (days) return hours ? `${days}.${pad(hours)}` : String(days)
+  return `0.${hours}`
 }
 export function durationLabelOf(duration: string) {
-  return duration ? duration.replace('.', 'j ') + (duration.includes('.') ? 'h' : 'j') : '—'
+  const total = durationToMinutes(duration)
+  if (!Number.isFinite(total) || total <= 0) return '—'
+  const days = Math.floor(total / 1440)
+  const hours = Math.floor((total % 1440) / 60)
+  const mins = total % 60
+  return [days ? `${days}j` : '', hours ? `${hours}h` : '', mins ? `${mins}min` : ''].filter(Boolean).join(' ')
 }
 
 const apiNames: Record<string, string> = {
@@ -325,7 +335,7 @@ function UpgradeFormComponent({ initial, mode, townHallLevel, playerLevels = EMP
     const item = selectedItem
     const minutes = durationToMinutes(duration)
     if (!item) { setError('Choisis un élément dans la liste ou « élément non trouvé ».'); return }
-    if (!Number.isFinite(minutes) || minutes < 1) { setError('Durée invalide. Exemple : 3 = 3 jours, 3.14 = 3 jours et 14 h, 0.6 = 6 h (maximum 23 h après le point).'); return }
+    if (!Number.isFinite(minutes) || minutes < 1) { setError('Durée invalide. Exemples : 12 = 12 jours, 12.23 = 12 j 23 h, 12.23.40 = 12 j 23 h 40 min, 0.6 = 6 h (max 23 h et 59 min).'); return }
     const now = Date.now()
     const sameItem = Boolean(initial) && initial!.name === item.name && initial!.category === item.category && initial!.playerItemId === item.playerItemId
     if (initial && sameItem) {
@@ -404,10 +414,10 @@ function UpgradeFormComponent({ initial, mode, townHallLevel, playerLevels = EMP
         </div>
       </div>
 
-      <label className="uf-duration">Durée (jours.heures)
+      <label className="uf-duration">Durée (jours.heures.minutes)
         <div className="uf-duration-row">
           <button type="button" aria-label="Retirer une heure" onClick={() => { const minutes = durationToMinutes(duration); setDuration(minutesToDuration(Number.isFinite(minutes) ? Math.max(0, minutes - 60) : 0)); setDurationEdited(true) }}>−</button>
-          <input required inputMode="decimal" value={duration} onChange={event => { setDuration(event.target.value); setDurationEdited(true) }} placeholder="3.14 = 3j14h" />
+          <input required inputMode="decimal" value={duration} onChange={event => { setDuration(event.target.value); setDurationEdited(true) }} placeholder="12.23.40 = 12j 23h 40min" />
           <button type="button" aria-label="Ajouter une heure" onClick={() => { const minutes = durationToMinutes(duration); setDuration(minutesToDuration((Number.isFinite(minutes) ? minutes : 0) + 60)); setDurationEdited(true) }}>+</button>
         </div>
       </label>
