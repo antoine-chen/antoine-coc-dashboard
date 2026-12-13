@@ -1667,3 +1667,61 @@ button:disabled { opacity: .6; cursor: wait; }
     }
 }
 
+
+/* Dépôt des assistants : cible visible et transition courte, sans gêner le drag tactile. */
+.dash-tile {
+    transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease, background-color 180ms ease;
+}
+.dash-tile.drag-over {
+    transform: translateY(-3px) scale(1.015);
+    border-color: #d7a33c !important;
+    background: linear-gradient(145deg, rgba(255, 248, 226, .98), rgba(255, 255, 255, .98));
+    box-shadow: 0 0 0 3px rgba(215, 163, 60, .2), 0 12px 24px rgba(45, 54, 48, .12);
+}
+.dash-chip-helper[draggable="true"] {
+    cursor: grab;
+    transition: transform 160ms ease, box-shadow 160ms ease, opacity 160ms ease;
+}
+.dash-chip-helper[draggable="true"]:active {
+    cursor: grabbing;
+    transform: scale(.96);
+    box-shadow: 0 8px 20px rgba(35, 45, 40, .16);
+}
+.worker-tile.worker-dragging,
+.dash-tile[draggable="true"]:active {
+    opacity: .62;
+    transform: scale(.97);
+}
+
+/* Confirmation d'affectation de l'apprenti / assistant. */
+.helper-assignment-backdrop { z-index: 90; }
+.helper-assignment-modal {
+    width: min(100%, 390px);
+    padding: 24px;
+    text-align: center;
+    animation: helper-modal-in 180ms ease-out both;
+}
+.helper-assignment-icon {
+    display: grid;
+    place-items: center;
+    width: 68px;
+    height: 68px;
+    margin: 0 auto 12px;
+    border-radius: 20px;
+    background: linear-gradient(145deg, #f8f2df, #fffaf0);
+}
+.helper-assignment-icon img { width: 54px; height: 54px; object-fit: contain; }
+.helper-assignment-modal h2 { margin: 0 0 8px; color: var(--t-text, #303a35); font-size: 19px; }
+.helper-assignment-modal p { margin: 0; color: var(--t-muted, #77817b); font-size: 13px; line-height: 1.55; }
+.helper-assignment-modal p strong { color: var(--t-text, #303a35); }
+.helper-assignment-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 20px; }
+.helper-assignment-actions button { justify-content: center; min-height: 42px; padding: 9px 10px; font-size: 12px; }
+.helper-assignment-cancel { margin-top: 12px; border: 0; background: transparent; color: var(--t-muted, #77817b); font-size: 12px; cursor: pointer; }
+@keyframes helper-modal-in { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@media (prefers-reduced-motion: reduce) {
+    .dash-tile, .dash-chip-helper[draggable="true"], .helper-assignment-modal { animation: none; transition: none; }
+}
+@media (max-width: 430px) {
+    .helper-assignment-modal { padding: 20px 16px; }
+    .helper-assignment-actions { grid-template-columns: 1fr; }
+}
