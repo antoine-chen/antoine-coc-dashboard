@@ -7,6 +7,7 @@ import './StyleDashboard.css'
 import './StyleUpgrade.css'
 import './StyleSettings.css'
 import './StyleThemes.css'
+import './StyleThemeCoc.css'
 import { initTheme } from './theme/theme'
 
 initTheme()

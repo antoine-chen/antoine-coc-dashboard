@@ -203,3 +203,240 @@
 :root[data-theme]:not([data-theme="light"]) .upgrade-management-modal .upgrade-active-image { background: var(--t-surface); border-color: var(--t-line); }
 :root[data-theme]:not([data-theme="light"]) .upgrade-management-modal .upgrade-progress-track { background: #4a545b; }
 :root[data-theme]:not([data-theme="light"]) .upgrade-management-modal .upgrade-edit-panel { background: var(--t-surface); border-color: var(--t-line); }
+
+
+/* ───────── Thème « Clash of Clans » : bois brun, texte blanc contourné, boutons verts, bandeau jaune ─────────
+   À coller à la FIN de src/StyleThemes.css.
+   1. Variables --t-* : branchées sur la surcharge générique déjà présente (tout thème ≠ clair).
+   2. Surcharges spécifiques en dessous. Le préfixe :root[data-theme="coc"][data-theme] a la même
+      spécificité que la surcharge générique ; comme il est placé après, il gagne. */
+:root[data-theme="coc"] {
+    color-scheme: dark;
+    --t-bg: #3b2b1e;
+    --t-surface: #5a4230;
+    --t-card: #7d5c3d;
+    --t-card-2: #8f6b47;
+    --t-input: #4a3727;
+    --t-hover: #a8825a;
+    --t-line: #2e1d10;
+    --t-line-soft: #4a3322;
+    --t-text: #ffffff;
+    --t-text-2: #f6ead3;
+    --t-muted: #ecdcbc;
+    --t-faint: #cdb48c;
+    --t-accent: #f9c93c;
+    --t-accent-text: #ffd75a;
+    --t-accent-line: #f9c93c;
+    --t-accent-bg: rgb(249 201 60 / 18%);
+    --t-green-bg: rgb(122 196 40 / 28%);
+    --t-green-text: #c6f27a;
+    --t-yellow-bg: rgb(249 216 72 / 22%);
+    --t-yellow-text: #ffe27a;
+    --t-red-bg: rgb(214 69 55 / 30%);
+    --t-red-line: #7a2218;
+    --t-red-text: #ffb3a8;
+    /* Contour façon police du jeu (pas de police Supercell : la CSP bloque les polices externes). */
+    --coc-outline: -1.5px -1.5px 0 #1d1208, 1.5px -1.5px 0 #1d1208, -1.5px 1.5px 0 #1d1208, 1.5px 1.5px 0 #1d1208, 0 2px 0 #1d1208;
+    --coc-outline-sm: -1px -1px 0 #1d1208, 1px -1px 0 #1d1208, -1px 1px 0 #1d1208, 1px 1px 0 #1d1208, 0 1px 0 #1d1208;
+}
+
+/* Fond : planches de bois */
+:root[data-theme="coc"][data-theme] body {
+    background-color: var(--t-bg);
+    background-image: repeating-linear-gradient(90deg, rgb(0 0 0 / 7%) 0 2px, transparent 2px 64px), linear-gradient(#45321f, #33241a);
+    background-attachment: fixed;
+}
+
+/* Titres et textes importants : blanc contourné de brun foncé */
+:root[data-theme="coc"][data-theme] .page-header h1,
+:root[data-theme="coc"][data-theme] .modal-heading h2,
+:root[data-theme="coc"][data-theme] .upgrade-modal h2,
+:root[data-theme="coc"][data-theme] .empty-state h2,
+:root[data-theme="coc"][data-theme] .section-heading h3,
+:root[data-theme="coc"][data-theme] .dash-section-head h3,
+:root[data-theme="coc"][data-theme] .dash-identity-text strong,
+:root[data-theme="coc"][data-theme] .dash-tile strong,
+:root[data-theme="coc"][data-theme] .dash-chip-text b,
+:root[data-theme="coc"][data-theme] .stats-header h2,
+:root[data-theme="coc"][data-theme] .stats-player-info strong,
+:root[data-theme="coc"][data-theme] .stats-mode-rate,
+:root[data-theme="coc"][data-theme] .st-head h2,
+:root[data-theme="coc"][data-theme] .account-title-wrap strong,
+:root[data-theme="coc"][data-theme] .upgrade-management-modal .lab-modal-title,
+:root[data-theme="coc"][data-theme] .upgrade-management-modal .upgrade-active-info h3,
+:root[data-theme="coc"][data-theme] .upgrade-management-modal .upgrade-active-timer,
+:root[data-theme="coc"][data-theme] .dash-tile .dash-tile-time,
+:root[data-theme="coc"][data-theme] .uf-list-head strong,
+:root[data-theme="coc"][data-theme] .uf-row-name,
+:root[data-theme="coc"][data-theme] .uf-cost,
+:root[data-theme="coc"][data-theme] .uf-time { text-shadow: var(--coc-outline); font-weight: 800; }
+:root[data-theme="coc"][data-theme] .btn,
+:root[data-theme="coc"][data-theme] .btn-primary,
+:root[data-theme="coc"][data-theme] .btn-danger,
+:root[data-theme="coc"][data-theme] .count-pill,
+:root[data-theme="coc"][data-theme] .bottom-navigation button,
+:root[data-theme="coc"][data-theme] .dash-chip-text small { text-shadow: var(--coc-outline-sm); font-weight: 800; }
+:root[data-theme="coc"][data-theme] .uf-row-name small { text-shadow: var(--coc-outline-sm); font-weight: 700; }
+
+/* Panneaux : cadre brun foncé, biseau clair en haut / sombre en bas */
+:root[data-theme="coc"][data-theme] .account-panel,
+:root[data-theme="coc"][data-theme] .empty-state {
+    border: 3px solid #2e1d10; border-radius: 16px;
+    background: linear-gradient(#654b36, #533c2a);
+    box-shadow: inset 0 0 0 2px #7b5f45, 0 4px 0 #24160b;
+}
+:root[data-theme="coc"][data-theme] .dash-tile,
+:root[data-theme="coc"][data-theme] .dash-chip,
+:root[data-theme="coc"][data-theme] .dash-profile,
+:root[data-theme="coc"][data-theme] .stats-war-card,
+:root[data-theme="coc"][data-theme] .stats-favorite-card,
+:root[data-theme="coc"][data-theme] .stats-mode-tile,
+:root[data-theme="coc"][data-theme] .stats-player-card,
+:root[data-theme="coc"][data-theme] .st-account,
+:root[data-theme="coc"][data-theme] .st-device,
+:root[data-theme="coc"][data-theme] .news-page,
+:root[data-theme="coc"][data-theme] .sp-section,
+:root[data-theme="coc"][data-theme] .settings-panel {
+    border: 2px solid #2e1d10; border-radius: 12px;
+    background: linear-gradient(#8a6845, #74553a);
+    box-shadow: inset 0 2px 0 rgb(255 255 255 / 14%), inset 0 -3px 0 rgb(0 0 0 / 22%);
+}
+:root[data-theme="coc"][data-theme] .dash-tile:hover,
+:root[data-theme="coc"][data-theme] .stats-favorite-card:hover { background: linear-gradient(#97724c, #805f41); border-color: #2e1d10; }
+:root[data-theme="coc"][data-theme] .dash-tile.busy { border-color: #f9c93c; }
+:root[data-theme="coc"][data-theme] .stats-mode-tile.active { background: linear-gradient(#a98531, #8b6b22); border-color: #f9c93c; }
+:root[data-theme="coc"][data-theme] .st-account.is-on { border-color: #f9c93c; }
+:root[data-theme="coc"][data-theme] .modal-card,
+:root[data-theme="coc"][data-theme] .modal-card.upgrade-management-modal,
+:root[data-theme="coc"][data-theme] .modal-card.st-modal {
+    border: 3px solid #2e1d10; border-radius: 16px; background: #5a4230;
+    box-shadow: inset 0 0 0 2px #7b5f45, 0 18px 55px rgb(0 0 0 / 55%);
+}
+
+/* Boutons : vert « Confirmer », rouge « X », bois pour le reste */
+:root[data-theme="coc"][data-theme] .btn-primary {
+    border: 2px solid #3b6a10; color: #fff;
+    background: linear-gradient(#9be040, #62a91f);
+    box-shadow: inset 0 2px 0 rgb(255 255 255 / 40%), 0 3px 0 #2f5410;
+}
+:root[data-theme="coc"][data-theme] .btn-primary:hover { background: linear-gradient(#a9ee4d, #6ebb26); }
+:root[data-theme="coc"][data-theme] .btn-primary:active { transform: translateY(2px); box-shadow: inset 0 2px 0 rgb(255 255 255 / 40%), 0 1px 0 #2f5410; }
+:root[data-theme="coc"][data-theme] .btn {
+    border: 2px solid #2e1d10; color: #fff;
+    background: linear-gradient(#a58058, #86643f);
+    box-shadow: inset 0 2px 0 rgb(255 255 255 / 22%), 0 3px 0 #24160b;
+}
+:root[data-theme="coc"][data-theme] .btn:hover { background: linear-gradient(#b48c62, #94704a); border-color: #2e1d10; }
+:root[data-theme="coc"][data-theme] .btn-danger {
+    border: 2px solid #5c150d; color: #fff;
+    background: linear-gradient(#f0624f, #c4321f);
+    box-shadow: inset 0 2px 0 rgb(255 255 255 / 30%), 0 3px 0 #4a0f08;
+}
+:root[data-theme="coc"][data-theme] .icon-button {
+    border: 2px solid #2e1d10; color: #fff;
+    background: linear-gradient(#a58058, #86643f);
+    box-shadow: inset 0 2px 0 rgb(255 255 255 / 22%), 0 2px 0 #24160b;
+}
+:root[data-theme="coc"][data-theme] .modal-heading .icon-button,
+:root[data-theme="coc"][data-theme] .upgrade-modal-topbar > .icon-button,
+:root[data-theme="coc"][data-theme] .st-head .icon-button {
+    border-color: #5c150d; background: linear-gradient(#f0624f, #c4321f);
+    box-shadow: inset 0 2px 0 rgb(255 255 255 / 30%), 0 2px 0 #4a0f08;
+}
+:root[data-theme="coc"][data-theme] .count-pill { background: linear-gradient(#8ed23a, #5aa31f); border: 2px solid #3b6a10; color: #fff; }
+
+/* Barre de navigation */
+:root[data-theme="coc"][data-theme] .bottom-navigation {
+    background: #4a3322; border: 3px solid #2e1d10; border-radius: 22px;
+    box-shadow: inset 0 0 0 2px #6a4f38, 0 6px 0 #24160b, 0 14px 30px rgb(0 0 0 / 45%);
+    backdrop-filter: none; -webkit-backdrop-filter: none;
+}
+:root[data-theme="coc"][data-theme] .bottom-navigation button.active {
+    background: linear-gradient(#f9d44e, #d9a41c); color: #3a2400; text-shadow: none;
+    box-shadow: inset 0 2px 0 rgb(255 255 255 / 45%), 0 0 0 2px #2e1d10;
+}
+:root[data-theme="coc"][data-theme] .bottom-navigation button.active svg { color: #3a2400; }
+
+/* Champs : encadré sombre « incrusté » */
+:root[data-theme="coc"][data-theme] .field input,
+:root[data-theme="coc"][data-theme] .field select,
+:root[data-theme="coc"][data-theme] .field textarea,
+:root[data-theme="coc"][data-theme] .village-import-field textarea,
+:root[data-theme="coc"][data-theme] .st-select,
+:root[data-theme="coc"][data-theme] .uf-search,
+:root[data-theme="coc"][data-theme] .stats-search {
+    border: 2px solid #2e1d10; background: #3a2a1d; color: #fff; box-shadow: inset 0 2px 4px rgb(0 0 0 / 35%);
+}
+:root[data-theme="coc"][data-theme] .stats-search input { color: #fff; }
+
+/* Fenêtre d'amélioration : liste façon écran du jeu */
+:root[data-theme="coc"][data-theme] .uf-list { border: 2px solid #2e1d10; background: #4a3322; }
+:root[data-theme="coc"][data-theme] .uf-row {
+    border: 2px solid #2e1d10; border-radius: 10px;
+    background: linear-gradient(#9a7850, #80603e);
+    box-shadow: inset 0 2px 0 rgb(255 255 255 / 16%), inset 0 -3px 0 rgb(0 0 0 / 22%);
+}
+:root[data-theme="coc"][data-theme] .uf-row:hover { background: linear-gradient(#a98559, #8c6a45); border-color: #2e1d10; }
+:root[data-theme="coc"][data-theme] .uf-row.is-selected { border-color: #f9c93c; background: linear-gradient(#b08a3c, #8f6e24); }
+:root[data-theme="coc"][data-theme] .uf-row-unknown { background: transparent; box-shadow: none; border-style: dashed; }
+:root[data-theme="coc"][data-theme] .uf-thumb b { background: #2e1d10; color: #fff; border: 1px solid #6a4f38; }
+:root[data-theme="coc"][data-theme] .uf-thumb b.is-max { background: #f9c93c; color: #3a2400; }
+:root[data-theme="coc"][data-theme] .uf-filters button { border: 2px solid #2e1d10; background: #6a4f38; color: #fff; }
+:root[data-theme="coc"][data-theme] .uf-filters button.on { background: linear-gradient(#f9d44e, #d9a41c); color: #3a2400; }
+:root[data-theme="coc"][data-theme] .upgrade-management-modal .worker-modal-tab { border: 2px solid #2e1d10; background: linear-gradient(#a58058, #86643f); }
+:root[data-theme="coc"][data-theme] .upgrade-management-modal .worker-modal-tab.active { background: linear-gradient(#f9d44e, #d9a41c); color: #3a2400; border-color: #2e1d10; }
+
+/* Colonne détail : panneau crème, cases grises et cases vertes (vie / dégâts) comme dans le jeu */
+:root[data-theme="coc"][data-theme] .uf-detail,
+:root[data-theme="coc"][data-theme] .ud {
+    --uf-line: #c9c1b0; --uf-soft: #e0dacd; --uf-card: #f3efe6; --uf-text: #2f2a24; --uf-muted: #6b6355; --uf-accent: #62a91f; --uf-accent-bg: #e8f3d6;
+    color: var(--uf-text); border: 2px solid #2e1d10; background: #f3efe6;
+}
+:root[data-theme="coc"][data-theme] .uf-head { background: #e0dacd; border-color: #c9c1b0; }
+:root[data-theme="coc"][data-theme] .uf-head-text h3 { text-shadow: none; color: #2f2a24; }
+:root[data-theme="coc"][data-theme] .uf-chips > span { background: #fff; border-color: #c9c1b0; color: #2f2a24; }
+:root[data-theme="coc"][data-theme] .uf-duration { color: #4a463e; }
+:root[data-theme="coc"][data-theme] .uf-duration-row input { background: #fff; border-color: #b5afa2; color: #2f2a24; box-shadow: none; }
+:root[data-theme="coc"][data-theme] .uf-duration-row button { background: #e0dacd; border-color: #b5afa2; color: #2f2a24; }
+:root[data-theme="coc"][data-theme] .uf-duration-row button:hover { background: #d3ccbc; }
+:root[data-theme="coc"][data-theme] .uf-fact {
+    border: 2px solid #b5afa2; background: linear-gradient(#f1efea, #d9d5cc); box-shadow: 0 2px 0 #aaa396;
+}
+:root[data-theme="coc"][data-theme] .uf-fact small { color: #4a463e; }
+:root[data-theme="coc"][data-theme] .uf-fact strong { color: #2b2822; }
+:root[data-theme="coc"][data-theme] .uf-fact .uf-gain { color: #2f7a1d; }
+:root[data-theme="coc"][data-theme] .uf-stat {
+    border: 2px solid #4d8a12; background: linear-gradient(#a6dc46, #72b522); box-shadow: 0 2px 0 #3b6a10;
+}
+:root[data-theme="coc"][data-theme] .uf-stat small,
+:root[data-theme="coc"][data-theme] .uf-stat strong { color: #fff; text-shadow: var(--coc-outline-sm); }
+:root[data-theme="coc"][data-theme] .uf-stat em { color: #f4ffb0; text-shadow: var(--coc-outline-sm); }
+:root[data-theme="coc"][data-theme] .uf-bar { background: rgb(0 0 0 / 30%); }
+:root[data-theme="coc"][data-theme] .uf-bar > i { background: #f4ffb0; }
+:root[data-theme="coc"][data-theme] .uf-fact .uf-bar { background: #bdb7aa; }
+:root[data-theme="coc"][data-theme] .uf-fact .uf-bar > i { background: #62a91f; }
+:root[data-theme="coc"][data-theme] .uf-detail .uf-actions { background: #f3efe6; border-top-color: #c9c1b0; }
+
+/* Amélioration en cours : barre verte (comme en haut de l'écran du jeu) et bandeau jaune pour l'apprenti */
+:root[data-theme="coc"][data-theme] .upgrade-management-modal .upgrade-active-summary,
+:root[data-theme="coc"][data-theme] .upgrade-management-modal .upgrade-progress-panel {
+    border: 2px solid #2e1d10; background: linear-gradient(#8a6845, #74553a);
+    box-shadow: inset 0 2px 0 rgb(255 255 255 / 14%), inset 0 -3px 0 rgb(0 0 0 / 22%);
+}
+:root[data-theme="coc"][data-theme] .upgrade-management-modal .upgrade-progress-track { height: 12px; border: 2px solid #1d1208; background: #2a1a0e; }
+:root[data-theme="coc"][data-theme] .upgrade-management-modal .upgrade-progress-track span { background: linear-gradient(#a6dc46, #5aa31f); }
+:root[data-theme="coc"][data-theme] .upgrade-management-modal .upgrade-helper-assignment {
+    border: 2px solid #8b6a00; background: linear-gradient(#fbe35a, #f2c62e);
+}
+:root[data-theme="coc"][data-theme] .upgrade-management-modal .upgrade-helper-assignment strong { color: #4a3000; }
+:root[data-theme="coc"][data-theme] .upgrade-management-modal .upgrade-helper-assignment small { color: #6a4a00; }
+:root[data-theme="coc"][data-theme] .upgrade-management-modal .upgrade-edit-panel { background: #4a3322; border-color: #2e1d10; }
+
+/* Pastilles de guerre / divers */
+:root[data-theme="coc"][data-theme] .stats-meta-chip,
+:root[data-theme="coc"][data-theme] .profile-war-timer,
+:root[data-theme="coc"][data-theme] .news-link-card,
+:root[data-theme="coc"][data-theme] .news-creators a { background: #5f4631; border: 2px solid #2e1d10; }
+:root[data-theme="coc"][data-theme] .eyebrow { color: #ffd75a; text-shadow: var(--coc-outline-sm); }
+:root[data-theme="coc"][data-theme] .st-tabs { background: #3a2a1d; border: 2px solid #2e1d10; }
+:root[data-theme="coc"][data-theme] .st-tabs button.on { background: linear-gradient(#f9d44e, #d9a41c); color: #3a2400; }
