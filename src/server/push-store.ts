@@ -1,9 +1,9 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node'
 
 export type PushSettings = { enabled: boolean; beforeEnabled: boolean; beforeMinutes: number; endEnabled: boolean; remindersEnabled: boolean; reminderCount: number; reminderIntervalMinutes: number }
-export type PushUpgrade = { id: string; name: string; endsAt: number }
-export type PushAccount = { id: string; name: string; enabled: boolean; settings: PushSettings; upgrades: PushUpgrade[] }
-export type PushJob = { accountId: string; accountName: string; upgradeId: string; upgradeName: string; type: 'before'|'end'|'reminder'; dueAt: number; sent: boolean; reminderIndex?: number }
+export type PushUpgrade = { id: string; name: string; endsAt: number; level?: string }
+export type PushAccount = { id: string; name: string; tag?: string; enabled: boolean; settings: PushSettings; upgrades: PushUpgrade[] }
+export type PushJob = { accountId: string; accountName: string; accountTag?: string; upgradeId: string; upgradeName: string; upgradeLevel?: string; endsAt?: number; type: 'before'|'end'|'reminder'; dueAt: number; sent: boolean; reminderIndex?: number; reminderTotal?: number }
 export type PushInstallation = { installationId: string; subscription: Record<string, unknown>; jobs: Record<string, PushJob>; updatedAt: number }
 
 const PREFIX = 'coc-dashboard:push:v2:'
@@ -65,6 +65,7 @@ export function buildJobs(accounts: PushAccount[], previous: Record<string, Push
         if (!account.enabled || !account.settings?.enabled) continue
         for (const upgrade of account.upgrades ?? []) {
             if (!upgrade.id || !Number.isFinite(upgrade.endsAt) || upgrade.endsAt <= now - 24*60*60*1000) continue
+            const reminderTotal = account.settings.remindersEnabled ? Math.max(0, Math.min(5, Math.floor(account.settings.reminderCount || 0))) : 0
             const add = (type: PushJob['type'], dueAt: number, reminderIndex?: number) => {
                 const id = `${account.id}:${upgrade.id}:${type}:${reminderIndex ?? 0}`
                 const known = previous[id]
@@ -72,14 +73,17 @@ export function buildJobs(accounts: PushAccount[], previous: Record<string, Push
                 // le cron ne l'a peut-être pas encore envoyée. Sinon une resynchronisation
                 // pendant la minute précédant l'envoi la supprimait.
                 if (type !== 'end' && dueAt <= now && known?.dueAt !== dueAt) return
-                jobs[id] = { accountId: account.id, accountName: account.name, upgradeId: upgrade.id, upgradeName: upgrade.name, type, dueAt, sent: known?.dueAt === dueAt ? known.sent : false, reminderIndex }
+                jobs[id] = {
+                    accountId: account.id, accountName: account.name, accountTag: account.tag,
+                    upgradeId: upgrade.id, upgradeName: upgrade.name, upgradeLevel: upgrade.level, endsAt: upgrade.endsAt,
+                    type, dueAt, sent: known?.dueAt === dueAt ? known.sent : false, reminderIndex, reminderTotal,
+                }
             }
             if (account.settings.beforeEnabled) add('before', upgrade.endsAt - Math.max(1, Math.min(1440, account.settings.beforeMinutes || 15)) * 60000)
             if (account.settings.endEnabled) add('end', upgrade.endsAt)
             if (account.settings.remindersEnabled) {
-                const count = Math.max(0, Math.min(5, Math.floor(account.settings.reminderCount || 0)))
                 const interval = Math.max(1, Math.min(1440, account.settings.reminderIntervalMinutes || 5)) * 60000
-                for (let i=1; i<=count; i++) add('reminder', upgrade.endsAt + interval*i, i)
+                for (let i=1; i<=reminderTotal; i++) add('reminder', upgrade.endsAt + interval*i, i)
             }
         }
     }
@@ -124,9 +128,16 @@ export function sanitizeAccounts(value: any): PushAccount[] | null {
         const upgrades: PushUpgrade[] = []
         for (const upgrade of account.upgrades) {
             if (!upgrade || typeof upgrade.id !== 'string' || upgrade.id.length > 128 || typeof upgrade.name !== 'string' || upgrade.name.length > 100 || !Number.isFinite(Number(upgrade.endsAt))) return null
-            upgrades.push({ id: upgrade.id, name: upgrade.name, endsAt: Number(upgrade.endsAt) })
+            upgrades.push({
+                id: upgrade.id, name: upgrade.name, endsAt: Number(upgrade.endsAt),
+                level: typeof upgrade.level === 'string' ? upgrade.level.slice(0, 20) : undefined,
+            })
         }
-        accounts.push({ id: account.id, name: account.name, enabled: account.enabled === true, settings: cleanSettings, upgrades })
+        accounts.push({
+            id: account.id, name: account.name,
+            tag: typeof account.tag === 'string' ? account.tag.slice(0, 20) : undefined,
+            enabled: account.enabled === true, settings: cleanSettings, upgrades,
+        })
     }
     return accounts
 }

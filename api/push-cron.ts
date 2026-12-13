@@ -1,5 +1,6 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { deleteInstallation, json, loadInstallation, loadInstallations, method, saveInstallation } from '../src/server/push-store.js'
+import type { PushJob } from '../src/server/push-store.js'
 
 const GIVE_UP_AFTER = 6 * 60 * 60 * 1000
 const KEEP_JOBS_FOR = 7 * 24 * 60 * 60 * 1000
@@ -8,6 +9,31 @@ const KEEP_JOBS_FOR = 7 * 24 * 60 * 60 * 1000
 async function getWebPush(): Promise<any> {
     const mod: any = await import('web-push')
     return mod.default ?? mod
+}
+
+function formatDelay(ms: number): string {
+    const minutes = Math.max(1, Math.round(ms / 60000))
+    if (minutes < 60) return `${minutes} min`
+    const hours = Math.floor(minutes / 60)
+    const rest = minutes % 60
+    return rest ? `${hours} h ${rest} min` : `${hours} h`
+}
+
+/** Titre : « #TAG pseudo ». Corps : « situation · Élément niv→niv ». Tout est lisible sans déplier la notif. */
+function buildMessage(job: PushJob, now: number) {
+    const tag = job.accountTag ? `${job.accountTag.startsWith('#') ? '' : '#'}${job.accountTag}` : ''
+    const title = [tag, job.accountName].filter(Boolean).join(' ')
+    const item = job.upgradeLevel ? `${job.upgradeName} ${job.upgradeLevel}` : job.upgradeName
+    let situation: string
+    if (job.type === 'reminder') {
+        situation = `Rappel ${job.reminderIndex ?? 1}${job.reminderTotal ? `/${job.reminderTotal}` : ''}`
+    } else if (job.type === 'end') {
+        situation = 'Terminé'
+    } else {
+        const remaining = (job.endsAt ?? job.dueAt) - now
+        situation = remaining > 30_000 ? `Terminé dans ${formatDelay(remaining)}` : 'Terminé'
+    }
+    return { title, body: `${situation} · ${item}` }
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
@@ -32,12 +58,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
                 for (const [id, job] of Object.entries(installation.jobs ?? {})) {
                     if (job.sent || job.dueAt > now) continue
-                    const title = job.type === 'before' ? 'Amélioration bientôt terminée' : job.type === 'end' ? 'Amélioration terminée !' : 'Amélioration à valider'
-                    const body = job.type === 'before'
-                        ? `${job.upgradeName} (${job.accountName}) se termine bientôt.`
-                        : job.type === 'end'
-                            ? `${job.upgradeName} (${job.accountName}) est terminée. Valide-la dans le dashboard.`
-                            : `Rappel ${job.reminderIndex}: valide ${job.upgradeName} (${job.accountName}) dans le dashboard.`
+                    const { title, body } = buildMessage(job, now)
                     const payload = JSON.stringify({ title, body, url: '/', tag: id })
                     try {
                         await webpush.sendNotification(installation.subscription as any, payload, { TTL: 6 * 60 * 60, urgency: 'high' })

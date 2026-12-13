@@ -123,6 +123,8 @@ export async function syncPushSchedules(accounts: Account[]): Promise<void> {
         .map(({ upgrade, group, slot }) => ({
           id: upgrade.id,
           name: upgrade.name,
+          // Niveau affiché dans la notification : « 4→5 ».
+          level: upgrade.levelFrom ? `${upgrade.levelFrom}→${upgrade.levelTo ?? '?'}` : undefined,
           // Fin réelle : potions et apprenti inclus (même modèle que l'affichage).
           endsAt: projectUpgradeEndAt(upgrade, account, group, slot),
         }))
@@ -130,6 +132,7 @@ export async function syncPushSchedules(accounts: Account[]): Promise<void> {
     return {
       id: account.id,
       name: account.profile.name,
+      tag: account.profile.tag,
       enabled: settings.enabled,
       settings,
       upgrades,
