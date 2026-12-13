@@ -31,7 +31,7 @@ export async function enablePushNotifications(): Promise<NotificationPermission 
 
   if (!PUBLIC_KEY) {
     throw new Error(
-        'La clé publique VAPID VITE_VAPID_PUBLIC_KEY manque dans la configuration.'
+        'La clé publique VAPID VITE_VAPID_PUBLIC_KEY manque dans la configuration (elle doit être définie avant le build, puis redéployer).'
     )
   }
 
@@ -56,8 +56,31 @@ export async function enablePushNotifications(): Promise<NotificationPermission 
   )
 
   getInstallationId()
+  // Force une nouvelle synchronisation après (ré)enregistrement de l'appareil.
+  lastSyncedPayload = null
 
   return 'granted'
+}
+
+/** Envoie immédiatement une notification de test à cet appareil. */
+export async function sendTestPush(): Promise<void> {
+  const raw = localStorage.getItem(SUBSCRIPTION_KEY)
+  if (!raw) throw new Error('Appareil non enregistré : clique d’abord sur « Autoriser les notifications ».')
+
+  const response = await fetch('/api/push-sync', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      installationId: getInstallationId(),
+      subscription: JSON.parse(raw),
+      test: true,
+    }),
+  })
+
+  if (!response.ok) {
+    const payload = await response.json().catch(() => null) as { error?: string } | null
+    throw new Error(payload?.error ?? `Échec du test (HTTP ${response.status}).`)
+  }
 }
 
 export async function syncPushSchedules(accounts: Account[]): Promise<void> {

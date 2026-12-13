@@ -1,43 +1,80 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node'
-import * as webpush from 'web-push'
-import { deleteInstallation, json, loadInstallations, method, saveInstallation } from '../src/server/push-store'
+import { deleteInstallation, json, loadInstallation, loadInstallations, method, saveInstallation } from '../src/server/push-store.js'
+
+const GIVE_UP_AFTER = 6 * 60 * 60 * 1000
+const KEEP_JOBS_FOR = 7 * 24 * 60 * 60 * 1000
+
+// web-push est un module CommonJS : on gère à la fois l'export nommé et l'export par défaut.
+async function getWebPush(): Promise<any> {
+    const mod: any = await import('web-push')
+    return mod.default ?? mod
+}
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
-    if (req.method !== 'GET') return method(req, res, 'GET')
+    if (req.method !== 'GET') { method(req, res, 'GET'); return }
     if (!process.env.CRON_SECRET || req.headers.authorization !== `Bearer ${process.env.CRON_SECRET}`) return json(res, 401, { error: 'Unauthorized' })
     try {
         const { VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT = 'mailto:admin@example.com' } = process.env
         if (!VAPID_PUBLIC_KEY || !VAPID_PRIVATE_KEY) return json(res, 500, { error: 'VAPID keys are missing' })
+        const webpush = await getWebPush()
         webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY)
+
         const installations = await loadInstallations()
         const now = Date.now()
         let sent = 0
+        let failed = 0
+        const errors: (number | string)[] = []
+
         for (const installation of installations) {
-            let subscriptionExpired = false
-            for (const [id, job] of Object.entries(installation.jobs)) {
-                if (job.sent || job.dueAt > now) continue
-                const title = job.type === 'before' ? 'Amélioration bientôt terminée' : job.type === 'end' ? 'Amélioration terminée !' : 'Amélioration à valider'
-                const body = job.type === 'before' ? `${job.upgradeName} (${job.accountName}) se termine bientôt.` : job.type === 'end' ? `${job.upgradeName} (${job.accountName}) est terminée. Valide-la dans le dashboard.` : `Rappel ${job.reminderIndex}: valide ${job.upgradeName} (${job.accountName}) dans le dashboard.`
-                const payload = JSON.stringify({ title, body, url: '/', tag: id })
-                try {
-                    await webpush.sendNotification(installation.subscription as any, payload)
-                    sent++
-                    job.sent = true
-                } catch (error: any) {
-                    if (error?.statusCode === 404 || error?.statusCode === 410) {
-                        subscriptionExpired = true
-                        job.sent = true
-                    } else {
-                        // Keep the job pending so a temporary provider/network error can be retried.
-                        console.error('Push delivery failed', error?.statusCode ?? error)
+            try {
+                const sentIds: { id: string; dueAt: number }[] = []
+                let subscriptionExpired = false
+
+                for (const [id, job] of Object.entries(installation.jobs ?? {})) {
+                    if (job.sent || job.dueAt > now) continue
+                    const title = job.type === 'before' ? 'Amélioration bientôt terminée' : job.type === 'end' ? 'Amélioration terminée !' : 'Amélioration à valider'
+                    const body = job.type === 'before'
+                        ? `${job.upgradeName} (${job.accountName}) se termine bientôt.`
+                        : job.type === 'end'
+                            ? `${job.upgradeName} (${job.accountName}) est terminée. Valide-la dans le dashboard.`
+                            : `Rappel ${job.reminderIndex}: valide ${job.upgradeName} (${job.accountName}) dans le dashboard.`
+                    const payload = JSON.stringify({ title, body, url: '/', tag: id })
+                    try {
+                        await webpush.sendNotification(installation.subscription as any, payload, { TTL: 6 * 60 * 60, urgency: 'high' })
+                        sent++
+                        sentIds.push({ id, dueAt: job.dueAt })
+                    } catch (error: any) {
+                        const code = error?.statusCode
+                        if (code === 404 || code === 410) {
+                            subscriptionExpired = true
+                            break
+                        }
+                        failed++
+                        errors.push(code ?? String(error?.message ?? error).slice(0, 80))
+                        console.error('Push delivery failed', code ?? error, error?.body ?? '')
+                        // Erreur persistante (VAPID refusée, payload invalide…) : on abandonne ce job après quelques heures.
+                        if (job.dueAt < now - GIVE_UP_AFTER) sentIds.push({ id, dueAt: job.dueAt })
                     }
                 }
+
+                if (subscriptionExpired) { await deleteInstallation(installation.installationId); continue }
+
+                // Recharge la version la plus récente pour ne pas écraser une synchronisation survenue pendant l'envoi.
+                const fresh = (await loadInstallation(installation.installationId)) ?? installation
+                let changed = false
+                for (const { id, dueAt } of sentIds) {
+                    const job = fresh.jobs?.[id]
+                    if (job && job.dueAt === dueAt && !job.sent) { job.sent = true; changed = true }
+                }
+                for (const [id, job] of Object.entries(fresh.jobs ?? {})) {
+                    if (job.dueAt < now - KEEP_JOBS_FOR) { delete fresh.jobs[id]; changed = true }
+                }
+                if (changed) await saveInstallation(fresh)
+            } catch (error) {
+                console.error('Installation processing failed', installation.installationId, error)
             }
-            for (const [id, job] of Object.entries(installation.jobs)) if (job.dueAt < now - 7*24*60*60*1000) delete installation.jobs[id]
-            if (subscriptionExpired) await deleteInstallation(installation.installationId)
-            else await saveInstallation(installation)
         }
-        return json(res, 200, { ok: true, sent, installations: installations.length })
+        return json(res, 200, { ok: true, sent, failed, errors, installations: installations.length })
     } catch (error) {
         console.error('Push cron failed', error)
         return json(res, 500, { error: 'Cron failed' })
