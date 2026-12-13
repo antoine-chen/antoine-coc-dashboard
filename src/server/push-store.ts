@@ -107,8 +107,25 @@ export function hasTrustedOrigin(req: VercelRequest): boolean {
     } catch { return false }
 }
 
+/** Seuls les vrais services Web Push sont acceptés : empêche d'utiliser le serveur pour envoyer des POST vers un site quelconque (SSRF). */
+const PUSH_HOSTS = [
+    /(^|\.)fcm\.googleapis\.com$/,
+    /(^|\.)android\.googleapis\.com$/,
+    /(^|\.)push\.services\.mozilla\.com$/,
+    /(^|\.)notify\.windows\.com$/,
+    /(^|\.)push\.apple\.com$/,
+]
+
 export function isValidSubscription(value: any): boolean {
-    return Boolean(value && typeof value.endpoint === 'string' && value.endpoint.startsWith('https://') && value.endpoint.length <= 2048 && value.keys && typeof value.keys.p256dh === 'string' && value.keys.p256dh.length <= 256 && typeof value.keys.auth === 'string' && value.keys.auth.length <= 128)
+    if (!value || typeof value.endpoint !== 'string' || !value.endpoint.startsWith('https://') || value.endpoint.length > 2048) return false
+    let hostname = ''
+    try {
+        const url = new URL(value.endpoint)
+        if (url.username || url.password || url.port) return false
+        hostname = url.hostname.toLowerCase()
+    } catch { return false }
+    if (!PUSH_HOSTS.some(pattern => pattern.test(hostname))) return false
+    return Boolean(value.keys && typeof value.keys.p256dh === 'string' && value.keys.p256dh.length <= 256 && typeof value.keys.auth === 'string' && value.keys.auth.length <= 128)
 }
 
 export function sanitizeAccounts(value: any): PushAccount[] | null {
@@ -145,12 +162,27 @@ export function sanitizeAccounts(value: any): PushAccount[] | null {
     return accounts
 }
 
-export async function allowRateLimitedRequest(req: VercelRequest, installationId: string): Promise<boolean> {
-    const forwarded = req.headers['x-forwarded-for']
-    const ip = (typeof forwarded === 'string' ? forwarded.split(',')[0] : 'unknown').trim().slice(0, 64)
+type RequestLike = { headers?: Record<string, string | string[] | undefined> }
+
+export function clientIp(req: RequestLike): string {
+    const header = req.headers?.['x-forwarded-for']
+    const raw = Array.isArray(header) ? header[0] : header
+    return (raw ?? 'unknown').split(',')[0].trim().slice(0, 64) || 'unknown'
+}
+
+/**
+ * Limite par IP (et non par installationId : un attaquant changerait d'UUID à chaque requête).
+ * Lève une erreur si Redis est indisponible.
+ */
+export async function allowRateLimitedRequest(req: RequestLike, bucket = 'push', limit = 30): Promise<boolean> {
     const minute = Math.floor(Date.now() / 60000)
-    const key = `coc-dashboard:push:rate:${minute}:${ip}:${installationId}`
+    const key = `coc-dashboard:rate:${bucket}:${minute}:${clientIp(req)}`
     const count = Number(await redis(['INCR', key]))
     if (count === 1) await redis(['EXPIRE', key, 120])
-    return count <= 30
+    return count <= limit
+}
+
+/** Version pour les routes publiques : si Redis n'est pas configuré ou tombe, on laisse passer plutôt que de couper le site. */
+export async function allowApiRequest(req: RequestLike, bucket: string, limit: number): Promise<boolean> {
+    try { return await allowRateLimitedRequest(req, bucket, limit) } catch { return true }
 }

@@ -22,6 +22,10 @@ const KNOWN_BUILDINGS = new Set([...Object.values(BUILDING_DATA_IDS), ...Object.
 
 function fold(value: string) { return value.toLocaleLowerCase('fr').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '') }
 
+/** Recherche sûre : ignore les clés héritées de Object.prototype ("constructor", "__proto__"…) qu'un JSON piégé pourrait fournir. */
+function lookup(table: Record<string, string>, key: string): string | undefined {
+    return Object.hasOwn(table, key) ? table[key] : undefined
+}
 
 export function extractPlayerTag(value: unknown): string | null {
     const playerTags: string[] = []
@@ -53,7 +57,8 @@ export function extractBuildingLevels(value: unknown): PlayerItemLevel[] {
         const record = node as Record<string, unknown>
         // Dans l'export officiel, l'identifiant est `data` (numérique) et le niveau `lvl`.
         const rawId = record.dataId ?? record.buildingDataId ?? record.id ?? (typeof record.data === 'number' || (typeof record.data === 'string' && /^\d+$/.test(record.data)) ? record.data : undefined)
-        const mappedName = rawId !== undefined && rawId !== null ? (BUILDING_DATA_IDS[String(rawId)] ?? GUARDIAN_DATA_IDS[String(rawId)]) : undefined
+        const idKey = rawId !== undefined && rawId !== null ? String(rawId) : undefined
+        const mappedName = idKey === undefined ? undefined : (lookup(BUILDING_DATA_IDS, idKey) ?? lookup(GUARDIAN_DATA_IDS, idKey))
         const rawName = mappedName ?? (typeof record.name === 'string' ? record.name
             : typeof record.buildingName === 'string' ? record.buildingName
                 : typeof record.data === 'string' ? record.data

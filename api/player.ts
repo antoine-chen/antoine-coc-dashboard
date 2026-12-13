@@ -1,5 +1,11 @@
-interface VercelRequest { query: { tag?: string; type?: string } }
+import { allowApiRequest } from '../src/server/push-store.js'
+
+interface VercelRequest { query: { tag?: string; type?: string }; headers?: Record<string, string | string[] | undefined> }
 interface VercelResponse { status(code: number): VercelResponse; json(body: unknown): void; setHeader(name: string, value: string): void }
+
+// Alphabet des TAG Clash of Clans.
+const TAG_PATTERN = /^[0289PYLQGRJCUV]{3,15}$/
+
 export default async function handler(req: VercelRequest, res: VercelResponse) {
     res.setHeader('Cache-Control', 'no-store')
     const token = process.env.SUPERCELL_API_TOKEN
@@ -7,9 +13,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const tag = String(req.query.tag ?? '').trim().replace(/^#/, '').replace(/\s+/g, '').toUpperCase()
     const type = String(req.query.type ?? '').trim()
     if (!tag) return res.status(400).json({ error: 'TAG manquant.' })
+    if (!TAG_PATTERN.test(tag)) return res.status(400).json({ error: 'TAG invalide.' })
     if (type && type !== 'battlelog' && type !== 'leaguehistory') {
         return res.status(400).json({ error: 'Type d’activité invalide.' })
     }
+    if (!await allowApiRequest(req, 'player', 60)) return res.status(429).json({ error: 'Trop de requêtes. Réessaie dans une minute.' })
     try {
         // Sans type, on récupère le profil du joueur. Avec un type, son activité.
         const endpoint = type
