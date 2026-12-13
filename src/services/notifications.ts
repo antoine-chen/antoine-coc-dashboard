@@ -62,6 +62,12 @@ export async function enablePushNotifications(): Promise<NotificationPermission 
   return 'granted'
 }
 
+/** Extrait le message d'erreur renvoyé par le serveur, s'il existe. */
+async function serverError(response: Response, fallback: string): Promise<string> {
+  const payload = await response.json().catch(() => null) as { error?: string } | null
+  return payload?.error ?? `${fallback} (HTTP ${response.status})`
+}
+
 /** Envoie immédiatement une notification de test à cet appareil. */
 export async function sendTestPush(): Promise<void> {
   const raw = localStorage.getItem(SUBSCRIPTION_KEY)
@@ -77,10 +83,7 @@ export async function sendTestPush(): Promise<void> {
     }),
   })
 
-  if (!response.ok) {
-    const payload = await response.json().catch(() => null) as { error?: string } | null
-    throw new Error(payload?.error ?? `Échec du test (HTTP ${response.status}).`)
-  }
+  if (!response.ok) throw new Error(await serverError(response, 'Échec du test'))
 }
 
 export async function syncPushSchedules(accounts: Account[]): Promise<void> {
@@ -150,7 +153,7 @@ export async function syncPushSchedules(accounts: Account[]): Promise<void> {
     throw new Error(
         response.status === 429
             ? 'Trop de synchronisations. Réessaie dans une minute.'
-            : 'Impossible de synchroniser les notifications avec le serveur.'
+            : await serverError(response, 'Impossible de synchroniser les notifications avec le serveur')
     )
   }
 

@@ -11,13 +11,22 @@ export const INSTALLATION_ID_PATTERN = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[8
 
 export function json(res: VercelResponse, status: number, body: unknown) { res.status(status); res.setHeader('Cache-Control', 'no-store'); res.json(body) }
 export async function redis(command: (string|number)[]): Promise<any> {
-    const url = process.env.UPSTASH_REDIS_REST_URL
-    const token = process.env.UPSTASH_REDIS_REST_TOKEN
-    if (!url || !token) throw new Error('Configuration Upstash manquante (UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN).')
-    const response = await fetch(url, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(command) })
-    if (!response.ok) throw new Error('Erreur de stockage Upstash.')
-    const result = await response.json() as { result: any }
-    if (result && 'error' in result && result.error) throw new Error('Erreur Redis.')
+    // L'intégration Upstash de Vercel crée KV_REST_API_*, une base Upstash créée à la main utilise UPSTASH_REDIS_REST_*.
+    const url = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL
+    const token = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN
+    if (!url || !token) throw new Error('Configuration Upstash manquante : définis UPSTASH_REDIS_REST_URL et UPSTASH_REDIS_REST_TOKEN (ou KV_REST_API_URL et KV_REST_API_TOKEN) dans Vercel, puis redéploie.')
+    let response: Response
+    try {
+        response = await fetch(url, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(command) })
+    } catch {
+        throw new Error('Upstash injoignable : vérifie l’URL de la base (UPSTASH_REDIS_REST_URL).')
+    }
+    if (!response.ok) {
+        const detail = await response.json().catch(() => null) as { error?: string } | null
+        throw new Error(`Erreur Upstash HTTP ${response.status}${detail?.error ? ` : ${String(detail.error).slice(0, 120)}` : ''}${response.status === 401 || response.status === 403 ? ' (token invalide ou en lecture seule)' : ''}`)
+    }
+    const result = await response.json() as { result: any; error?: string }
+    if (result && result.error) throw new Error(`Erreur Redis : ${String(result.error).slice(0, 120)}`)
     return result.result
 }
 
