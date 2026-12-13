@@ -2,12 +2,13 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Plus, X } from 'lucide-react'
 import { DashboardPage } from './pages/DashboardPage'
+import { ErrorBoundary } from './components/ErrorBoundary'
 import { useAppData } from './hooks/useAppData'
 import { createAccount, normalizePlayerTag } from './data/defaults'
 import { fetchPlayerProfile } from './services/supercell'
 
 export default function App() {
- const { data, setData, ready } = useAppData()
+ const { data, setData, ready, loadFailed } = useAppData()
  const [showAdd, setShowAdd] = useState(false)
  const [tag, setTag] = useState('')
  const [error, setError] = useState('')
@@ -41,7 +42,10 @@ export default function App() {
 
  if (!ready) return <div className="loading-screen">Chargement du dashboard…</div>
  return <main className="app-shell">
-  <DashboardPage accounts={data.accounts} onChange={accounts => setData(current => ({ ...current, accounts }))} onAdd={() => { setError(''); setShowAdd(true) }}/>
+  {loadFailed && <p className="error-message" role="alert">Impossible de lire les données enregistrées sur cet appareil. La sauvegarde est désactivée pour ne rien écraser : recharge la page ou ferme les autres onglets du dashboard.</p>}
+  <ErrorBoundary>
+   <DashboardPage accounts={data.accounts} onChange={accounts => setData(current => ({ ...current, accounts }))} onAdd={() => { setError(''); setShowAdd(true) }}/>
+  </ErrorBoundary>
   <footer className="app-footer">COC Dashboard · Données enregistrées sur cet appareil</footer>
 
   {showAdd && <div className="modal-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setShowAdd(false) }}>

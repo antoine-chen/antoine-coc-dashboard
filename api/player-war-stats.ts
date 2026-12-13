@@ -1,4 +1,4 @@
-import { allowApiRequest } from '../src/server/push-store.js'
+import { allowApiRequest, isSameSiteRequest } from '../src/server/push-store.js'
 
 interface VercelRequest {
     query: { tag?: string; type?: string }
@@ -19,6 +19,7 @@ const TAG_PATTERN = /^[0289PYLQGRJCUV]{3,15}$/
  */
 export default async function handler(req: VercelRequest, res: VercelResponse) {
     res.setHeader('Cache-Control', 'no-store')
+    if (!isSameSiteRequest(req)) return res.status(403).json({ error: 'Origine non autorisée.' })
     const tag = String(req.query.tag ?? '').trim().replace(/^#/, '').replace(/\s+/g, '').toUpperCase()
     const type = String(req.query.type ?? '')
 

@@ -94,7 +94,9 @@ function AccountNotifications({ account, onChange }: { account: Account; onChang
 
 export function SettingsModal({ accounts, onClose, onUpdateNotifications, onDeleteAccounts }: Props) {
     const [tab, setTab] = useState<'notifications' | 'accounts'>('notifications')
-    const [deviceOn, setDeviceOn] = useState(() => Boolean(localStorage.getItem('coc-web-push-subscription')) && 'Notification' in window && Notification.permission === 'granted')
+    const [deviceOn, setDeviceOn] = useState(() => {
+        try { return Boolean(localStorage.getItem('coc-web-push-subscription')) && 'Notification' in window && Notification.permission === 'granted' } catch { return false }
+    })
     const [busy, setBusy] = useState(false)
     const [status, setStatus] = useState('')
     const [selected, setSelected] = useState<string[]>([])

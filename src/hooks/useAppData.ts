@@ -6,17 +6,24 @@ import { normalizePlayerTag } from '../data/defaults'
 export function useAppData() {
   const [data, setData] = useState<AppData>({ accounts: [] })
   const [ready, setReady] = useState(false)
+  // Si la lecture échoue, on n'écrit JAMAIS par-dessus les données existantes.
+  const [loadFailed, setLoadFailed] = useState(false)
 
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   useEffect(() => {
     loadData()
         .then(saved => {
+          if (!saved || !Array.isArray(saved.accounts)) {
+            setLoadFailed(true)
+            return
+          }
+
           const seen = new Set<string>()
 
           const accounts = saved.accounts
               .filter(account => {
-                const tag = normalizePlayerTag(account.profile?.tag ?? '')
+                const tag = normalizePlayerTag(account?.profile?.tag ?? '')
 
                 if (!tag || seen.has(tag)) return false
 
@@ -44,12 +51,13 @@ export function useAppData() {
 
           setData({ ...saved, accounts })
         })
+        .catch(() => setLoadFailed(true))
         .finally(() => setReady(true))
   }, [])
 
   // Regroupe les sauvegardes rapprochées.
   useEffect(() => {
-    if (!ready) return
+    if (!ready || loadFailed) return
 
     if (saveTimer.current) {
       clearTimeout(saveTimer.current)
@@ -65,11 +73,12 @@ export function useAppData() {
         clearTimeout(saveTimer.current)
       }
     }
-  }, [data, ready])
+  }, [data, ready, loadFailed])
 
   // Sauvegarde la dernière modification avant de quitter la page.
   useEffect(() => {
     const flush = () => {
+      if (loadFailed) return
       if (saveTimer.current) {
         clearTimeout(saveTimer.current)
         saveTimer.current = null
@@ -82,7 +91,7 @@ export function useAppData() {
     return () => {
       window.removeEventListener('pagehide', flush)
     }
-  }, [data])
+  }, [data, loadFailed])
 
-  return { data, setData, ready }
+  return { data, setData, ready, loadFailed }
 }

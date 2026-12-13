@@ -39,6 +39,7 @@ function durationToMinutes(raw: string): number {
   if (!/^\d+(?:\.\d{1,2})?$/.test(value)) return NaN
   const [daysText, hoursText] = value.split('.')
   const days = Number(daysText)
+  if (days > 365) return NaN
   const hours = hoursText === undefined ? 0 : Number(hoursText)
   if (hours > 23) return NaN
   return (days * 24 + hours) * 60

@@ -1,4 +1,4 @@
-import { allowApiRequest } from '../src/server/push-store.js'
+import { allowApiRequest, isSameSiteRequest } from '../src/server/push-store.js'
 
 interface VercelRequest { query: { tag?: string; type?: string }; headers?: Record<string, string | string[] | undefined> }
 interface VercelResponse { status(code: number): VercelResponse; json(body: unknown): void; setHeader(name: string, value: string): void }
@@ -7,6 +7,7 @@ const TAG_PATTERN = /^[0289PYLQGRJCUV]{3,15}$/
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
     res.setHeader('Cache-Control', 'no-store')
+    if (!isSameSiteRequest(req)) return res.status(403).json({ error: 'Origine non autorisée.' })
     const token = process.env.SUPERCELL_API_TOKEN
     if (!token) return res.status(503).json({ error: 'API Supercell non configurée.' })
     const tag = String(req.query.tag ?? '').trim().replace(/^#/, '').replace(/\s+/g, '').toUpperCase()

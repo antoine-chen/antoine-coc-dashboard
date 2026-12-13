@@ -7,6 +7,23 @@ type Props = { tag: string; clanTag?: string | null; regularClanTag?: string | n
 type WarResponse = Item & { items?: Item[]; error?: string }
 type AttackStatus = 'done' | 'remaining' | 'unknown'
 
+const SENT_KEY = 'coc-war-notification-sent'
+const SENT_TTL = 7 * 24 * 3600_000
+
+/** localStorage peut lever une exception (navigation privée, stockage plein ou bloqué). */
+function readStorage(key: string): string | null {
+    try { return localStorage.getItem(key) } catch { return null }
+}
+function readSent(): Record<string, boolean> {
+    try {
+        const parsed = JSON.parse(readStorage(SENT_KEY) || '{}') as unknown
+        return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed as Record<string, boolean> : {}
+    } catch { return {} }
+}
+function writeSent(sent: Record<string, boolean>) {
+    try { localStorage.setItem(SENT_KEY, JSON.stringify(sent)) } catch { /* stockage indisponible */ }
+}
+
 // Cache réseau partagé entre tous les comptes et panneaux : les mêmes appels (même clan, même guerre)
 // ne sont émis qu'une fois. Évite de saturer les connexions du téléphone (6 max par domaine).
 const responseCache = new Map<string, { expires: number; promise: Promise<WarResponse> }>()
@@ -173,8 +190,14 @@ function ActivityPanelComponent({ tag, clanTag, regularClanTag, leagueClanTag, m
     }, [tag, regularClanTag, leagueClanTag, clanTag, refreshKey, mode])
 
     useEffect(() => {
-        if (typeof Notification === 'undefined' || Notification.permission !== 'granted' || localStorage.getItem('coc-notifications-enabled') !== 'true') return
-        const sent = JSON.parse(localStorage.getItem('coc-war-notification-sent') || '{}') as Record<string, boolean>
+        if (typeof Notification === 'undefined' || Notification.permission !== 'granted' || readStorage('coc-notifications-enabled') !== 'true') return
+        const sent = readSent()
+        let changed = false
+        // Purge des anciennes entrées (clé : tag:label:fin:Xh) pour que l'objet ne grossisse pas indéfiniment.
+        for (const key of Object.keys(sent)) {
+            const end = Number(key.split(':')[2])
+            if (Number.isFinite(end) && end < clock - SENT_TTL) { delete sent[key]; changed = true }
+        }
         const checks: Array<{ label: 'GDC' | 'LDC'; end: number | null; status: AttackStatus }> = [
             { label: 'GDC', end: timers.regular, status: attackStatus.regular },
             { label: 'LDC', end: timers.league, status: attackStatus.league },
@@ -184,12 +207,14 @@ function ActivityPanelComponent({ tag, clanTag, regularClanTag, leagueClanTag, m
             for (const hours of [2, 1]) {
                 const key = `${tag}:${item.label}:${item.end}:${hours}h`
                 if (item.end - clock <= hours * 3600000 && item.end - clock > (hours - 1) * 3600000 && !sent[key]) {
-                    new Notification(`${item.label} : attaques restantes`, { body: `Il reste des attaques à effectuer. Fin dans moins de ${hours} h.` })
+                    // Le constructeur Notification peut lever une exception (ex. Chrome Android) : ne jamais planter le rendu.
+                    try { new Notification(`${item.label} : attaques restantes`, { body: `Il reste des attaques à effectuer. Fin dans moins de ${hours} h.` }) } catch { /* ignoré */ }
                     sent[key] = true
+                    changed = true
                 }
             }
         }
-        localStorage.setItem('coc-war-notification-sent', JSON.stringify(sent))
+        if (changed) writeSent(sent)
     }, [clock, timers.regular, timers.league, attackStatus.regular, attackStatus.league, tag])
 
     const timerItems = useMemo(() => {

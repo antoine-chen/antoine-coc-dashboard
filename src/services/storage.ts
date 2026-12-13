@@ -3,6 +3,7 @@ import type { AppData } from '../types'
 
 const DB_NAME = 'coc-dashboard'
 const STORE = 'app'
+const FALLBACK_KEY = 'coc-dashboard-fallback'
 
 type Database = Awaited<ReturnType<typeof openDB>>
 let database: Database | null = null
@@ -32,17 +33,39 @@ async function db(): Promise<Database> {
   return databasePromise
 }
 
-export async function loadData(): Promise<AppData> {
+function readFallback(): AppData | null {
   try {
-    const connection = await db()
-    return (await connection.get(STORE, 'state')) ?? { accounts: [] }
+    const raw = localStorage.getItem(FALLBACK_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as AppData
+    return parsed && Array.isArray(parsed.accounts) ? parsed : null
   } catch {
+    return null
+  }
+}
+
+async function readIndexedDb(): Promise<AppData | undefined> {
+  const connection = await db()
+  return (await connection.get(STORE, 'state')) as AppData | undefined
+}
+
+/**
+ * Renvoie :
+ * - les données enregistrées ;
+ * - un état vide UNIQUEMENT si la lecture a réussi et qu'il n'y a rien (première utilisation) ;
+ * - `null` si la lecture a échoué : l'appelant ne doit alors surtout pas sauvegarder par-dessus.
+ */
+export async function loadData(): Promise<AppData | null> {
+  for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      return JSON.parse(localStorage.getItem('coc-dashboard-fallback') || '{"accounts":[]}') as AppData
+      const saved = await readIndexedDb()
+      if (saved) return saved
+      return readFallback() ?? { accounts: [] }
     } catch {
-      return { accounts: [] }
+      // Deuxième tentative : l'échec d'ouverture peut être temporaire.
     }
   }
+  return readFallback()
 }
 
 export async function saveData(data: AppData): Promise<void> {
@@ -52,7 +75,7 @@ export async function saveData(data: AppData): Promise<void> {
   } catch {
     // Le fallback reste disponible si IndexedDB est bloqué ou indisponible.
     try {
-      localStorage.setItem('coc-dashboard-fallback', JSON.stringify(data))
+      localStorage.setItem(FALLBACK_KEY, JSON.stringify(data))
     } catch {
       // Certains contextes privés/interdits bloquent également localStorage.
     }

@@ -35,8 +35,11 @@ export async function loadInstallation(installationId: string): Promise<PushInst
     if (!raw) return null
     try { return JSON.parse(raw) as PushInstallation } catch { return null }
 }
+const INSTALLATION_TTL_SECONDS = 60 * 24 * 60 * 60
+
 export async function saveInstallation(data: PushInstallation): Promise<void> {
-    await redis(['SET', `${PREFIX}${data.installationId}`, JSON.stringify(data)])
+    // Expiration automatique : une installation abandonnée finit par disparaître de la base.
+    await redis(['SET', `${PREFIX}${data.installationId}`, JSON.stringify(data), 'EX', INSTALLATION_TTL_SECONDS])
 }
 export async function loadInstallations(): Promise<PushInstallation[]> {
     let cursor = '0'
@@ -47,10 +50,14 @@ export async function loadInstallations(): Promise<PushInstallation[]> {
         keys.push(...(result?.[1] ?? []))
     } while (cursor !== '0')
     const installations: PushInstallation[] = []
-    for (const key of keys) {
-        const raw = await redis(['GET', key])
-        if (!raw) continue
-        try { installations.push(JSON.parse(raw) as PushInstallation) } catch { /* ignore corrupted record */ }
+    const unique = [...new Set(keys)]
+    // MGET par paquets : beaucoup moins d'allers-retours réseau qu'un GET par clé.
+    for (let i = 0; i < unique.length; i += 100) {
+        const values = await redis(['MGET', ...unique.slice(i, i + 100)]) as (string | null)[]
+        for (const raw of values ?? []) {
+            if (!raw) continue
+            try { installations.push(JSON.parse(raw) as PushInstallation) } catch { /* ignore corrupted record */ }
+        }
     }
     return installations
 }
@@ -185,4 +192,15 @@ export async function allowRateLimitedRequest(req: RequestLike, bucket = 'push',
 /** Version pour les routes publiques : si Redis n'est pas configuré ou tombe, on laisse passer plutôt que de couper le site. */
 export async function allowApiRequest(req: RequestLike, bucket: string, limit: number): Promise<boolean> {
     try { return await allowRateLimitedRequest(req, bucket, limit) } catch { return true }
+}
+
+/**
+ * Les appels légitimes viennent de notre propre page (fetch same-origin).
+ * Un navigateur qui charge l'API depuis un autre site envoie Sec-Fetch-Site: cross-site.
+ * Ce n'est pas une authentification (curl peut omettre l'en-tête), mais ça bloque l'usage depuis d'autres sites web.
+ */
+export function isSameSiteRequest(req: RequestLike): boolean {
+    const header = req.headers?.['sec-fetch-site']
+    const value = Array.isArray(header) ? header[0] : header
+    return value === undefined || value === 'same-origin'
 }
