@@ -1,4 +1,5 @@
-import type { Account, Upgrade } from '../types'
+import type { Account } from '../types'
+import { projectUpgradeEndAt } from '../utils/upgradeTiming'
 
 const SUBSCRIPTION_KEY = 'coc-web-push-subscription'
 const INSTALLATION_KEY = 'coc-push-installation-id'
@@ -111,16 +112,18 @@ export async function syncPushSchedules(accounts: Account[]): Promise<void> {
     }
 
     const upgrades = [
-      ...account.workers.filter(
-          (item): item is Upgrade => Boolean(item)
+      ...account.workers.flatMap((upgrade, slot) =>
+          upgrade ? [{ upgrade, group: 'worker' as const, slot: slot as number | null }] : []
       ),
-      ...(account.laboratory ? [account.laboratory] : []),
+      ...(account.laboratory
+          ? [{ upgrade: account.laboratory, group: 'lab' as const, slot: null as number | null }]
+          : []),
     ]
-        .filter(upgrade => upgrade.status === 'active')
-        .map(upgrade => ({
+        .filter(item => item.upgrade.status === 'active')
+        .map(({ upgrade, group, slot }) => ({
           id: upgrade.id,
           name: upgrade.name,
-          endsAt: upgrade.endsAt,
+          endsAt: projectUpgradeEndAt(upgrade, account, group, slot),
         }))
 
     return {
