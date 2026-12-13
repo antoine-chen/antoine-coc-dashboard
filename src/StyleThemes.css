@@ -1,0 +1,205 @@
+/* ═════════════════════════════════════════════════════════════
+   Thèmes de l'application
+   - Page Paramètres → Apparence (valable pour tous les thèmes).
+   - Un bloc de variables `--t-*` par thème.
+   - Surcharge générique des couleurs, appliquée à tout thème ≠ « light »
+     (le thème clair reste exactement le style d'origine).
+   Ajouter un mode : copier le bloc « sombre » et changer les valeurs.
+   Ce fichier est chargé en dernier.
+   ═════════════════════════════════════════════════════════════ */
+
+/* ───────── Page Paramètres ───────── */
+.sp-page { display:flex; flex-direction:column; gap:14px; }
+.sp-section { display:flex; flex-direction:column; gap:12px; padding:14px; border:1px solid var(--t-line,#dfe3e5); border-radius:14px; background:var(--t-card,#f7f8f8); }
+.sp-section-head h3 { display:flex; align-items:center; gap:7px; margin:0; color:var(--t-text,#30383d); font-size:14px; font-weight:800; }
+.sp-section-head h3 svg { color:#c69b42; }
+.sp-section-head p { margin:4px 0 0; color:var(--t-muted,#8a949a); font-size:11px; line-height:1.45; }
+.sp-themes { display:grid; grid-template-columns:repeat(auto-fill,minmax(160px,1fr)); gap:10px; }
+.sp-theme { position:relative; display:flex; flex-direction:column; gap:9px; padding:8px; border:2px solid var(--t-line,#dfe3e5); border-radius:14px; background:transparent; color:inherit; text-align:left; transition:border-color .15s; }
+.sp-theme:hover { border-color:var(--t-faint,#b4bcc1); }
+.sp-theme.on { border-color:#c69b42; }
+.sp-theme:focus-visible { outline:2px solid #c69b42; outline-offset:2px; }
+.sp-theme-preview { display:block; height:72px; padding:9px; border-radius:9px; }
+.sp-theme-card { display:flex; height:100%; flex-direction:column; justify-content:center; gap:5px; padding:8px; border-radius:7px; }
+.sp-theme-card i { display:block; width:100%; height:5px; border-radius:99px; }
+.sp-theme-card i:first-child { width:36%; height:6px; }
+.sp-theme-label { display:flex; flex-direction:column; gap:2px; padding:0 2px 2px; }
+.sp-theme-label b { color:var(--t-text,#30383d); font-size:13px; }
+.sp-theme-label small { color:var(--t-muted,#8a949a); font-size:11px; line-height:1.35; }
+.sp-theme-check { position:absolute; top:14px; right:14px; display:grid; width:20px; height:20px; place-items:center; border-radius:50%; background:#c69b42; color:#2f2410; }
+.sp-link { display:flex; align-items:center; gap:12px; width:100%; padding:2px; border:0; background:transparent; color:var(--t-muted,#8a949a); text-align:left; }
+.sp-link-icon { display:grid; width:38px; height:38px; flex:0 0 38px; place-items:center; border-radius:11px; background:var(--t-card-2,#e8ebed); color:var(--t-muted,#6b767d); }
+.sp-link-text { display:flex; min-width:0; flex:1; flex-direction:column; gap:2px; }
+.sp-link-text b { color:var(--t-text,#30383d); font-size:13px; }
+.sp-link-text small { color:var(--t-muted,#8a949a); font-size:11px; }
+
+/* ───────── Thème sombre : gris ardoise doux (volontairement pas noir) ───────── */
+:root[data-theme="dark"] {
+    color-scheme: dark;
+    --t-bg: #23282d;
+    --t-surface: #2c3238;
+    --t-card: #343b42;
+    --t-card-2: #3c444c;
+    --t-input: #282e33;
+    --t-hover: #444d56;
+    --t-line: #46505a;
+    --t-line-soft: #3b444c;
+    --t-text: #e8ecee;
+    --t-text-2: #c9d0d5;
+    --t-muted: #9ba6ad;
+    --t-faint: #818c93;
+    --t-accent: #e8b94f;
+    --t-accent-text: #e4bb5c;
+    --t-accent-line: #b8913e;
+    --t-accent-bg: rgb(232 185 79 / 13%);
+    --t-green-bg: rgb(76 160 108 / 20%);
+    --t-green-text: #86d3a4;
+    --t-yellow-bg: rgb(200 190 90 / 16%);
+    --t-yellow-text: #d9cf7a;
+    --t-red-bg: rgb(205 96 96 / 17%);
+    --t-red-line: #6e4a4d;
+    --t-red-text: #ee9a9a;
+}
+
+/* ───────── Surcharge générique (tout thème ≠ clair) ───────── */
+
+/* Base */
+:root[data-theme]:not([data-theme="light"]) { color: var(--t-text-2); background: var(--t-bg); }
+:root[data-theme]:not([data-theme="light"]) body, :root[data-theme]:not([data-theme="light"]) .loading-screen { background: var(--t-bg); }
+:root[data-theme]:not([data-theme="light"]) .loading-screen { color: var(--t-muted); }
+
+/* Textes */
+:root[data-theme]:not([data-theme="light"]) .page-header h1, :root[data-theme]:not([data-theme="light"]) .modal-heading h2, :root[data-theme]:not([data-theme="light"]) .upgrade-modal h2, :root[data-theme]:not([data-theme="light"]) .empty-state h2, :root[data-theme]:not([data-theme="light"]) .account-title-wrap strong,
+:root[data-theme]:not([data-theme="light"]) .section-heading h3, :root[data-theme]:not([data-theme="light"]) .dash-section-head h3, :root[data-theme]:not([data-theme="light"]) .dash-identity-text strong, :root[data-theme]:not([data-theme="light"]) .dash-league strong, :root[data-theme]:not([data-theme="light"]) .dash-tile strong,
+:root[data-theme]:not([data-theme="light"]) .dash-chip-text b, :root[data-theme]:not([data-theme="light"]) .stats-header h2, :root[data-theme]:not([data-theme="light"]) .stats-favorite-text strong, :root[data-theme]:not([data-theme="light"]) .stats-player-info strong, :root[data-theme]:not([data-theme="light"]) .stats-meta-chip strong,
+:root[data-theme]:not([data-theme="light"]) .stats-mode-rate, :root[data-theme]:not([data-theme="light"]) .stats-war-heading strong, :root[data-theme]:not([data-theme="light"]) .stats-attack-target b, :root[data-theme]:not([data-theme="light"]) .stats-attack-percent, :root[data-theme]:not([data-theme="light"]) .st-head h2,
+:root[data-theme]:not([data-theme="light"]) .st-device-text strong, :root[data-theme]:not([data-theme="light"]) .st-identity strong, :root[data-theme]:not([data-theme="light"]) .st-row-text b, :root[data-theme]:not([data-theme="light"]) .news-page h2, :root[data-theme]:not([data-theme="light"]) .news-creators a b, :root[data-theme]:not([data-theme="light"]) .profile-war-timer strong,
+:root[data-theme]:not([data-theme="light"]) .upgrade-management-modal .lab-modal-title, :root[data-theme]:not([data-theme="light"]) .upgrade-management-modal .upgrade-active-info h3,
+:root[data-theme]:not([data-theme="light"]) .upgrade-management-modal .upgrade-helper-assignment strong, :root[data-theme]:not([data-theme="light"]) .upgrade-management-modal .upgrade-progress-heading b { color: var(--t-text); }
+:root[data-theme]:not([data-theme="light"]) .dash-tile.free strong { color: var(--t-muted); }
+
+:root[data-theme]:not([data-theme="light"]) .field, :root[data-theme]:not([data-theme="light"]) .stats-mode-tile, :root[data-theme]:not([data-theme="light"]) .stats-score-stars, :root[data-theme]:not([data-theme="light"]) .stats-favorites h3, :root[data-theme]:not([data-theme="light"]) .st-tabs button, :root[data-theme]:not([data-theme="light"]) .st-select, :root[data-theme]:not([data-theme="light"]) .uf-duration,
+:root[data-theme]:not([data-theme="light"]) .news-link-card strong, :root[data-theme]:not([data-theme="light"]) .stats-mode-tile small b,
+:root[data-theme]:not([data-theme="light"]) .upgrade-management-modal .upgrade-progress-heading, :root[data-theme]:not([data-theme="light"]) .upgrade-management-modal .upgrade-progress-dates strong { color: var(--t-text-2); }
+
+:root[data-theme]:not([data-theme="light"]) .page-subtitle, :root[data-theme]:not([data-theme="light"]) .account-title-wrap small, :root[data-theme]:not([data-theme="light"]) .section-heading p, :root[data-theme]:not([data-theme="light"]) .dash-section-head p, :root[data-theme]:not([data-theme="light"]) .dash-identity-text small,
+:root[data-theme]:not([data-theme="light"]) .dash-league small, :root[data-theme]:not([data-theme="light"]) .dash-tile small, :root[data-theme]:not([data-theme="light"]) .dash-chip-text small, :root[data-theme]:not([data-theme="light"]) .helper-text, :root[data-theme]:not([data-theme="light"]) .stats-favorite-text small,
+:root[data-theme]:not([data-theme="light"]) .stats-favorite-rank small, :root[data-theme]:not([data-theme="light"]) .stats-player-info span, :root[data-theme]:not([data-theme="light"]) .stats-player-info small, :root[data-theme]:not([data-theme="light"]) .stats-meta-chip small,
+:root[data-theme]:not([data-theme="light"]) .stats-mode-tile small, :root[data-theme]:not([data-theme="light"]) .stats-war-heading small, :root[data-theme]:not([data-theme="light"]) .stats-attack-time, :root[data-theme]:not([data-theme="light"]) .stats-attack-target small, :root[data-theme]:not([data-theme="light"]) .stats-note,
+:root[data-theme]:not([data-theme="light"]) .st-hint, :root[data-theme]:not([data-theme="light"]) .st-status, :root[data-theme]:not([data-theme="light"]) .st-section-title, :root[data-theme]:not([data-theme="light"]) .st-device-text small, :root[data-theme]:not([data-theme="light"]) .st-identity small, :root[data-theme]:not([data-theme="light"]) .st-row-text small,
+:root[data-theme]:not([data-theme="light"]) .st-pick-all small, :root[data-theme]:not([data-theme="light"]) .muted-empty, :root[data-theme]:not([data-theme="light"]) .app-footer, :root[data-theme]:not([data-theme="light"]) .profile-war-timer, :root[data-theme]:not([data-theme="light"]) .profile-war-note, :root[data-theme]:not([data-theme="light"]) .news-page p,
+:root[data-theme]:not([data-theme="light"]) .news-link-card small, :root[data-theme]:not([data-theme="light"]) .news-creators a span, :root[data-theme]:not([data-theme="light"]) .account-bottom p, :root[data-theme]:not([data-theme="light"]) .chevron,
+:root[data-theme]:not([data-theme="light"]) .upgrade-management-modal .upgrade-state-label, :root[data-theme]:not([data-theme="light"]) .upgrade-management-modal .upgrade-active-info > small,
+:root[data-theme]:not([data-theme="light"]) .upgrade-management-modal .upgrade-active-remaining-label, :root[data-theme]:not([data-theme="light"]) .upgrade-management-modal .upgrade-progress-dates small,
+:root[data-theme]:not([data-theme="light"]) .upgrade-management-modal .upgrade-helper-assignment small { color: var(--t-muted); }
+
+:root[data-theme]:not([data-theme="light"]) .eyebrow, :root[data-theme]:not([data-theme="light"]) .dash-tile .dash-tile-time, :root[data-theme]:not([data-theme="light"]) .dash-chip-text small.on, :root[data-theme]:not([data-theme="light"]) .upgrade-management-modal .upgrade-active-timer { color: var(--t-accent-text); }
+:root[data-theme]:not([data-theme="light"]) .settings-panel .text-stone-800 { color: var(--t-text); }
+:root[data-theme]:not([data-theme="light"]) .settings-panel .text-stone-500 { color: var(--t-muted); }
+:root[data-theme]:not([data-theme="light"]) .news-page a { color: #8fb7cc; }
+
+/* Surfaces */
+:root[data-theme]:not([data-theme="light"]) .account-panel, :root[data-theme]:not([data-theme="light"]) .empty-state { background: var(--t-surface); border-color: var(--t-line); box-shadow: none; }
+:root[data-theme]:not([data-theme="light"]) .account-content, :root[data-theme]:not([data-theme="light"]) .dash-content, :root[data-theme]:not([data-theme="light"]) .account-bottom { border-top-color: var(--t-line-soft); }
+:root[data-theme]:not([data-theme="light"]) .settings-panel, :root[data-theme]:not([data-theme="light"]) .dash-profile, :root[data-theme]:not([data-theme="light"]) .dash-chip, :root[data-theme]:not([data-theme="light"]) .dash-tile, :root[data-theme]:not([data-theme="light"]) .news-page, :root[data-theme]:not([data-theme="light"]) .stats-war-card, :root[data-theme]:not([data-theme="light"]) .stats-favorite-card,
+:root[data-theme]:not([data-theme="light"]) .stats-mode-tile, :root[data-theme]:not([data-theme="light"]) .stats-search, :root[data-theme]:not([data-theme="light"]) .st-account, :root[data-theme]:not([data-theme="light"]) .st-device { background: var(--t-card); border-color: var(--t-line); }
+:root[data-theme]:not([data-theme="light"]) .stats-player-card { background: var(--t-surface); border-color: var(--t-line); }
+:root[data-theme]:not([data-theme="light"]) .stats-meta-chip, :root[data-theme]:not([data-theme="light"]) .profile-war-timer, :root[data-theme]:not([data-theme="light"]) .news-link-card, :root[data-theme]:not([data-theme="light"]) .news-creators a { background: var(--t-card-2); border-color: var(--t-line); }
+:root[data-theme]:not([data-theme="light"]) .dash-tile:hover { background: var(--t-card-2); border-color: var(--t-faint); }
+:root[data-theme]:not([data-theme="light"]) .stats-favorite-card:hover { border-color: var(--t-faint); box-shadow: none; }
+:root[data-theme]:not([data-theme="light"]) .stats-mode-tile:hover { border-color: var(--t-faint); }
+:root[data-theme]:not([data-theme="light"]) .stats-mode-tile.active { background: var(--t-accent-bg); border-color: var(--t-accent-line); box-shadow: inset 0 0 0 1px rgb(232 185 79 / 25%); }
+:root[data-theme]:not([data-theme="light"]) .stats-search { color: var(--t-muted); }
+:root[data-theme]:not([data-theme="light"]) .stats-search input { color: var(--t-text); }
+:root[data-theme]:not([data-theme="light"]) .stats-search:focus-within { border-color: var(--t-accent-line); }
+:root[data-theme]:not([data-theme="light"]) .stats-war-heading { border-bottom-color: var(--t-line-soft); }
+:root[data-theme]:not([data-theme="light"]) .stats-attack-row + .stats-attack-row { border-top-color: var(--t-line-soft); }
+:root[data-theme]:not([data-theme="light"]) .muted-empty { border-color: var(--t-line); }
+:root[data-theme]:not([data-theme="light"]) .modal-backdrop { background: rgb(12 15 18 / 62%); }
+:root[data-theme]:not([data-theme="light"]) .modal-card { background: var(--t-surface); border-color: var(--t-line); box-shadow: 0 18px 55px rgb(0 0 0 / 40%); }
+
+/* Avatars et icônes de repli */
+:root[data-theme]:not([data-theme="light"]) .stats-badge-empty, :root[data-theme]:not([data-theme="light"]) .avatar-fallback { background: var(--t-card-2); color: var(--t-muted); }
+:root[data-theme]:not([data-theme="light"]) .clan-banner-avatar { background: var(--t-card-2); border-color: var(--t-line); }
+:root[data-theme]:not([data-theme="light"]) .unknown-image { border-color: var(--t-faint); color: var(--t-muted); }
+
+/* Boutons */
+:root[data-theme]:not([data-theme="light"]) .btn { background: var(--t-card-2); border-color: var(--t-line); color: var(--t-text-2); }
+:root[data-theme]:not([data-theme="light"]) .btn:hover { background: var(--t-hover); border-color: var(--t-faint); }
+:root[data-theme]:not([data-theme="light"]) .btn-danger { background: var(--t-red-bg); border-color: var(--t-red-line); color: var(--t-red-text); }
+:root[data-theme]:not([data-theme="light"]) .icon-button { background: var(--t-card-2); border-color: var(--t-line); color: var(--t-muted); }
+:root[data-theme]:not([data-theme="light"]) .stats-star.active { background: var(--t-accent-bg); border-color: var(--t-accent-line); color: var(--t-accent-text); }
+:root[data-theme]:not([data-theme="light"]) .stats-favorite-remove:hover { background: var(--t-red-bg); color: var(--t-red-text); }
+:root[data-theme]:not([data-theme="light"]) .dash-chip-main:hover { background: var(--t-card-2); }
+:root[data-theme]:not([data-theme="light"]) .dash-chip-btn { background: var(--t-card-2); border-color: var(--t-line); color: var(--t-muted); }
+:root[data-theme]:not([data-theme="light"]) .dash-chip-btn:hover { background: var(--t-hover); }
+:root[data-theme]:not([data-theme="light"]) .dash-chip-btn.remove { border-color: var(--t-red-line); color: var(--t-red-text); }
+
+/* Champs */
+:root[data-theme]:not([data-theme="light"]) .field input, :root[data-theme]:not([data-theme="light"]) .field select, :root[data-theme]:not([data-theme="light"]) .field textarea, :root[data-theme]:not([data-theme="light"]) .village-import-field textarea, :root[data-theme]:not([data-theme="light"]) .st-select,
+:root[data-theme]:not([data-theme="light"]) .uf-search, :root[data-theme]:not([data-theme="light"]) .uf-duration-row input { background: var(--t-input); border-color: var(--t-line); color: var(--t-text); }
+:root[data-theme]:not([data-theme="light"]) .field input:focus, :root[data-theme]:not([data-theme="light"]) .field select:focus, :root[data-theme]:not([data-theme="light"]) .st-select:focus, :root[data-theme]:not([data-theme="light"]) .uf-search:focus, :root[data-theme]:not([data-theme="light"]) .uf-duration-row input:focus { border-color: var(--t-accent-line); }
+
+/* Messages et pastilles */
+:root[data-theme]:not([data-theme="light"]) .error-message { background: var(--t-red-bg); border-color: var(--t-red-line); color: var(--t-red-text); }
+:root[data-theme]:not([data-theme="light"]) .count-pill { background: var(--t-green-bg); color: var(--t-green-text); }
+:root[data-theme]:not([data-theme="light"]) .stats-result.win { background: var(--t-green-bg); color: var(--t-green-text); }
+:root[data-theme]:not([data-theme="light"]) .stats-result.draw { background: var(--t-yellow-bg); color: var(--t-yellow-text); }
+:root[data-theme]:not([data-theme="light"]) .stats-result.loss { background: var(--t-red-bg); color: var(--t-red-text); }
+:root[data-theme]:not([data-theme="light"]) .stats-stars { color: #6a747b; }
+:root[data-theme]:not([data-theme="light"]) .stats-stars.s1, :root[data-theme]:not([data-theme="light"]) .stats-stars.s2 { color: #e0a82c; }
+:root[data-theme]:not([data-theme="light"]) .stats-stars.s3 { color: #f0ac10; }
+:root[data-theme]:not([data-theme="light"]) .profile-war-attack-status.done { color: #5fd08f; }
+:root[data-theme]:not([data-theme="light"]) .profile-war-attack-status.remaining { color: #ef7f7f; }
+:root[data-theme]:not([data-theme="light"]) .profile-war-attack-status.unknown { color: var(--t-muted); }
+:root[data-theme]:not([data-theme="light"]) .raid-weekend.done { background: var(--t-green-bg); border-color: rgb(76 160 108 / 40%); }
+:root[data-theme]:not([data-theme="light"]) .raid-weekend.remaining { background: var(--t-red-bg); border-color: var(--t-red-line); }
+:root[data-theme]:not([data-theme="light"]) .raid-weekend.done .profile-war-attack-status { color: #7fd9a3; }
+:root[data-theme]:not([data-theme="light"]) .raid-weekend.remaining .profile-war-attack-status { color: #ee9a9a; }
+
+/* Barre de navigation du bas */
+:root[data-theme]:not([data-theme="light"]) .bottom-navigation { background: rgb(44 50 56 / 82%); border-color: rgb(255 255 255 / 9%); box-shadow: 0 10px 30px rgb(0 0 0 / 40%); }
+:root[data-theme]:not([data-theme="light"]) .bottom-navigation button { color: var(--t-muted); }
+:root[data-theme]:not([data-theme="light"]) .bottom-navigation button.active { background: var(--t-accent-bg); color: var(--t-accent-text); box-shadow: inset 0 0 0 1px rgb(232 185 79 / 30%); }
+:root[data-theme]:not([data-theme="light"]) .bottom-navigation button.active svg { color: var(--t-accent); }
+
+/* Fenêtre Paramètres notifications / comptes */
+:root[data-theme]:not([data-theme="light"]) .st-tabs { background: var(--t-bg); }
+:root[data-theme]:not([data-theme="light"]) .st-tabs button.on { background: var(--t-card); color: var(--t-text); box-shadow: none; }
+:root[data-theme]:not([data-theme="light"]) .st-account.is-on { border-color: var(--t-accent-line); }
+:root[data-theme]:not([data-theme="light"]) .st-device.is-on { background: var(--t-green-bg); border-color: rgb(76 160 108 / 40%); }
+:root[data-theme]:not([data-theme="light"]) .st-device-icon { background: var(--t-card-2); color: var(--t-muted); }
+:root[data-theme]:not([data-theme="light"]) .st-device.is-on .st-device-icon { background: var(--t-green-bg); color: var(--t-green-text); }
+:root[data-theme]:not([data-theme="light"]) .st-th-empty { border-color: var(--t-faint); color: var(--t-muted); }
+:root[data-theme]:not([data-theme="light"]) .st-options { border-top-color: var(--t-line-soft); }
+:root[data-theme]:not([data-theme="light"]) .st-row + .st-row { border-top-color: var(--t-line-soft); }
+:root[data-theme]:not([data-theme="light"]) .st-switch i { background: #59636b; }
+:root[data-theme]:not([data-theme="light"]) .st-switch input:checked + i { background: #d9a63a; }
+:root[data-theme]:not([data-theme="light"]) .st-pick-all { background: var(--t-card-2); }
+:root[data-theme]:not([data-theme="light"]) .st-pick.is-on { background: var(--t-red-bg); border-color: var(--t-red-line); }
+
+/* Fenêtre d'amélioration */
+:root[data-theme]:not([data-theme="light"]) .modal-card.upgrade-management-modal { background: var(--t-surface); border-color: var(--t-line); }
+:root[data-theme]:not([data-theme="light"]) .uf, :root[data-theme]:not([data-theme="light"]) .ud {
+    --uf-line: var(--t-line); --uf-soft: var(--t-surface); --uf-card: var(--t-card); --uf-text: var(--t-text);
+    --uf-muted: var(--t-muted); --uf-accent: var(--t-accent-line); --uf-accent-bg: var(--t-accent-bg);
+}
+:root[data-theme]:not([data-theme="light"]) .uf-filters button { border-color: var(--t-line); color: var(--t-text-2); }
+:root[data-theme]:not([data-theme="light"]) .uf-filters button:hover { background: var(--t-card-2); }
+:root[data-theme]:not([data-theme="light"]) .uf-filters button.on { border-color: var(--t-accent-line); background: var(--t-card); color: var(--t-text); }
+:root[data-theme]:not([data-theme="light"]) .uf-row:hover { border-color: var(--t-faint); }
+:root[data-theme]:not([data-theme="light"]) .uf-row.is-selected { border-color: var(--t-accent-line); }
+:root[data-theme]:not([data-theme="light"]) .uf-thumb b { background: #5b6a74; }
+:root[data-theme]:not([data-theme="light"]) .uf-thumb b.is-max { background: var(--t-accent); color: #2f2410; }
+:root[data-theme]:not([data-theme="light"]) .uf-duration-row button { background: var(--t-card-2); border-color: var(--t-line); color: var(--t-text-2); }
+:root[data-theme]:not([data-theme="light"]) .uf-duration-row button:hover { background: var(--t-hover); }
+:root[data-theme]:not([data-theme="light"]) .uf-bar { background: #4b555c; }
+:root[data-theme]:not([data-theme="light"]) .uf-stat em, :root[data-theme]:not([data-theme="light"]) .uf-fact .uf-gain { color: var(--t-green-text); }
+:root[data-theme]:not([data-theme="light"]) .upgrade-management-modal .worker-modal-tab { background: var(--t-card-2); border-color: var(--t-line); color: var(--t-text-2); }
+:root[data-theme]:not([data-theme="light"]) .upgrade-management-modal .worker-modal-tab:hover { border-color: var(--t-faint); }
+:root[data-theme]:not([data-theme="light"]) .upgrade-management-modal .worker-modal-tab.active { background: var(--t-accent-bg); border-color: var(--t-accent-line); color: var(--t-text); }
+:root[data-theme]:not([data-theme="light"]) .upgrade-management-modal .upgrade-active-summary, :root[data-theme]:not([data-theme="light"]) .upgrade-management-modal .upgrade-progress-panel,
+:root[data-theme]:not([data-theme="light"]) .upgrade-management-modal .upgrade-helper-assignment { background: var(--t-card); border-color: var(--t-line); }
+:root[data-theme]:not([data-theme="light"]) .upgrade-management-modal .upgrade-active-image { background: var(--t-surface); border-color: var(--t-line); }
+:root[data-theme]:not([data-theme="light"]) .upgrade-management-modal .upgrade-progress-track { background: #4a545b; }
+:root[data-theme]:not([data-theme="light"]) .upgrade-management-modal .upgrade-edit-panel { background: var(--t-surface); border-color: var(--t-line); }

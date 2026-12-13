@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ChevronDown, ChevronUp, Plus, Settings, Settings2, Trash2, Shield, Check, X, FlaskConical, RefreshCw, Trophy, Pencil, BarChart3 } from 'lucide-react'
+import { Bell,  ChevronDown, ChevronUp, Plus, Settings, Settings2, Trash2, Shield, Check, X, FlaskConical, RefreshCw, Trophy, Pencil, BarChart3 } from 'lucide-react'
 import type { Account, Upgrade } from '../types'
 import { syncPushSchedules } from '../services/notifications'
 import { ASSETS } from '../data/assets'
@@ -13,6 +13,8 @@ import { SettingsModal } from '../components/SettingsModal'
 import { formatRemaining } from '../utils/time'
 import { fetchPlayerProfile } from '../services/supercell'
 import { StatsPage } from './StatsPage'
+import { SettingsPage } from './SettingsPage'
+import { useTheme } from '../theme/theme'
 
 type Editing = { accountId: string; slot: number | null; upgrade: Upgrade | null }
 const boostOptions = [
@@ -119,7 +121,8 @@ export function DashboardPage({ accounts, onChange, onAdd }: { accounts: Account
  useEffect(() => { if (!editing) return; const closeEditor = (event: PointerEvent) => { const target = event.target as HTMLElement | null; if (target?.closest('.tile-editor, .upgrade-management-modal')) return; setEditing(null) }; document.addEventListener('pointerdown', closeEditor); return () => document.removeEventListener('pointerdown', closeEditor) }, [editing?.accountId, editing?.slot])
  const [settingsId, setSettingsId] = useState<string | null>(null)
  const [appSettingsOpen, setAppSettingsOpen] = useState(false)
- const [activeTab, setActiveTab] = useState<'villages' | 'news' | 'stats'>('villages')
+ const [activeTab, setActiveTab] = useState<'villages' | 'news' | 'stats' | 'settings'>('villages')
+ const { theme, setTheme } = useTheme()
  const [assistantMode] = useState<'once' | 'until'>('until')
  const [syncingAll, setSyncingAll] = useState(false)
  const [clock, setClock] = useState(Date.now())
@@ -279,9 +282,10 @@ export function DashboardPage({ accounts, onChange, onAdd }: { accounts: Account
   }
  })
  return <div className="dashboard-stack" data-clock={clock}>
-  <header className="page-header"><div><p className="eyebrow">Gestion multi-comptes</p><h1>COC Dashboard</h1><p className="page-subtitle">Tous tes comptes, ouvriers et laboratoire au même endroit.</p></div><div className="header-actions"><button className="icon-button notification-button" aria-label="Paramètres" title="Paramètres" onClick={() => setAppSettingsOpen(true)}><Settings size={18}/></button>{accounts.length > 0 && <button className="btn btn-small header-sync-button" onClick={syncAllAccounts} disabled={syncingAll} title="Synchroniser tous les comptes"><RefreshCw size={14} className={syncingAll ? 'spin' : ''}/>{syncingAll ? 'Sync…' : 'Sync tous'}</button>}{accounts.length > 0 && <button className="btn-primary" onClick={onAdd}><Plus size={17}/> Ajouter un compte</button>}</div></header>
+  <header className="page-header"><div><p className="eyebrow">Gestion multi-comptes</p><h1>COC Dashboard</h1><p className="page-subtitle">Tous tes comptes, ouvriers et laboratoire au même endroit.</p></div><div className="header-actions"><button className="icon-button notification-button" aria-label="Notifications et comptes" title="Notifications et comptes" onClick={() => setAppSettingsOpen(true)}><Bell size={18}/></button>{accounts.length > 0 && <button className="btn btn-small header-sync-button" onClick={syncAllAccounts} disabled={syncingAll} title="Synchroniser tous les comptes"><RefreshCw size={14} className={syncingAll ? 'spin' : ''}/>{syncingAll ? 'Sync…' : 'Sync tous'}</button>}{accounts.length > 0 && <button className="btn-primary" onClick={onAdd}><Plus size={17}/> Ajouter un compte</button>}</div></header>
   {activeTab === 'villages' && accounts.length === 0 && <section className="empty-state"><div className="empty-icon"><Shield size={28}/></div><h2>Bienvenue sur ton dashboard</h2><p>Ajoute ton premier compte avec son TAG pour récupérer automatiquement son profil.</p><button className="btn-primary" onClick={onAdd}><Plus size={16}/> Ajouter mon compte</button></section>}
   {activeTab === 'stats' && <StatsPage/>}
+  {activeTab === 'settings' && <SettingsPage theme={theme} onThemeChange={setTheme} onOpenNotifications={() => setAppSettingsOpen(true)}/>}
   {activeTab === 'news' && <section className="news-page"><h2>Actualités & créateurs francophones</h2><p>Retrouve les annonces du jeu et les dernières vidéos des créateurs français. Les flux sont consultés sur leurs plateformes, sans recopier leur contenu.</p><div className="news-link-card"><strong>Actualités officielles</strong><a href="https://www.clashofclans.com/fr/blog/" target="_blank" rel="noreferrer">Blog officiel Clash of Clans · Français ↗</a><a href="https://www.youtube.com/@ClashofClansFR" target="_blank" rel="noreferrer">YouTube Clash of Clans FR ↗</a></div><div className="news-link-card"><strong>Vidéos récentes en français</strong><a href="https://clashofclanstv.com/videos-en-francais" target="_blank" rel="noreferrer">ClashOfClans TV · Sélection de vidéos francophones ↗</a><small>Une sélection de vidéos et tutoriels de créateurs francophones.</small></div><div className="news-creators"><a href="https://www.youtube.com/@ElchikiCOC" target="_blank" rel="noreferrer"><b>Elchiki</b><span>Actualités, mises à jour et guides</span></a><a href="https://www.youtube.com/@SkarexCOC" target="_blank" rel="noreferrer"><b>Skarex</b><span>Actualités, stratégies et e-sport</span></a><a href="https://www.youtube.com/@goulouloucoc" target="_blank" rel="noreferrer"><b>Gouloulou COC</b><span>Tutoriels et actualités</span></a></div></section>}
   {activeTab === 'villages' && accounts.map(account => {
    const workerUpgrades = account.workers.slice(0, account.workerCount)
@@ -413,7 +417,7 @@ export function DashboardPage({ accounts, onChange, onAdd }: { accounts: Account
     </section>
    </div>
   })()}
-  <nav className="bottom-navigation" aria-label="Navigation principale"><button className={activeTab === 'villages' ? 'active' : ''} onClick={() => setActiveTab('villages')}><Shield size={20}/><span>Villages</span></button><button className={activeTab === 'stats' ? 'active' : ''} onClick={() => setActiveTab('stats')}><BarChart3 size={20}/><span>Stats</span></button><button className={activeTab === 'news' ? 'active' : ''} onClick={() => setActiveTab('news')}><Trophy size={20}/><span>Actus</span></button></nav>
+  <nav className="bottom-navigation" aria-label="Navigation principale"><button className={activeTab === 'villages' ? 'active' : ''} onClick={() => setActiveTab('villages')}><Shield size={20}/><span>Villages</span></button><button className={activeTab === 'stats' ? 'active' : ''} onClick={() => setActiveTab('stats')}><BarChart3 size={20}/><span>Stats</span></button><button className={activeTab === 'news' ? 'active' : ''} onClick={() => setActiveTab('news')}><Trophy size={20}/><span>Actus</span></button><button className={activeTab === 'settings' ? 'active' : ''} onClick={() => setActiveTab('settings')}><Settings size={20}/><span>Réglages</span></button></nav>
   {appSettingsOpen && <SettingsModal accounts={accounts} onClose={() => setAppSettingsOpen(false)} onUpdateNotifications={(id, notifications) => update(id, current => ({ ...current, notifications }))} onDeleteAccounts={deleteAccounts}/>}
  </div>
 }
