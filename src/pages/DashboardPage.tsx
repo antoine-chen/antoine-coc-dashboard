@@ -30,7 +30,8 @@ type BoostOption = typeof boostOptions[number]
 const workerBoostOptions = boostOptions.filter(item => item.group === 'worker')
 const labBoostOptions = boostOptions.filter(item => item.group === 'lab')
 
-function formatUpgradeTimer(endAt: number, now: number) {
+/** Les secondes ne sont affichées que si `withSeconds` est vrai (modale ouverte, horloge à 1 s). */
+function formatUpgradeTimer(endAt: number, now: number, withSeconds = false) {
  if (!Number.isFinite(endAt) || !Number.isFinite(now)) return '—'
  const seconds = Math.max(0, Math.floor((endAt - now) / 1000))
  if (seconds === 0) return 'Terminé'
@@ -38,7 +39,9 @@ function formatUpgradeTimer(endAt: number, now: number) {
  const hours = Math.floor((seconds % 86400) / 3600)
  const minutes = Math.floor((seconds % 3600) / 60)
  const remainingSeconds = seconds % 60
- return `${days}j ${hours}h ${minutes}min ${remainingSeconds}s`
+ if (!withSeconds && seconds < 60) return '< 1 min'
+ const base = `${days}j ${hours}h ${minutes}min`
+ return withSeconds ? `${base} ${remainingSeconds}s` : base
 }
 
 function formatAssistantCountdown(target: number, now: number) {
@@ -160,15 +163,24 @@ export function DashboardPage({ accounts, onChange, onAdd }: { accounts: Account
   })
  }, [accountTagsKey])
  useEffect(() => { const syncAll = () => { const now = Date.now(); for (const account of accountsRef.current) { const syncKey = `${account.id}:${account.profile.tag}`; const lastSync = lastAutoSyncRef.current[syncKey] ?? 0; if (now - lastSync < 6 * 60 * 60 * 1000) continue; lastAutoSyncRef.current[syncKey] = now; void refreshProfile(account.id, true) } }; syncAll(); const timer = window.setInterval(syncAll, 6 * 60 * 60 * 1000); return () => window.clearInterval(timer) }, [accountTagsKey])
+ const isEditing = Boolean(editing)
  useEffect(() => {
-  // L'horloge globale pilote les affectations et les petits compteurs de la page.
-  const timer = window.setInterval(() => {
-   if (document.visibilityState === 'visible') setClock(Date.now())
-  }, 1000)
-  const refreshOnReturn = () => { if (document.visibilityState === 'visible') setClock(Date.now()) }
-  document.addEventListener('visibilitychange', refreshOnReturn)
-  return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', refreshOnReturn) }
- }, [])
+  // Horloge globale : 1 s uniquement quand la modale (qui affiche les secondes) est ouverte, sinon 30 s.
+  // Aucun timer quand l'app est en arrière-plan ; mise à jour immédiate au retour.
+  const step = isEditing ? 1000 : 30_000
+  let timer: number | undefined
+  const stop = () => { if (timer !== undefined) { window.clearInterval(timer); timer = undefined } }
+  const start = () => {
+   stop()
+   if (document.visibilityState !== 'visible') return
+   setClock(Date.now())
+   timer = window.setInterval(() => setClock(Date.now()), step)
+  }
+  const onVisibility = () => (document.visibilityState === 'visible' ? start() : stop())
+  start()
+  document.addEventListener('visibilitychange', onVisibility)
+  return () => { stop(); document.removeEventListener('visibilitychange', onVisibility) }
+ }, [isEditing])
  useEffect(() => {
   // Regroupe les modifications successives.
   const timer = window.setTimeout(() => {
@@ -282,7 +294,7 @@ export function DashboardPage({ accounts, onChange, onAdd }: { accounts: Account
    labHelperReadyAt: activeUntil
   }
  })
- return <div className="dashboard-stack" data-clock={clock}>
+ return <div className="dashboard-stack">
   <header className="page-header"><div><p className="eyebrow">Gestion multi-comptes</p><h1>COC Dashboard</h1><p className="page-subtitle">Tous tes comptes, ouvriers et laboratoire au même endroit.</p></div><div className="header-actions"><button className="icon-button notification-button" aria-label="Notifications et comptes" title="Notifications et comptes" onClick={() => setAppSettingsOpen(true)}><Bell size={18}/></button>{accounts.length > 0 && <button className="btn btn-small header-sync-button" onClick={syncAllAccounts} disabled={syncingAll} title="Synchroniser tous les comptes"><RefreshCw size={14} className={syncingAll ? 'spin' : ''}/>{syncingAll ? 'Sync…' : 'Sync tous'}</button>}{accounts.length > 0 && <button className="btn-primary" onClick={onAdd}><Plus size={17}/> Ajouter un compte</button>}</div></header>
   {activeTab === 'villages' && accounts.length === 0 && <section className="empty-state"><div className="empty-icon"><Shield size={28}/></div><h2>Bienvenue sur ton dashboard</h2><p>Ajoute ton premier compte avec son TAG pour récupérer automatiquement son profil.</p><button className="btn-primary" onClick={onAdd}><Plus size={16}/> Ajouter mon compte</button></section>}
   {activeTab === 'stats' && <StatsPage/>}
@@ -400,7 +412,7 @@ export function DashboardPage({ accounts, onChange, onAdd }: { accounts: Account
      {currentUpgrade ? <div className="upgrade-active-layout">
       <div className="upgrade-active-summary">
        <UpgradeImage className="upgrade-active-image" name={currentUpgrade.name} category={currentUpgrade.category} level={currentUpgrade.levelFrom} alt={currentUpgrade.name}/>
-       <div className="upgrade-active-info"><span className="upgrade-state-label"><i/> AMÉLIORATION EN COURS</span><h3>{currentUpgrade.name}</h3>{currentUpgrade.levelFrom && <small>Niveau {currentUpgrade.levelFrom} → {currentUpgrade.levelTo ?? '?'}</small>}<strong className="upgrade-active-timer">{formatUpgradeTimer(displayEndAt, clock)}</strong><span className="upgrade-active-remaining-label">Temps restant</span></div>
+       <div className="upgrade-active-info"><span className="upgrade-state-label"><i/> AMÉLIORATION EN COURS</span><h3>{currentUpgrade.name}</h3>{currentUpgrade.levelFrom && <small>Niveau {currentUpgrade.levelFrom} → {currentUpgrade.levelTo ?? '?'}</small>}<strong className="upgrade-active-timer">{formatUpgradeTimer(displayEndAt, clock, true)}</strong><span className="upgrade-active-remaining-label">Temps restant</span></div>
       </div>
       <section className="upgrade-progress-panel" aria-label="Progression de l’amélioration">
        <div className="upgrade-progress-heading"><strong>Progression</strong><b>{Math.round(upgradeProgress)}%</b></div>

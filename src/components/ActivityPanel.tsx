@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useState } from 'react'
+import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { Timer } from 'lucide-react'
 import { formatRemaining } from '../utils/time'
 
@@ -93,10 +93,29 @@ function ActivityPanelComponent({ tag, clanTag, regularClanTag, leagueClanTag, m
     const [notice, setNotice] = useState('')
     const [raidStatus, setRaidStatus] = useState<{ attacks: number; total: number } | null>(null)
     const [refreshKey, setRefreshKey] = useState(0)
+    const lastRefreshRef = useRef(Date.now())
 
     useEffect(() => {
-        const refresh = window.setInterval(() => setRefreshKey(value => value + 1), 5 * 60_000)
-        return () => window.clearInterval(refresh)
+        const bump = () => {
+            lastRefreshRef.current = Date.now()
+            setRefreshKey(value => value + 1)
+        }
+
+        // Plus aucun appel réseau en arrière-plan ; rafraîchissement au retour si les données ont plus de 5 min.
+        const refresh = window.setInterval(() => {
+            if (document.visibilityState === 'visible') bump()
+        }, 5 * 60_000)
+
+        const onVisible = () => {
+            if (document.visibilityState === 'visible' && Date.now() - lastRefreshRef.current > 5 * 60_000) bump()
+        }
+
+        document.addEventListener('visibilitychange', onVisible)
+
+        return () => {
+            window.clearInterval(refresh)
+            document.removeEventListener('visibilitychange', onVisible)
+        }
     }, [])
 
     useEffect(() => {
