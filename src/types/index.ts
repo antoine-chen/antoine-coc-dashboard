@@ -58,6 +58,28 @@ export interface UpgradeNotificationSettings {
 
 export const DEFAULT_NOTIFICATION_SETTINGS: UpgradeNotificationSettings = { enabled: false, beforeEnabled: true, beforeMinutes: 15, endEnabled: true, remindersEnabled: true, reminderCount: 3, reminderIntervalMinutes: 5, finalEnabled: false, finalMinutes: 120 }
 
+export type TodoKind = 'gdc' | 'ldc' | 'raid' | 'ranked' | 'custom'
+export type TodoStatus = 'urgent' | 'todo' | 'done'
+
+export interface TodoItem {
+  id: string
+  kind: TodoKind
+  title: string
+  detail?: string
+  /** Statut enregistré. Le statut « urgent » automatique est calculé à l'affichage (voir effectiveStatus). */
+  status: TodoStatus
+  /** true dès que l'utilisateur a choisi lui-même le statut : l'automatisme « urgent » ne s'applique plus. */
+  locked?: boolean
+  /** true pour les tâches créées par la détection (GDC, LDC, raids, ranked). */
+  auto: boolean
+  /** Identifiant stable de la tâche détectée (ex. « gdc:1765700000000 »). */
+  key?: string
+  endsAt?: number | null
+  /** Ranked : nombre d'attaques déjà présentes dans le journal au moment où la tâche a été créée. */
+  baseline?: number
+  createdAt: number
+}
+
 export interface Account {
   id: string
   profile: PlayerProfile
@@ -79,6 +101,8 @@ export interface Account {
   /** TAG du clan dans lequel le joueur participe à la LDC. */
   leagueClanTag?: string
   warTracking?: { regularEnd?: number | null; leagueEnd?: number | null; regularLabel?: string; leagueLabel?: string }
+  /** To-do list du compte (tâches automatiques + tâches manuelles, dans l'ordre d'affichage). */
+  todos?: TodoItem[]
   expanded: boolean
 }
 
