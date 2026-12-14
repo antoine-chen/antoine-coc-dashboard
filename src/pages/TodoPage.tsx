@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties, FormEvent } from 'react'
-import { Castle, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Clock, Flame, GripVertical, ListChecks, ListTodo, Plus, RefreshCw, Shield, Trash2, Trophy } from 'lucide-react'
+import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Clock, Flame, GripVertical, ListChecks, ListTodo, Plus, RefreshCw, Shield, Trash2, Trophy } from 'lucide-react'
 import type { Account, TodoItem, TodoStatus } from '../types'
 import { clearTaskCache, createCustomTodo, detectAccountTasks, effectiveStatus, reconcileTodos, swapTodos } from '../services/todoTasks'
 import { formatRemaining } from '../utils/time'
@@ -34,7 +34,9 @@ function TaskIcon({ todo, account }: { todo: TodoItem; account: Account }) {
             ? <img src={account.profile.leagueIconUrl} alt="Ranked" onError={event => { event.currentTarget.style.display = 'none' }} />
             : <Trophy size={22} />}</span>
     }
-    if (todo.kind === 'raid') return <span className="td-icon glyph"><Castle size={22} /></span>
+
+    if (todo.kind === 'raid') return <span className="td-icon"><img src="https://assets.clashk.ing/icons/Icon_HV_Raid_Attack.png" alt="Raids" onError={event => { event.currentTarget.style.display = 'none' }} /></span>
+
     return <span className="td-icon glyph"><ListTodo size={22} /></span>
 }
 
