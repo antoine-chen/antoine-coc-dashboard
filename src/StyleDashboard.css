@@ -60,11 +60,28 @@
     .dash-profile { padding: 10px 11px; }
     .dash-profile-side { justify-content: flex-start; width: 100%; }
     .dash-profile-war .profile-war-note { text-align: left; }
-    .dash-boosts { grid-template-columns: 1fr; gap: 6px; }
+
+    /* Boosts : toujours 3 pastilles sur UNE seule ligne (ouvriers et labo), icône au-dessus du texte. */
+    .dash-boosts { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+    .dash-chip { position: relative; flex-direction: column; align-items: stretch; gap: 0; padding: 0; }
+    .dash-chip-main { flex: 1 1 auto; flex-direction: column; align-items: center; justify-content: flex-start; gap: 4px; width: 100%; padding: 14px 3px 7px; text-align: center; }
+    .dash-chip img { width: 28px; height: 28px; flex-basis: 28px; }
+    .dash-chip-text { align-items: center; width: 100%; gap: 1px; text-align: center; }
+    .dash-chip-text b { max-width: 100%; font-size: 10px; }
+    .dash-chip-text small { max-width: 100%; font-size: 9px; }
+    /* Petits boutons (i / ×) posés dans les coins pour ne pas prendre de place. */
+    .dash-chip-btn { position: absolute; top: 3px; width: 16px; height: 16px; flex-basis: 16px; font-size: 9px; }
+    .dash-chip-btn.remove { left: 3px; font-size: 12px; }
+    .dash-chip-btn:not(.remove) { right: 3px; }
+    .dash-chip-helper { flex-direction: column; align-items: center; justify-content: flex-start; gap: 4px; padding: 14px 3px 7px; }
+    .dash-chip-helper .dash-chip-text { flex: 0 0 auto; }
+
     .dash-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
     .dash-tile { min-height: 104px; padding: 8px 4px; }
     .dash-tile-img { width: 36px; height: 36px; }
 }
 @media (max-width: 380px) {
     .dash-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .dash-chip-text b { font-size: 9px; }
+    .dash-chip-text small { font-size: 8.5px; }
 }
