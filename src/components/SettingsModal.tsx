@@ -1,15 +1,20 @@
 import { useState } from 'react'
-import { Bell, BellOff, Send, Trash2, X } from 'lucide-react'
+import { Bell, BellOff, Database, Send, Trash2, X } from 'lucide-react'
 import type { Account, UpgradeNotificationSettings } from '../types'
 import { DEFAULT_NOTIFICATION_SETTINGS } from '../types'
 import { disablePushNotifications, enablePushNotifications, sendTestPush, syncPushSchedules } from '../services/notifications'
+import { DataTransfer } from './DataTransfer'
 
 type Props = {
     accounts: Account[]
+    initialTab?: Tab
     onClose: () => void
     onUpdateNotifications: (accountId: string, settings: UpgradeNotificationSettings) => void
+    onUpdateAccount: (accountId: string, updater: (account: Account) => Account) => void
     onDeleteAccounts: (ids: string[]) => void
 }
+
+type Tab = 'notifications' | 'data' | 'accounts'
 
 const BEFORE_OPTIONS = [5, 10, 15, 30]
 const INTERVAL_OPTIONS = [5, 10, 15, 30]
@@ -92,8 +97,8 @@ function AccountNotifications({ account, onChange }: { account: Account; onChang
     </article>
 }
 
-export function SettingsModal({ accounts, onClose, onUpdateNotifications, onDeleteAccounts }: Props) {
-    const [tab, setTab] = useState<'notifications' | 'accounts'>('notifications')
+export function SettingsModal({ accounts, initialTab = 'notifications', onClose, onUpdateNotifications, onUpdateAccount, onDeleteAccounts }: Props) {
+    const [tab, setTab] = useState<Tab>(initialTab)
     const [deviceOn, setDeviceOn] = useState(() => {
         try { return Boolean(localStorage.getItem('coc-web-push-subscription')) && 'Notification' in window && Notification.permission === 'granted' } catch { return false }
     })
@@ -152,6 +157,7 @@ export function SettingsModal({ accounts, onClose, onUpdateNotifications, onDele
             </div>
             <div className="st-tabs" role="tablist">
                 <button type="button" role="tab" aria-selected={tab === 'notifications'} className={tab === 'notifications' ? 'on' : ''} onClick={() => setTab('notifications')}><Bell size={15} /> Notifications</button>
+                <button type="button" role="tab" aria-selected={tab === 'data'} className={tab === 'data' ? 'on' : ''} onClick={() => setTab('data')}><Database size={15} /> Données</button>
                 <button type="button" role="tab" aria-selected={tab === 'accounts'} className={tab === 'accounts' ? 'on' : ''} onClick={() => setTab('accounts')}><Trash2 size={15} /> Comptes</button>
             </div>
 
@@ -177,6 +183,8 @@ export function SettingsModal({ accounts, onClose, onUpdateNotifications, onDele
                             {accounts.map(account => <AccountNotifications key={account.id} account={account} onChange={settings => onUpdateNotifications(account.id, settings)} />)}
                         </>)}
                 </>}
+
+                {tab === 'data' && <DataTransfer accounts={accounts} onUpdateAccount={onUpdateAccount} />}
 
                 {tab === 'accounts' && <>
                     <p className="helper-text" style={{ margin: 0 }}>Sélectionne les comptes à retirer du dashboard. Ton compte Clash of Clans n’est pas supprimé.</p>
