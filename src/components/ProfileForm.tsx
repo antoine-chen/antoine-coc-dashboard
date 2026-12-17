@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 export function ProfileForm({ workerCount, builderApprenticeLevel, labAssistantLevel, regularClanTag, leagueClanTag, onSave, onClose }: {
  workerCount: number
@@ -14,6 +14,8 @@ export function ProfileForm({ workerCount, builderApprenticeLevel, labAssistantL
  const [labLevel, setLabLevel] = useState(labAssistantLevel || 1)
  const [gdcTag, setGdcTag] = useState(regularClanTag)
  const [ldcTag, setLdcTag] = useState(leagueClanTag)
+ useEffect(() => { setBuilderLevel(builderApprenticeLevel || 1) }, [builderApprenticeLevel])
+ useEffect(() => { setLabLevel(labAssistantLevel || 1) }, [labAssistantLevel])
  return <form className="space-y-4" onSubmit={event => { event.preventDefault(); onSave({ workerCount: count, builderApprenticeLevel: builderLevel, labAssistantLevel: labLevel, regularClanTag: gdcTag, leagueClanTag: ldcTag }); onClose() }}>
   <div>
    <h3 className="font-semibold text-stone-800">Configuration du compte</h3>

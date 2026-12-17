@@ -1,88 +1,130 @@
 import { useState } from 'react'
 import type { ChangeEvent } from 'react'
-import type { PlayerItemLevel } from '../types'
-import { UPGRADE_CATALOG } from '../data/catalog'
+import type { PlayerItemLevel, Upgrade, UpgradeCategory } from '../types'
 
-type Props = { expectedTag: string; onImport: (levels: PlayerItemLevel[]) => void }
+type VillageImportResult = {
+    levels: { buildings: PlayerItemLevel[]; heroes: PlayerItemLevel[]; troops: PlayerItemLevel[]; spells: PlayerItemLevel[]; siege: PlayerItemLevel[]; pets: PlayerItemLevel[] }
+    active: { workers: Upgrade[]; laboratory: Upgrade | null; workerHelperIndex: number; labAssistantAssigned: boolean }
+    helpers: { builderLevel?: number; labLevel?: number; builderCooldownEndsAt?: number; labCooldownEndsAt?: number }
+    exportedAt: number
+}
+type Props = { expectedTag: string; onImport: (result: VillageImportResult) => void }
 
 const BUILDING_DATA_IDS: Record<string, string> = {
-    '1000000': 'Army Camp', '1000001': 'Town Hall', '1000002': 'Elixir Collector', '1000003': 'Elixir Storage',
-    '1000004': 'Gold Mine', '1000005': 'Gold Storage', '1000006': 'Barracks', '1000008': 'Cannon',
-    '1000009': 'Archer Tower', '1000011': 'Wizard Tower', '1000012': 'Air Defense', '1000013': 'Mortar',
-    '1000014': 'Clan Castle', '1000015': "Builder's Hut", '1000019': 'Hidden Tesla', '1000020': 'Spell Factory', '1000021': 'X-Bow',
-    '1000023': 'Dark Elixir Drill', '1000024': 'Dark Elixir Storage', '1000026': 'Dark Barracks',
-    '1000027': 'Inferno Tower', '1000028': 'Air Sweeper', '1000029': 'Dark Spell Factory',
-    '1000031': 'Eagle Artillery', '1000032': 'Bomb Tower', '1000059': 'Workshop', '1000067': 'Scattershot',
-    '1000068': 'Pet House', '1000070': 'Blacksmith', '1000071': 'Hero Hall', '1000072': 'Spell Tower', '1000077': 'Monolith',
-    '1000079': 'Multi Gear Tower', '1000084': 'Multi-Archer Tower', '1000085': 'Ricochet Cannon', '1000086': 'Revenge Tower', '1000089': 'Firespitter', '1000093': 'Helper Hut', '1000097': 'Crafting Station', '1000102': 'Super Wizard Tower', '1000106': 'Squad Barracks', '1000107': 'Spiky Tower', '1000108': 'Firecracker Tower',
-    '12000000': 'Bomb', '12000001': 'Spring Trap', '12000002': 'Giant Bomb', '12000005': 'Air Bomb', '12000006': 'Seeking Air Mine', '12000008': 'Skeleton Trap', '12000016': 'Tornado Trap', '12000020': 'Giga Bomb',
+    '1000000': 'Camp militaire', '1000001': 'Hôtel de ville', '1000002': 'Extracteur d’élixir', '1000003': 'Réserve d’élixir',
+    '1000004': 'Mine d’or', '1000005': 'Réserve d’or', '1000006': 'Caserne', '1000007': 'Laboratoire', '1000008': 'Canon',
+    '1000009': 'Tour d’archers', '1000011': 'Tour de sorciers', '1000012': 'Défense antiaérienne', '1000013': 'Mortier',
+    '1000014': 'Château de clan', '1000015': 'Cabane d’ouvrier', '1000019': 'Tesla camouflée', '1000020': 'Usine de sorts', '1000021': 'Arc-X',
+    '1000023': 'Foreuse d’élixir noir', '1000024': 'Réserve d’élixir noir', '1000026': 'Caserne noire', '1000027': 'Tour de l’enfer',
+    '1000028': 'Propulseur d’air', '1000029': 'Usine de sorts noirs', '1000031': 'Aigle artilleur', '1000032': 'Tour à bombes',
+    '1000059': 'Atelier', '1000067': 'Catapulte erratique', '1000068': 'Maison des animaux', '1000070': 'Forge', '1000071': 'Bâtiment de héros',
+    '1000072': 'Tour runique', '1000077': 'Monolithe', '1000079': 'Tour multi-équipée', '1000084': 'Tour multi-archères',
+    '1000085': 'Canon à ricochet', '1000086': 'Tour vengeuse', '1000089': 'Cracheur de feu', '1000093': 'Cabane d’ouvrier',
+    '1000097': 'Atelier de création', '1000102': 'Tour de super sorciers', '1000106': 'Caserne des brigades', '1000107': 'Tour à piques', '1000108': 'Tour artificière',
+    '12000000': 'Bombe', '12000001': 'Piège à ressort', '12000002': 'Bombe géante', '12000005': 'Bombe aérienne',
+    '12000006': 'Mine chercheuse', '12000008': 'Piège squelettique', '12000016': 'Piège tornade', '12000020': 'Bombe giga',
 }
-const GUARDIAN_DATA_IDS: Record<string, string> = { '107000000': 'Longshot', '107000001': 'Smasher', '107000008': 'Logger' }
-const KNOWN_BUILDINGS = new Set([...Object.values(BUILDING_DATA_IDS), ...Object.values(GUARDIAN_DATA_IDS), 'Squad Barracks', 'Spirit Launcher', 'Multi Gear Tower', 'Multi-Gear Tower', 'Multi-Archer Tower', 'Ricochet Cannon', 'Firespitter', 'Crafting Station', 'Builder Hut', "Builder's Hut", 'Helper Hut', 'Firecracker Tower', 'Revenge Tower', 'Super Wizard Tower', 'Spiky Tower', 'Inferno Artillery', 'Bomb', 'Giant Bomb', 'Air Bomb', 'Seeking Air Mine', 'Spring Trap', 'Skeleton Trap', 'Tornado Trap', 'Giga Bomb', ...UPGRADE_CATALOG.filter(item => item.category === 'building').map(item => item.name)].map(fold))
-
-function fold(value: string) { return value.toLocaleLowerCase('fr').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '') }
-
-/** Recherche sûre : ignore les clés héritées de Object.prototype ("constructor", "__proto__"…) qu'un JSON piégé pourrait fournir. */
-function lookup(table: Record<string, string>, key: string): string | undefined {
-    return Object.hasOwn(table, key) ? table[key] : undefined
+const HERO_IDS: Record<string, string> = { '28000000': 'Roi des barbares', '28000001': 'Reine des archers', '28000002': 'Gardien éternel', '28000004': 'Championne royale', '28000006': 'Prince gargouille', '28000007': 'Duc draconique' }
+const GUARDIAN_IDS: Record<string, string> = { '107000000': 'Artilleuse', '107000001': 'Destructeur', '107000008': 'Bûcheur' }
+const TROOP_IDS: Record<string, string> = {
+    '4000000': 'Barbare', '4000001': 'Archère', '4000002': 'Gobelin', '4000003': 'Géant', '4000004': 'Sapeur', '4000005': 'Ballon',
+    '4000006': 'Sorcier', '4000007': 'Guérisseuse', '4000008': 'Dragon', '4000009': 'P.E.K.K.A', '4000010': 'Gargouille',
+    '4000011': 'Chevaucheur de cochon', '4000012': 'Valkyrie', '4000013': 'Golem', '4000015': 'Sorcière', '4000017': 'Molosse de lave',
+    '4000022': 'Bouliste', '4000023': 'Bébé dragon', '4000024': 'Mineur', '4000053': 'Yéti', '4000058': 'Golem de glace',
+    '4000059': 'Électro-dragon', '4000065': 'Chevaucheur de dragon', '4000082': 'Chasseuse de tête', '4000095': 'Électro-titanide',
+    '4000097': 'Apprenti gardien', '4000109': 'Sorcière des ruines', '4000110': 'Cavalier de racines', '4000123': 'Druide',
+    '4000132': 'Lancier', '4000150': 'Fournaise', '4000177': 'Golem météorique',
 }
+const SIEGE_IDS: Record<string, string> = { '4000051': 'Démolisseur', '4000052': 'Dirigeable de combat', '4000062': 'Broyeur de pierres', '4000075': 'Casernes de siège', '4000087': 'Lance-bûches', '4000091': 'Catapulte d’esprits', '4000092': 'Foreuse de combat', '4000135': 'Lance-troupes', '4000188': 'Fourgon céleste' }
+const SPELL_IDS: Record<string, string> = {
+    '26000000': 'Sort de foudre', '26000001': 'Guérison', '26000002': 'Rage', '26000003': 'Saut', '26000005': 'Gel', '26000009': 'Poison',
+    '26000010': 'Séisme', '26000011': 'Précipitation', '26000016': 'Clone', '26000017': 'Squelettes', '26000028': 'Chauve-souris',
+    '26000035': 'Invisibilité', '26000053': 'Rappel', '26000070': 'Floraison', '26000098': 'Résurrection', '26000109': 'Bloc de glace squelettique',
+    '26000120': 'Totem', '26000123': 'Sort héroïque', '26000153': 'Sort héroïque',
+}
+const PET_IDS: Record<string, string> = { '73000000': 'L.A.S.S.I', '73000001': 'Yack puissant', '73000002': 'Chouette électrique', '73000003': 'Licorne', '73000004': 'Phénix', '73000007': 'Lézard empoisonné', '73000008': 'Diggy', '73000009': 'Frosty', '73000010': 'Renard spirituel', '73000011': 'Gelée furieuse', '73000016': 'Sneezy', '73000017': 'Corbeau cupide' }
+const HELPER_IDS = { builder: '93000000', lab: '93000001' }
+
+function lookup(table: Record<string, string>, key: string): string | undefined { return Object.hasOwn(table, key) ? table[key] : undefined }
+function numeric(value: unknown): number | undefined { return typeof value === 'number' && Number.isFinite(value) ? value : undefined }
 
 export function extractPlayerTag(value: unknown): string | null {
-    const playerTags: string[] = []
-    const contextualTags: string[] = []
+    const tags: string[] = []
     const visit = (node: unknown, parentKey = '') => {
         if (Array.isArray(node)) { node.forEach(item => visit(item, parentKey)); return }
         if (!node || typeof node !== 'object') return
-        const record = node as Record<string, unknown>
-        for (const [childKey, child] of Object.entries(record)) {
+        for (const [key, child] of Object.entries(node as Record<string, unknown>)) {
             if (typeof child === 'string' && /^#?[0289PYLQGRJCUV]{5,15}$/i.test(child.trim())) {
-                if (/^(playerTag|player_tag)$/i.test(childKey)) playerTags.push(child.trim().replace(/^#/, '').toUpperCase())
-                else if (/^tag$/i.test(childKey) && /^(player|profile|account|root)$/i.test(parentKey || 'root')) contextualTags.push(child.trim().replace(/^#/, '').toUpperCase())
+                if (/^(playerTag|player_tag)$/i.test(key) || (/^tag$/i.test(key) && /^(player|profile|account|root)$/i.test(parentKey || 'root'))) tags.push(child.trim().replace(/^#/, '').toUpperCase())
             }
-            visit(child, childKey)
+            visit(child, key)
         }
     }
     visit(value)
-    const candidates = playerTags.length ? playerTags : contextualTags
-    const unique = [...new Set(candidates)]
+    const unique = [...new Set(tags)]
     return unique.length === 1 ? unique[0] : null
 }
 
-export function extractBuildingLevels(value: unknown): PlayerItemLevel[] {
-    const found: PlayerItemLevel[] = []
-    const instanceCounts = new Map<string, number>()
-    const visit = (node: unknown, parentKey = '') => {
-        if (Array.isArray(node)) { node.forEach(item => visit(item, parentKey)); return }
-        if (!node || typeof node !== 'object') return
-        const record = node as Record<string, unknown>
-        // Dans l'export officiel, l'identifiant est `data` (numérique) et le niveau `lvl`.
-        const rawId = record.dataId ?? record.buildingDataId ?? record.id ?? (typeof record.data === 'number' || (typeof record.data === 'string' && /^\d+$/.test(record.data)) ? record.data : undefined)
-        const idKey = rawId !== undefined && rawId !== null ? String(rawId) : undefined
-        const mappedName = idKey === undefined ? undefined : (lookup(BUILDING_DATA_IDS, idKey) ?? lookup(GUARDIAN_DATA_IDS, idKey))
-        const rawName = mappedName ?? (typeof record.name === 'string' ? record.name
-            : typeof record.buildingName === 'string' ? record.buildingName
-                : typeof record.data === 'string' ? record.data
-                    : typeof record.building === 'string' ? record.building : undefined)
-        const level = typeof record.level === 'number' ? record.level
-            : typeof record.buildingLevel === 'number' ? record.buildingLevel
-                : typeof record.lvl === 'number' ? record.lvl
-                    : typeof record.currentLevel === 'number' ? record.currentLevel : null
-        if (rawName && level !== null && level > 0 && (mappedName || KNOWN_BUILDINGS.has(fold(rawName)))) {
-            const quantity = Math.max(1, Math.min(100, Number(record.cnt) || 1))
-            const identity = String(rawId ?? fold(rawName))
-            for (let index = 0; index < quantity; index++) {
-                const occurrence = instanceCounts.get(identity) ?? 0
-                instanceCounts.set(identity, occurrence + 1)
-                found.push({ name: rawName, level, village: parentKey === 'buildings2' || parentKey === 'traps2' ? 'builder-base' : 'home', instanceId: `import-${identity}-${occurrence}` })
+function readItems(root: Record<string, unknown>, key: string, ids: Record<string, string>, category: UpgradeCategory, village: string, exportedAt: number, active: Upgrade[]) {
+    const output: PlayerItemLevel[] = []
+    const records = Array.isArray(root[key]) ? root[key] as Record<string, unknown>[] : []
+    records.forEach((record, recordIndex) => {
+        if (!record || typeof record !== 'object') return
+        const id = String(record.data ?? '')
+        const name = lookup(ids, id)
+        const level = numeric(record.lvl)
+        if (!name || level === undefined || level <= 0) return
+        const count = Math.max(1, Math.min(100, numeric(record.cnt) ?? 1))
+        for (let index = 0; index < count; index++) output.push({ name, level, village, instanceId: `${key}-${id}-${recordIndex}-${index}` })
+        const timer = numeric(record.timer)
+        const importedAt = Date.now()
+        const endsAt = timer !== undefined && timer > 0 ? (exportedAt + timer) * 1000 : 0
+        if (timer !== undefined && timer > 0 && endsAt > importedAt) {
+            const item: Upgrade = {
+                id: `import-${key}-${id}-${recordIndex}`, name, category, levelFrom: level, levelTo: level + 1,
+                playerItemId: output[output.length - count]?.instanceId,
+                durationMinutes: (endsAt - importedAt) / 60000, startedAt: importedAt, endsAt,
+                status: 'active', manualDuration: false,
+                ...(numeric(record.helper_timer) !== undefined ? { helperTimerSeconds: numeric(record.helper_timer), ...(numeric(record.helper_timer)! > 0 ? { helperTimerEndsAt: (exportedAt + numeric(record.helper_timer)!) * 1000 } : {}) } : {}),
+                ...(typeof record.helper_recurrent === 'boolean' ? { helperRecurrent: record.helper_recurrent } : {}),
             }
+            active.push(item)
         }
-        Object.entries(record).forEach(([key, child]) => {
-            if (child && typeof child === 'object') visit(child, key)
-        })
+    })
+    return output
+}
+
+export function extractVillageImport(value: unknown): VillageImportResult {
+    if (!value || typeof value !== 'object') throw new Error('Le JSON doit contenir un objet.')
+    const root = value as Record<string, unknown>
+    const exportedAt = numeric(root.timestamp)
+    if (!exportedAt) throw new Error('Timestamp de l’export introuvable.')
+    const active: Upgrade[] = []
+    const buildings = readItems(root, 'buildings', BUILDING_DATA_IDS, 'building', 'home', exportedAt, active)
+    const traps = readItems(root, 'traps', BUILDING_DATA_IDS, 'building', 'home', exportedAt, active)
+    const heroes = readItems(root, 'heroes', HERO_IDS, 'hero', 'home', exportedAt, active)
+    const guardians = readItems(root, 'guardians', GUARDIAN_IDS, 'hero', 'home', exportedAt, active)
+    const troops = readItems(root, 'units', TROOP_IDS, 'troop', 'home', exportedAt, active)
+    const spells = readItems(root, 'spells', SPELL_IDS, 'spell', 'home', exportedAt, active)
+    const siege = readItems(root, 'siege_machines', SIEGE_IDS, 'siege', 'home', exportedAt, active)
+    const pets = readItems(root, 'pets', PET_IDS, 'hero', 'home', exportedAt, [])
+    // Les bâtiments/pièges/héros occupent les ouvriers ; les recherches (troupes/sorts/siège) le laboratoire.
+    const workerItems = active.filter(item => item.category === 'building' || item.category === 'hero')
+    const labItems = active.filter(item => item.category === 'troop' || item.category === 'spell' || item.category === 'siege')
+    const helperRecords = Array.isArray(root.helpers) ? root.helpers as Record<string, unknown>[] : []
+    const helperById = new Map(helperRecords.map(helper => [String(helper.data ?? ''), helper]))
+    const builder = helperById.get(HELPER_IDS.builder)
+    const lab = helperById.get(HELPER_IDS.lab)
+    const helperReadyAt = (helper: Record<string, unknown> | undefined) => {
+        const cooldown = numeric(helper?.helper_cooldown)
+        return cooldown !== undefined ? (exportedAt + Math.max(0, cooldown)) * 1000 : undefined
     }
-    visit(value)
-    // Ne pas dédupliquer : deux canons ou deux défenses identiques peuvent avoir des niveaux différents.
-    return found
+    return {
+        levels: { buildings: [...buildings, ...traps], heroes: [...heroes, ...guardians], troops, spells, siege, pets },
+        active: { workers: workerItems, laboratory: labItems[0] ?? null, workerHelperIndex: workerItems.findIndex(item => item.helperRecurrent || (item.helperTimerEndsAt ?? 0) > Date.now()), labAssistantAssigned: Boolean(labItems[0] && (labItems[0].helperRecurrent || (labItems[0].helperTimerEndsAt ?? 0) > Date.now())) },
+        helpers: { builderLevel: numeric(builder?.lvl), labLevel: numeric(lab?.lvl), builderCooldownEndsAt: helperReadyAt(builder), labCooldownEndsAt: helperReadyAt(lab) },
+        exportedAt,
+    }
 }
 
 export function VillageImport({ expectedTag, onImport }: Props) {
@@ -93,15 +135,15 @@ export function VillageImport({ expectedTag, onImport }: Props) {
             const parsed = JSON.parse(text) as unknown
             const jsonTag = extractPlayerTag(parsed)
             const normalizedExpected = expectedTag.trim().replace(/^#/, '').replace(/\s+/g, '').toUpperCase()
-            if (jsonTag && jsonTag !== normalizedExpected) throw new Error(`Ce JSON appartient au joueur #${jsonTag}, pas au compte #${normalizedExpected}. Aucun changement effectué.`)
             if (!jsonTag) throw new Error('TAG du joueur introuvable dans ce JSON. Import bloqué pour éviter de modifier le mauvais village.')
-            const levels = extractBuildingLevels(parsed)
-            if (!levels.length) throw new Error('Aucun niveau de bâtiment reconnu. Vérifie que tu as copié l’export JSON du village depuis le jeu.')
-            onImport(levels)
-            setMessage(`${levels.length} niveaux de bâtiments importés pour #${jsonTag}. Les ouvriers et le laboratoire restent gérés par le dashboard.`)
-        } catch (error) {
-            setMessage(error instanceof Error ? error.message : 'JSON invalide.')
-        }
+            if (jsonTag !== normalizedExpected) throw new Error(`Ce JSON appartient au joueur #${jsonTag}, pas au compte #${normalizedExpected}. Aucun changement effectué.`)
+            const result = extractVillageImport(parsed)
+            const total = Object.values(result.levels).reduce((sum, items) => sum + items.length, 0)
+            if (!total) throw new Error('Aucun niveau reconnu dans cet export JSON.')
+            onImport(result)
+            const helpers = [result.helpers.builderLevel ? `apprenti niv. ${result.helpers.builderLevel}` : '', result.helpers.labLevel ? `assistant labo niv. ${result.helpers.labLevel}` : ''].filter(Boolean).join(' · ')
+            setMessage(`${total} niveaux importés pour #${jsonTag}${helpers ? ` · ${helpers}` : ''} · ${result.active.workers.length + (result.active.laboratory ? 1 : 0)} amélioration(s) en cours détectée(s).`)
+        } catch (error) { setMessage(error instanceof Error ? error.message : 'JSON invalide.') }
     }
     const onFile = async (event: ChangeEvent<HTMLInputElement>) => {
         const input = event.currentTarget
@@ -110,9 +152,11 @@ export function VillageImport({ expectedTag, onImport }: Props) {
         try { const text = await file.text(); setRaw(text); apply(text) } catch { setMessage('Impossible de lire ce fichier JSON.') } finally { input.value = '' }
     }
     return <section className="village-import-field">
-        <label className="field"><span>Importer les niveaux du village (export JSON)</span><textarea rows={3} value={raw} onChange={event => setRaw(event.target.value)} placeholder="Colle ici le JSON copié dans Clash of Clans…" /></label>
+        <label className="field"><span>Importer les niveaux et les améliorations du village (export JSON)</span><textarea rows={3} value={raw} onChange={event => setRaw(event.target.value)} placeholder="Colle ici le JSON copié dans Clash of Clans…" /></label>
         <div className="village-import-actions"><button className="btn btn-small" type="button" disabled={!raw.trim()} onClick={() => apply(raw)}>Importer le JSON</button><label className="btn btn-small village-file-button">Choisir un fichier JSON<input type="file" accept=".json,application/json" onChange={onFile}/></label></div>
         {message && <p className="helper-text" role="status">{message}</p>}
-        <p className="helper-text">Dans le jeu : Paramètres → Plus de paramètres → Exporter les données du village. Le JSON est lu dans ton navigateur et n’est pas envoyé à un service externe. Le TAG doit être présent et correspondre exactement au compte sélectionné ; sinon l’import est bloqué.</p>
+        <p className="helper-text">Le TAG doit correspondre au compte sélectionné. Les niveaux absents du fichier ne sont pas inventés ; les informations de base des ouvriers ne sont pas importées.</p>
     </section>
 }
+
+export type { VillageImportResult }

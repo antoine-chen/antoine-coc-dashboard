@@ -19,7 +19,9 @@ export interface PlayerProfile {
   heroes?: PlayerItemLevel[]
   spells?: PlayerItemLevel[]
   squads?: PlayerItemLevel[]
+  siegeMachines?: PlayerItemLevel[]
   buildingLevels?: PlayerItemLevel[]
+  pets?: PlayerItemLevel[]
   avatarUrl?: string | null
 }
 
@@ -39,6 +41,10 @@ export interface Upgrade {
   notifiedBefore?: boolean
   notifiedEnd?: boolean
   lastReminderAt?: number
+  /** Métadonnées natives de l'export Clash of Clans. */
+  helperTimerSeconds?: number
+  helperTimerEndsAt?: number
+  helperRecurrent?: boolean
 }
 
 export interface TimedBoost { id: string; name: string; kind: 'builder-potion' | 'builder-snack' | 'builder-helper' | 'lab-potion' | 'lab-snack' | 'lab-helper'; group?: 'worker' | 'lab'; multiplier?: number; startedAt: number; endsAt: number }

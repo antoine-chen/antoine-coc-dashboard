@@ -142,11 +142,39 @@ function AccountData({ account, onUpdateAccount }: { account: Account; onUpdateA
     return <>
         <section className="dt-section">
             <h4><Gamepad2 size={15} /> Village du jeu</h4>
-            <p>Importe l’export du village depuis Clash of Clans pour récupérer les niveaux de bâtiments.
+            <p>Importe l’export du village depuis Clash of Clans pour récupérer les niveaux et les améliorations en cours.
                 {buildingCount > 0 ? ` Actuellement : ${buildingCount} niveaux de bâtiments enregistrés.` : ' Aucun niveau de bâtiment enregistré pour le moment.'}</p>
             <VillageImport
                 expectedTag={account.profile.tag}
-                onImport={levels => onUpdateAccount(account.id, current => ({ ...current, profile: { ...current.profile, buildingLevels: levels } }))} />
+                onImport={result => onUpdateAccount(account.id, current => {
+                    const previousImportedSlots = new Set(current.workers.flatMap((item, index) => item?.id.startsWith('import-') ? [index] : []))
+                    const workers = current.workers.map(item => item?.id.startsWith('import-') ? null : item)
+                    let importedHelperSlot: number | null = null
+                    result.active.workers.forEach((upgrade, upgradeIndex) => {
+                        const empty = workers.findIndex(item => item === null)
+                        if (empty >= 0) {
+                            workers[empty] = upgrade
+                            if (upgradeIndex === result.active.workerHelperIndex) importedHelperSlot = empty
+                        }
+                    })
+                    const previousImportedLab = current.laboratory?.id.startsWith('import-') ?? false
+                    const laboratoryBase = previousImportedLab ? null : current.laboratory
+                    const importedLaboratory = laboratoryBase ?? result.active.laboratory
+                    const apprenticeAssignment = previousImportedSlots.has(current.apprenticeAssignment?.slot ?? -1) ? null : current.apprenticeAssignment
+                    const labAssistantAssignment = previousImportedLab ? null : current.labAssistantAssignment
+                    return {
+                        ...current,
+                        profile: { ...current.profile, ...(result.levels.buildings.length ? { buildingLevels: result.levels.buildings } : {}), ...(result.levels.heroes.length ? { heroes: result.levels.heroes } : {}), ...(result.levels.troops.length ? { troops: result.levels.troops } : {}), ...(result.levels.spells.length ? { spells: result.levels.spells } : {}), ...(result.levels.siege.length ? { siegeMachines: result.levels.siege } : {}), ...(result.levels.pets.length ? { pets: result.levels.pets } : {}) },
+                        workers,
+                        laboratory: importedLaboratory,
+                        apprenticeAssignment: importedHelperSlot !== null && !apprenticeAssignment ? { slot: importedHelperSlot, untilFinished: true } : apprenticeAssignment,
+                        labAssistantAssignment: !laboratoryBase && result.active.labAssistantAssigned && importedLaboratory ? { untilFinished: true } : labAssistantAssignment,
+                        builderApprenticeLevel: result.helpers.builderLevel ?? current.builderApprenticeLevel,
+                        labAssistantLevel: result.helpers.labLevel ?? current.labAssistantLevel,
+                        builderHelperReadyAt: result.helpers.builderCooldownEndsAt ?? current.builderHelperReadyAt,
+                        labHelperReadyAt: result.helpers.labCooldownEndsAt ?? current.labHelperReadyAt,
+                    }
+                })} />
         </section>
 
         <section className="dt-section">

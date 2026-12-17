@@ -240,7 +240,7 @@ export function DashboardPage({ accounts, onChange, onAdd }: { accounts: Account
  const completeUpgrade = (id: string, slot: number | null) => update(id, account => {
   const upgrade = slot === null ? account.laboratory : account.workers[slot]
   if (!upgrade) return account
-  const levelField = upgrade.category === 'building' ? 'buildingLevels' : upgrade.category === 'hero' ? 'heroes' : upgrade.category === 'troop' ? 'troops' : upgrade.category === 'spell' ? 'spells' : 'squads'
+  const levelField = upgrade.category === 'building' ? 'buildingLevels' : upgrade.category === 'hero' ? 'heroes' : upgrade.category === 'troop' ? 'troops' : upgrade.category === 'spell' ? 'spells' : upgrade.category === 'siege' ? 'siegeMachines' : 'squads'
   const currentLevels = account.profile[levelField] ?? []
   const index = upgrade.playerItemId ? currentLevels.findIndex(item => item.instanceId === upgrade.playerItemId) : currentLevels.findIndex(item => item.name.localeCompare(upgrade.name, 'fr', { sensitivity: 'base' }) === 0)
   const currentLevel = currentLevels[index]?.level
@@ -425,8 +425,8 @@ export function DashboardPage({ accounts, onChange, onAdd }: { accounts: Account
        <button className="btn" onClick={() => setUpgradeEditOpen(value => !value)}><Pencil size={14}/>{upgradeEditOpen ? 'Fermer la modification' : 'Modifier'}</button>
       </div>
       <UpgradeDetails upgrade={currentUpgrade} displayEndAt={displayEndAt} />
-      {upgradeEditOpen && <div className="upgrade-edit-panel"><UpgradeForm key={`${account.id}-${slot}-edit`} mode={isLab ? 'laboratory' : 'worker'} townHallLevel={account.profile.townHallLevel} playerLevels={[...(account.profile.troops ?? []), ...(account.profile.heroes ?? []), ...(account.profile.spells ?? []), ...(account.profile.squads ?? []), ...(account.profile.buildingLevels ?? [])]} hasVillageImport={Boolean(account.profile.buildingLevels?.length)} initial={currentUpgrade} onSave={value => { saveUpgrade(account.id, slot, value); setEditing(null) }} onCancel={() => setUpgradeEditOpen(false)}/></div>}
-     </div> : <UpgradeForm key={`${account.id}-${slot}-new`} mode={isLab ? 'laboratory' : 'worker'} townHallLevel={account.profile.townHallLevel} playerLevels={[...(account.profile.troops ?? []), ...(account.profile.heroes ?? []), ...(account.profile.spells ?? []), ...(account.profile.squads ?? []), ...(account.profile.buildingLevels ?? [])]} hasVillageImport={Boolean(account.profile.buildingLevels?.length)} initial={null} onSave={value => { saveUpgrade(account.id, slot, value); setEditing(null) }} onCancel={() => setEditing(null)}/>}
+      {upgradeEditOpen && <div className="upgrade-edit-panel"><UpgradeForm key={`${account.id}-${slot}-edit`} mode={isLab ? 'laboratory' : 'worker'} townHallLevel={account.profile.townHallLevel} playerLevels={[...(account.profile.troops ?? []), ...(account.profile.heroes ?? []), ...(account.profile.spells ?? []), ...(account.profile.squads ?? []), ...(account.profile.siegeMachines ?? []), ...(account.profile.buildingLevels ?? [])]} hasVillageImport={Boolean(account.profile.buildingLevels?.length)} initial={currentUpgrade} onSave={value => { saveUpgrade(account.id, slot, value); setEditing(null) }} onCancel={() => setUpgradeEditOpen(false)}/></div>}
+     </div> : <UpgradeForm key={`${account.id}-${slot}-new`} mode={isLab ? 'laboratory' : 'worker'} townHallLevel={account.profile.townHallLevel} playerLevels={[...(account.profile.troops ?? []), ...(account.profile.heroes ?? []), ...(account.profile.spells ?? []), ...(account.profile.squads ?? []), ...(account.profile.siegeMachines ?? []), ...(account.profile.buildingLevels ?? [])]} hasVillageImport={Boolean(account.profile.buildingLevels?.length)} initial={null} onSave={value => { saveUpgrade(account.id, slot, value); setEditing(null) }} onCancel={() => setEditing(null)}/>}
 
     </section>
    </div>
