@@ -12,7 +12,6 @@ export type DetectedTask = {
     done: boolean
     rankedCount?: number
     rankedQuota?: number | null
-    rankedPeriod?: string
 }
 export type DetectionResult = { tasks: DetectedTask[]; failed: Set<TodoKind>; errors: string[] }
 
@@ -181,10 +180,10 @@ async function detectRanked(account: Account, now: number): Promise<DetectedTask
     const league = account.profile.rankedLeague
     if (!league || (account.profile.townHallLevel ?? 0) < 7) return null
 
+    let rankedLeague = league
     const endsAt = nextRankedCycleEnd(now)
     let rankedCount: number | undefined
     let apiQuota: number | null = null
-    let rankedPeriod: string | undefined
     try {
         const body = asObject(await getJson(
             `/api/player-ranked-progress?tag=${encodeURIComponent(normalizePlayerTag(account.profile.tag))}`,
@@ -196,19 +195,19 @@ async function detectRanked(account: Account, now: number): Promise<DetectedTask
         if (typeof body.quota === 'number' && Number.isFinite(body.quota) && body.quota > 0) {
             apiQuota = body.quota
         }
-        if (body.period === 'rolling-30-days') rankedPeriod = '30 derniers jours'
+        if (typeof body.leagueName === 'string' && body.leagueName.trim()) {
+            // Le nom renvoyé par le tournoi en cours est plus précis que le profil mis en cache.
+            rankedLeague = body.leagueName.trim()
+        }
     } catch {
         rankedCount = undefined
     }
-    // Le palier du profil fait foi : certains historiques tiers ne renvoient pas maxBattles.
-    // Le quota API reste un secours pour les futurs paliers inconnus.
-    const rankedQuota = rankedQuotaForLeague(league) ?? apiQuota
+    // maxBattles du tournoi est prioritaire ; le quota calculé par ligue sert de secours.
+    const rankedQuota = apiQuota ?? rankedQuotaForLeague(rankedLeague)
     return {
-        key: `ranked:v8:${endsAt}`, kind: 'ranked', title: 'Ranked', detail: league,
-        // activity-summary est un total glissant sur 30 jours : il ne permet pas
-        // de confirmer que le quota du tournoi courant est atteint.
-        endsAt, done: !rankedPeriod && rankedCount !== undefined && rankedQuota !== null && rankedCount >= rankedQuota,
-        rankedCount, rankedQuota, rankedPeriod,
+        key: `ranked:v9:${endsAt}`, kind: 'ranked', title: 'Ranked', detail: rankedLeague,
+        endsAt, done: rankedCount !== undefined && rankedQuota !== null && rankedCount >= rankedQuota,
+        rankedCount, rankedQuota,
     }
 }
 
@@ -242,13 +241,7 @@ function mergeAuto(previous: TodoItem | undefined, task: DetectedTask): TodoItem
             detail += ' · progression indisponible'
         } else {
             const made = task.rankedCount
-            if (task.rankedPeriod) {
-                done = false
-                detail += ` · ${made} attaques (${task.rankedPeriod})`
-                if (task.rankedQuota !== null && task.rankedQuota !== undefined) {
-                    detail += ` · objectif ${task.rankedQuota}`
-                }
-            } else if (task.rankedQuota !== null && task.rankedQuota !== undefined) {
+            if (task.rankedQuota !== null && task.rankedQuota !== undefined) {
                 done = made >= task.rankedQuota
                 detail += ` · ${made}/${task.rankedQuota} attaques`
             } else {

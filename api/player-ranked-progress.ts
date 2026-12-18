@@ -21,6 +21,7 @@ type RankedSeason = Item & {
     attackLosses?: number | string
     attackDraws?: number | string
     mode?: string
+    league?: { name?: string; id?: number }
 }
 
 const TAG_PATTERN = /^[0289PYLQGRJCUV]{3,15}$/
@@ -75,13 +76,17 @@ function readHistory(body: unknown, dedicated: boolean): RankedSeason[] {
 
 function countFromHistory(season: RankedSeason): number | null {
     const explicit = count(season.registeredAttacks)
-    if (explicit !== null) return explicit
-
     const wins = count(season.attackWins)
     const losses = count(season.attackLosses)
     const draws = count(season.attackDraws)
-    if (wins === null && losses === null && draws === null) return null
-    return (wins ?? 0) + (losses ?? 0) + (draws ?? 0)
+    const totals = wins === null && losses === null && draws === null
+        ? null
+        : (wins ?? 0) + (losses ?? 0) + (draws ?? 0)
+
+    // Certains relevés gardent registeredAttacks à 0 alors que les résultats
+    // détaillés (victoires/défaites/égalités) ont déjà été enregistrés.
+    if (explicit === null) return totals
+    return totals === null ? explicit : Math.max(explicit, totals)
 }
 
 async function getJson(url: string): Promise<unknown> {
@@ -94,13 +99,6 @@ async function getJson(url: string): Promise<unknown> {
 function nestedObject(value: unknown): Item {
     const object = asObject(value)
     return asObject(object.data ?? object.result ?? object)
-}
-
-function countFromActivitySummary(body: unknown): number | null {
-    // ClashKing documents rankedAttacks as the number of Ranked attacks observed
-    // during its rolling 30-day activity window (not farming or Legend attacks).
-    const summary = nestedObject(body)
-    return count(summary.rankedAttacks)
 }
 
 /** Progression du tournoi Ranked courant via les compteurs saisonniers ClashKing. */
@@ -165,49 +163,42 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             const quota = count(detail.maxBattles) ?? count(season.maxBattles)
             const historyCount = countFromHistory(season)
             const attackArray = Array.isArray(detail.attacks) ? detail.attacks : null
-            const attackCount = registered ?? (attackArray ? attackArray.length : historyCount)
+            // Le battlelog détaillé est la source la plus concrète. En cas de
+            // compteur agrégé momentanément à 0, ne pas masquer les attaques listées.
+            const listedAttacks = attackArray?.length ?? null
+            const attackCount = Math.max(
+                registered ?? 0,
+                listedAttacks ?? 0,
+                historyCount ?? 0,
+            )
+            const hasAttackData = registered !== null || listedAttacks !== null || historyCount !== null
 
-            if (attackCount !== null) {
+            if (hasAttackData) {
                 res.setHeader('Cache-Control', 'public, s-maxage=30, stale-while-revalidate=60')
                 return res.status(200).json({
                     available: true,
                     seasonId,
                     count: attackCount,
                     quota,
-                    source: registered !== null ? 'registeredAttacks'
-                        : attackArray !== null ? 'attacks.length' : 'ranked-history',
+                    leagueName: typeof asObject(detail.league).name === 'string'
+                        ? asObject(detail.league).name
+                        : typeof asObject(season.league).name === 'string' ? asObject(season.league).name : null,
+                    source: listedAttacks !== null && listedAttacks > (registered ?? 0) ? 'attacks.length'
+                        : registered !== null ? 'registeredAttacks' : 'ranked-history',
                 })
             }
         }
 
-        // /ranked/history ne renvoie pas toujours le tournoi actuellement ouvert
-        // (il peut ne contenir que les tournois déjà archivés). En secours, ClashKing
-        // expose rankedAttacks dans activity-summary : compteur Ranked observé sur
-        // les 30 derniers jours. On l'identifie explicitement pour ne pas le présenter
-        // comme un compteur saisonnier exact.
-        try {
-            const activity = await getJson(`${player}/activity-summary`)
-            const recentRankedCount = countFromActivitySummary(activity)
-            if (recentRankedCount !== null) {
-                res.setHeader('Cache-Control', 'public, s-maxage=30, stale-while-revalidate=60')
-                return res.status(200).json({
-                    available: true,
-                    seasonId: null,
-                    count: recentRankedCount,
-                    quota: null,
-                    source: 'activity-summary',
-                    period: 'rolling-30-days',
-                })
-            }
-        } catch {
-            // Les sources détaillées et le résumé sont indisponibles/incomplets.
-        }
+        // Ne pas remplacer le compteur du tournoi par activity-summary : ce dernier
+        // mélange les attaques Ranked des 30 derniers jours et ne correspond pas
+        // au quota du tournoi actuellement affiché.
 
         res.setHeader('Cache-Control', 'public, s-maxage=15, stale-while-revalidate=30')
         return res.status(200).json({
             available: false,
             count: null,
             quota: null,
+            leagueName: null,
             reason: seasons.length ? 'missing-attack-count' : 'no-ranked-season',
             sources: {
                 rankedHistory: dedicatedResult.status === 'fulfilled',
