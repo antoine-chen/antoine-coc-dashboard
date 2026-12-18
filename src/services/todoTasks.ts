@@ -147,13 +147,42 @@ function nextRankedCycleEnd(now: number): number {
     return end.getTime()
 }
 
+/** Quota officiel du tournoi Ranked selon le palier affiché sur le profil.
+ * Les quotas Legend sont spécifiques : III = 24/semaine, II = 30/semaine,
+ * I = 56 sur le tournoi de quatre semaines (8 par jour).
+ */
+export function rankedQuotaForLeague(league: string): number | null {
+    const normalized = league.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    const tier = (name: string) => new RegExp(`\\b${name}\\s*\\(?\\s*(\\d{1,2})\\s*\\)?`, 'i').exec(normalized)?.[1]
+    const legend = /\blegend\b|\blegende\b/.test(normalized)
+    if (legend) {
+        if (/\biii\b|\b3\b/.test(normalized)) return 24
+        if (/\bii\b|\b2\b/.test(normalized)) return 30
+        if (/\bi\b|\b1\b/.test(normalized)) return 56
+        return null
+    }
+
+    const level = Number(
+        tier('skeleton') ?? tier('barbarian') ?? tier('archer') ?? tier('wizard') ??
+        tier('valkyrie') ?? tier('witch') ?? tier('golem') ?? tier('p\\.?e\\.?k\\.?k\\.?a') ??
+        tier('titan') ?? tier('dragon') ?? tier('electro'),
+    )
+    if (!Number.isFinite(level) || level < 1 || level > 33) return null
+    if (level <= 6) return 6
+    if (level <= 12) return 8
+    if (level <= 18) return 10
+    if (level <= 27) return 12
+    if (level <= 30) return 14
+    return 18
+}
+
 async function detectRanked(account: Account, now: number): Promise<DetectedTask | null> {
     const league = account.profile.rankedLeague
     if (!league || (account.profile.townHallLevel ?? 0) < 7) return null
 
     const endsAt = nextRankedCycleEnd(now)
     let rankedCount: number | undefined
-    let rankedQuota: number | null = null
+    let apiQuota: number | null = null
     try {
         const body = asObject(await getJson(
             `/api/player-ranked-progress?tag=${encodeURIComponent(normalizePlayerTag(account.profile.tag))}`,
@@ -163,13 +192,16 @@ async function detectRanked(account: Account, now: number): Promise<DetectedTask
             rankedCount = Math.max(0, body.count)
         }
         if (typeof body.quota === 'number' && Number.isFinite(body.quota) && body.quota > 0) {
-            rankedQuota = body.quota
+            apiQuota = body.quota
         }
     } catch {
         rankedCount = undefined
     }
+    // Le palier du profil fait foi : certains historiques tiers ne renvoient pas maxBattles.
+    // Le quota API reste un secours pour les futurs paliers inconnus.
+    const rankedQuota = rankedQuotaForLeague(league) ?? apiQuota
     return {
-        key: `ranked:v7:${endsAt}`, kind: 'ranked', title: 'Ranked', detail: league,
+        key: `ranked:v8:${endsAt}`, kind: 'ranked', title: 'Ranked', detail: league,
         endsAt, done: rankedCount !== undefined && rankedQuota !== null && rankedCount >= rankedQuota,
         rankedCount, rankedQuota,
     }
