@@ -192,6 +192,8 @@ async function detectRanked(account: Account, now: number): Promise<DetectedTask
     const startsAt = rankedCycleStart(now)
     const endsAt = nextRankedCycleEnd(now)
     let rankedCount: number | undefined
+    let apiQuota: number | null = null
+    let currentLeague = league
     try {
         const params = new URLSearchParams({
             tag: normalizePlayerTag(account.profile.tag),
@@ -202,17 +204,19 @@ async function detectRanked(account: Account, now: number): Promise<DetectedTask
         if (body.available === true && typeof body.count === 'number' && Number.isFinite(body.count)) {
             rankedCount = Math.max(0, body.count)
         }
+        if (typeof body.quota === 'number' && Number.isFinite(body.quota)) apiQuota = body.quota
+        if (typeof body.leagueName === 'string' && body.leagueName.trim()) currentLeague = body.leagueName
     } catch {
         rankedCount = undefined
     }
 
     // Le palier affiché sur le profil détermine le quota officiel du tournoi.
-    const rankedQuota = rankedQuotaForLeague(league)
+    const rankedQuota = apiQuota ?? rankedQuotaForLeague(currentLeague)
     return {
-        key: `ranked:v9:${startsAt}:${endsAt}`,
+        key: `ranked:v10:${startsAt}:${endsAt}`,
         kind: 'ranked',
         title: 'Ranked',
-        detail: league,
+        detail: currentLeague,
         endsAt,
         done: rankedCount !== undefined && rankedQuota !== null && rankedCount >= rankedQuota,
         rankedCount,
