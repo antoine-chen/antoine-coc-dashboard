@@ -1,6 +1,5 @@
 import type { Account, TodoItem, TodoKind, TodoStatus } from '../types'
 import { normalizePlayerTag } from '../data/defaults'
-import { fold } from '../utils/Fold'
 
 type Item = Record<string, unknown>
 
@@ -26,7 +25,6 @@ export const URGENT_THRESHOLD_MS: Record<TodoKind, number> = {
     custom: 12 * HOUR,
 }
 
-export const RANKED_CYCLE = { weekday: 1, hourUtc: 5 }
 
 const cache = new Map<string, { expires: number; promise: Promise<unknown> }>()
 
@@ -134,48 +132,46 @@ async function detectRaid(account: Account, now: number): Promise<DetectedTask |
     return { key: `raid:${end}`, kind: 'raid', title: 'Raids de clan', detail: total > 0 ? `${attacks}/${total} attaques` : 'Raid en cours', endsAt: end, done: total > 0 && attacks >= total }
 }
 
-function rankedRules(league: string): { quota: number | null; daily: boolean } {
-    const key = fold(league)
-    if (/skeleton/.test(key)) return { quota: 6, daily: false }
-    if (/barbarian/.test(key)) return { quota: 8, daily: false }
-    if (!/legend/.test(key)) return { quota: null, daily: false }
-    if (/(iii|3)$/.test(key)) return { quota: 24, daily: false }
-    if (/(ii|2)$/.test(key)) return { quota: 30, daily: false }
-    if (/(i|1)$/.test(key)) return { quota: 8, daily: false }
-    return { quota: 8, daily: true }
-}
-
-function nextCycleEnd(now: number, daily: boolean): number {
-    const date = new Date(now)
-    let candidate = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate(), RANKED_CYCLE.hourUtc)
-    for (let index = 0; index < 9; index++) {
-        if (candidate > now && (daily || new Date(candidate).getUTCDay() === RANKED_CYCLE.weekday)) return candidate
-        candidate += 24 * HOUR
+/** Le tournoi Ranked hebdomadaire reste attaquable jusqu’au dimanche soir.
+ * On utilise le fuseau local du joueur (pas une heure UTC fixe), afin que le
+ * compte à rebours corresponde à la date affichée dans le dashboard.
+ */
+function nextRankedCycleEnd(now: number): number {
+    const end = new Date(now)
+    const daysUntilSunday = (7 - end.getDay()) % 7
+    end.setDate(end.getDate() + daysUntilSunday)
+    end.setHours(23, 59, 59, 999)
+    if (end.getTime() <= now) {
+        end.setDate(end.getDate() + 7)
     }
-    return candidate
+    return end.getTime()
 }
 
 async function detectRanked(account: Account, now: number): Promise<DetectedTask | null> {
     const league = account.profile.rankedLeague
     if (!league || (account.profile.townHallLevel ?? 0) < 7) return null
-    const rules = rankedRules(league)
-    const endsAt = nextCycleEnd(now, rules.daily)
-    const startsAt = endsAt - (rules.daily ? 24 : 7 * 24) * HOUR
+
+    const endsAt = nextRankedCycleEnd(now)
     let rankedCount: number | undefined
+    let rankedQuota: number | null = null
     try {
-        const body = await getJson(`/api/player-battle-history?tag=${encodeURIComponent(normalizePlayerTag(account.profile.tag))}&after=${encodeURIComponent(new Date(startsAt).toISOString())}`, 60_000)
-        const entries = Array.isArray(body) ? body as Item[] : asItems(asObject(body).items)
-        rankedCount = entries.filter(entry => {
-            if (!/ranked|legend/i.test(String(entry.battleMode ?? ''))) return false
-            const time = timestamp(entry.battleTime)
-            return time === null || time >= startsAt
-        }).length
+        const body = asObject(await getJson(
+            `/api/player-ranked-progress?tag=${encodeURIComponent(normalizePlayerTag(account.profile.tag))}`,
+            45_000,
+        ))
+        if (body.available === true && typeof body.count === 'number' && Number.isFinite(body.count)) {
+            rankedCount = Math.max(0, body.count)
+        }
+        if (typeof body.quota === 'number' && Number.isFinite(body.quota) && body.quota > 0) {
+            rankedQuota = body.quota
+        }
     } catch {
         rankedCount = undefined
     }
     return {
-        key: `ranked:v3:${endsAt}`, kind: 'ranked', title: 'Ranked', detail: league,
-        endsAt, done: false, rankedCount, rankedQuota: rules.quota,
+        key: `ranked:v5:${endsAt}`, kind: 'ranked', title: 'Ranked', detail: league,
+        endsAt, done: rankedCount !== undefined && rankedQuota !== null && rankedCount >= rankedQuota,
+        rankedCount, rankedQuota,
     }
 }
 
@@ -204,15 +200,17 @@ function mergeAuto(previous: TodoItem | undefined, task: DetectedTask): TodoItem
     let detail = task.detail
     let known = true
     if (task.kind === 'ranked') {
-        if (task.rankedCount === undefined) known = false
-        else {
+        if (task.rankedCount === undefined) {
+            known = false
+            detail += ' · progression indisponible'
+        } else {
             const made = task.rankedCount
-            if (task.rankedQuota != null) {
+            if (task.rankedQuota !== null && task.rankedQuota !== undefined) {
                 done = made >= task.rankedQuota
                 detail += ` · ${Math.min(made, task.rankedQuota)}/${task.rankedQuota} attaques`
             } else {
                 done = false
-                detail += ` · ${made} attaque${made > 1 ? 's' : ''} détectée${made > 1 ? 's' : ''}`
+                detail += ` · ${made} attaque${made > 1 ? 's' : ''}`
             }
         }
     }
