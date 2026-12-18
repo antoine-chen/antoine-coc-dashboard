@@ -11,7 +11,13 @@ interface VercelResponse {
 }
 
 type Item = Record<string, unknown>
-type RankedSeason = { seasonId?: string | number; maxBattles?: number }
+type RankedSeason = {
+    seasonId?: string | number
+    maxBattles?: number
+    attackWins?: number
+    attackLosses?: number
+    mode?: string
+}
 type RankedBattlelog = {
     maxBattles?: number
     registeredAttacks?: number
@@ -21,6 +27,8 @@ type RankedBattlelog = {
 const TAG_PATTERN = /^[0289PYLQGRJCUV]{3,15}$/
 const asObject = (value: unknown): Item => value && typeof value === 'object' && !Array.isArray(value) ? value as Item : {}
 const asItems = (value: unknown): Item[] => Array.isArray(value) ? value as Item[] : []
+const finitePositive = (value: unknown): number | null => typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : null
+const finiteCount = (value: unknown): number | null => typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null
 
 async function getJson(url: string): Promise<unknown> {
     const response = await fetch(url, { headers: { Accept: 'application/json' } })
@@ -29,7 +37,17 @@ async function getJson(url: string): Promise<unknown> {
     return body
 }
 
-/** Retourne les attaques réellement enregistrées dans le tournoi Ranked en cours. */
+function rankedSeasons(body: unknown, requireRankedMode = false): RankedSeason[] {
+    const object = asObject(body)
+    const items = Array.isArray(body) ? body as Item[] : asItems(object.items ?? object.history ?? object.seasons)
+    return items
+        .map(item => item as RankedSeason)
+        .filter(season => season.seasonId !== undefined && season.seasonId !== null
+            && (requireRankedMode ? season.mode === 'ranked' : season.mode === undefined || season.mode === 'ranked'))
+        .sort((a, b) => String(b.seasonId).localeCompare(String(a.seasonId), undefined, { numeric: true }))
+}
+
+/** Retourne les compteurs réellement enregistrés pour le tournoi Ranked le plus récent. */
 export default async function handler(req: VercelRequest, res: VercelResponse) {
     res.setHeader('Cache-Control', 'no-store')
     if (!isSameSiteRequest(req)) return res.status(403).json({ error: 'Origine non autorisée.' })
@@ -41,43 +59,44 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     const player = `https://api.clashk.ing/v2/player/${encodeURIComponent(`#${tag}`)}`
     try {
-        const history = asObject(await getJson(`${player}/ranked/history`))
-        const seasons = asItems(history.items) as RankedSeason[]
-        const sorted = seasons
-            .filter(season => season.seasonId !== undefined && season.seasonId !== null)
-            .sort((a, b) => String(b.seasonId).localeCompare(String(a.seasonId), undefined, { numeric: true }))
+        // L'endpoint dédié évite de mélanger les saisons Ranked et les saisons Légende.
+        let seasons: RankedSeason[] = []
+        try {
+            seasons = rankedSeasons(await getJson(`${player}/ranked/history`))
+        } catch {
+            seasons = []
+        }
+        if (seasons.length === 0) {
+            // Repli sur l'ancien historique mixte, en filtrant explicitement le mode Ranked.
+            const mixed = await getJson(`${player}/league/history`)
+            seasons = rankedSeasons(mixed, true)
+        }
 
-        // Le premier tournoi retourné est le plus récent. Les valeurs registeredAttacks
-        // et maxBattles sont les compteurs officiels du tournoi, pas une estimation par ligue.
-        for (const season of sorted.slice(0, 3)) {
-            const battlelog = asObject(await getJson(`${player}/ranked/${encodeURIComponent(String(season.seasonId))}/battlelog`)) as RankedBattlelog
-            const registered = typeof battlelog.registeredAttacks === 'number' && Number.isFinite(battlelog.registeredAttacks)
-                ? battlelog.registeredAttacks : null
-            const attacks = Array.isArray(battlelog.attacks) ? battlelog.attacks.length : null
-            const count = registered ?? attacks
-            const quota = typeof battlelog.maxBattles === 'number' && battlelog.maxBattles > 0
-                ? battlelog.maxBattles
-                : typeof season.maxBattles === 'number' && season.maxBattles > 0 ? season.maxBattles : null
+        for (const season of seasons.slice(0, 3)) {
+            const seasonId = String(season.seasonId)
+            let battlelog: RankedBattlelog | null = null
+            try {
+                battlelog = asObject(await getJson(`${player}/ranked/${encodeURIComponent(seasonId)}/battlelog`)) as RankedBattlelog
+            } catch {
+                // Les compteurs agrégés de l'historique restent utilisables si le journal détaillé manque.
+            }
+
+            const registered = finiteCount(battlelog?.registeredAttacks)
+            const attacksLength = Array.isArray(battlelog?.attacks) ? battlelog.attacks.length : null
+            const aggregated = finiteCount(season.attackWins) !== null && finiteCount(season.attackLosses) !== null
+                ? (finiteCount(season.attackWins) as number) + (finiteCount(season.attackLosses) as number)
+                : null
+            const count = registered ?? attacksLength ?? aggregated
+            const quota = finitePositive(battlelog?.maxBattles) ?? finitePositive(season.maxBattles)
+
             if (count !== null) {
                 res.setHeader('Cache-Control', 'public, s-maxage=30, stale-while-revalidate=60')
-                return res.status(200).json({ available: true, seasonId: season.seasonId, count: Math.max(0, count), quota })
+                return res.status(200).json({ available: true, seasonId, count, quota, source: registered !== null ? 'registeredAttacks' : attacksLength !== null ? 'battlelog' : 'season-history' })
             }
         }
 
-        // Repli sur l'historique de combats, filtré par mode Ranked. Il permet au
-        // compteur de rester utilisable si l'historique des tournois n'est pas encore indexé.
-        const after = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString()
-        const historyUrl = new URL(`${player}/battlelog/history`)
-        historyUrl.searchParams.set('time[after]', after)
-        const battleHistory = asObject(await getJson(historyUrl.toString()))
-        const entries = asItems(battleHistory.items)
-        const ranked = entries.filter(entry => /ranked/i.test(String(entry.battleMode ?? '')))
-        if (ranked.length > 0) {
-            res.setHeader('Cache-Control', 'public, s-maxage=30, stale-while-revalidate=60')
-            return res.status(200).json({ available: true, count: ranked.length, quota: null, source: 'battle-history' })
-        }
-
-        // Aucun tournoi et aucune attaque observée : ce n'est pas une erreur API.
+        // Aucun compteur fiable : ne pas substituer un total glissant de 7 jours,
+        // qui pourrait mélanger deux tournois hebdomadaires.
         return res.status(200).json({ available: false, count: null, quota: null })
     } catch {
         return res.status(502).json({ error: 'Progression Ranked indisponible pour le moment.' })
