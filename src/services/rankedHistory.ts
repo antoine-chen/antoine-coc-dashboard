@@ -13,11 +13,20 @@ export type RankedSeason = {
     trophies: number | null
     attackWins: number | null
     attackLosses: number | null
+    attackDraws: number | null
+    /** Attaques effectuées : toujours calculées à partir des données reçues, jamais écrites en dur. */
+    attacks: number | null
     move: RankMove
 }
 
 export type RankedSummary = { seasons: RankedSeason[]; ups: number; downs: number; stays: number }
 type RankedResponse = { official: Item[]; items: Item[]; tiers: Item[] }
+
+type ParsedSeason = Omit<RankedSeason, 'attacks' | 'move'> & {
+    /** Total d'attaques fourni tel quel par la source, s'il existe. */
+    attacksReported: number | null
+    explicit: RankMove
+}
 
 function num(item: Item, keys: string[]): number | null {
     for (const key of keys) {
@@ -87,6 +96,35 @@ function explicitMove(item: Item): RankMove {
     return null
 }
 
+/**
+ * Nombre d'attaques effectuées sur la saison, calculé uniquement à partir des données reçues :
+ * victoires + défaites + égalités, ou le total fourni par la source s'il est plus grand.
+ * Aucune valeur par défaut : si la source ne donne rien, on renvoie null (affiché « — »).
+ */
+function attacksDone(season: Pick<ParsedSeason, 'attackWins' | 'attackLosses' | 'attackDraws' | 'attacksReported'>): number | null {
+    const parts = [season.attackWins, season.attackLosses, season.attackDraws]
+    const known = parts.filter((value): value is number => value !== null)
+    const sum = known.length ? known.reduce((total, value) => total + value, 0) : null
+    if (sum === null) return season.attacksReported
+    return season.attacksReported === null ? sum : Math.max(sum, season.attacksReported)
+}
+
+/** Complète les champs manquants d'une saison avec ceux d'une autre source (la source de base reste prioritaire). */
+function fillMissing(base: ParsedSeason, extra: ParsedSeason): ParsedSeason {
+    return {
+        ...base,
+        tierId: base.tierId ?? extra.tierId,
+        iconUrl: base.iconUrl ?? extra.iconUrl,
+        placement: base.placement ?? extra.placement,
+        trophies: base.trophies ?? extra.trophies,
+        attackWins: base.attackWins ?? extra.attackWins,
+        attackLosses: base.attackLosses ?? extra.attackLosses,
+        attackDraws: base.attackDraws ?? extra.attackDraws,
+        attacksReported: base.attacksReported ?? extra.attacksReported,
+        explicit: base.explicit ?? extra.explicit,
+    }
+}
+
 const cache = new Map<string, { expires: number; promise: Promise<RankedResponse> }>()
 
 /** Historique Ranked d'un joueur (cache de 5 minutes, partagé entre les recherches). */
@@ -119,7 +157,7 @@ export function buildRankedHistory(response: RankedResponse): RankedSummary {
         })
     }
 
-    const parse = (item: Item): RankedSeason & { explicit: RankMove } => {
+    const parse = (item: Item): ParsedSeason => {
         const nestedTier = asItem(item.leagueTier) ?? asItem(item.league) ?? {}
         const tierId = num(item, ['leagueTierId', 'tierId']) ?? num(nestedTier, ['id'])
         const known = tierId !== null ? tiers.get(tierId) : undefined
@@ -133,15 +171,20 @@ export function buildRankedHistory(response: RankedResponse): RankedSummary {
             iconUrl: text(nestedIcons ?? {}, ['small', 'medium', 'large']) ?? known?.icon ?? null,
             placement: num(item, ['placement', 'rank', 'position']),
             trophies: num(item, ['leagueTrophies', 'trophies']),
-            attackWins: num(item, ['attackWins']),
-            attackLosses: num(item, ['attackLosses']),
-            move: null,
+            attackWins: num(item, ['attackWins', 'attack_wins']),
+            attackLosses: num(item, ['attackLosses', 'attack_losses']),
+            attackDraws: num(item, ['attackDraws', 'attack_draws']),
+            attacksReported: num(item, ['attacks', 'attackCount', 'attack_count', 'totalAttacks', 'total_attacks', 'battles', 'battleCount']),
             explicit: explicitMove(item),
         }
     }
 
-    // L'API officielle est prioritaire (toujours à jour) ; ClashKing ne comble que les saisons absentes.
-    const merged = new Map<string, RankedSeason & { explicit: RankMove }>()
+    // Diagnostic : liste les champs réellement reçus pour la saison la plus récente de chaque source.
+    const sample = response.official[0] ?? response.items[0]
+    if (sample) console.info('[ranked] champs reçus :', Object.keys(sample).join(', '))
+
+    // L'API officielle est prioritaire ; ClashKing ajoute les saisons absentes ET complète les champs manquants des autres.
+    const merged = new Map<string, ParsedSeason>()
     for (const item of response.official) {
         const season = parse(item)
         merged.set(dedupeKey(season.seasonId), season)
@@ -150,21 +193,30 @@ export function buildRankedHistory(response: RankedResponse): RankedSummary {
     for (const item of response.items) {
         const season = parse(item)
         const key = dedupeKey(season.seasonId)
-        if (merged.has(key)) continue
+        const existing = merged.get(key)
+        if (existing) {
+            merged.set(key, fillMissing(existing, season))
+            continue
+        }
         merged.set(key, season)
         fromClashKing += 1
     }
     console.info(`[ranked] saisons : ${response.official.length} officielles, ${fromClashKing} ajoutées depuis ClashKing`)
 
     // Plus récent d'abord.
-    const seasons = [...merged.values()].sort((a, b) => sortKey(b.seasonId) - sortKey(a.seasonId))
+    const ordered = [...merged.values()].sort((a, b) => sortKey(b.seasonId) - sortKey(a.seasonId))
+    const seasons: RankedSeason[] = ordered.map(({ explicit: _explicit, attacksReported: _reported, ...season }, index) => ({
+        ...season,
+        attacks: attacksDone(ordered[index]),
+        move: null,
+    }))
 
     let ups = 0
     let downs = 0
     let stays = 0
     seasons.forEach((season, index) => {
         const older = seasons[index + 1]
-        let move: RankMove = season.explicit
+        let move: RankMove = ordered[index].explicit
         if (!move && older && season.tierId !== null && older.tierId !== null) {
             move = season.tierId > older.tierId ? 'up' : season.tierId < older.tierId ? 'down' : 'stay'
         }
@@ -174,5 +226,5 @@ export function buildRankedHistory(response: RankedResponse): RankedSummary {
         else if (move === 'stay') stays += 1
     })
 
-    return { seasons: seasons.map(({ explicit: _explicit, ...season }) => season), ups, downs, stays }
+    return { seasons, ups, downs, stays }
 }

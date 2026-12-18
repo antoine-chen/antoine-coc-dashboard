@@ -34,7 +34,8 @@ function MoveBadge({ move }: { move: RankMove }) {
 }
 
 function RankedCard({ season }: { season: RankedSeason }) {
-    const attacks = season.attackWins !== null || season.attackLosses !== null ? (season.attackWins ?? 0) + (season.attackLosses ?? 0) : null
+    // Le total d'attaques vient des données de la saison (calculé dans rankedHistory.ts), jamais d'une valeur fixe.
+    const attacks = season.attacks
     return <article className={`stats-rank-card ${season.move ?? 'start'}`}>
         <div className="stats-rank-icon">
             {season.iconUrl
@@ -49,7 +50,7 @@ function RankedCard({ season }: { season: RankedSeason }) {
         <div className="stats-rank-metrics">
             <div title="Trophées de la saison"><span><Trophy size={11}/>Trophées</span><b>{fmt(season.trophies)}</b></div>
             <div title="Place dans le groupe"><span><ShieldCheck size={11}/>Place</span><b>{season.placement !== null ? `#${fmt(season.placement)}` : '—'}</b></div>
-            <div title="Attaques gagnées / totales"><span><Swords size={11}/>Attaques</span><b>{attacks !== null ? `${fmt(season.attackWins)}/${fmt(attacks)}` : '—'}</b></div>
+            <div title="Attaques gagnées / effectuées"><span><Swords size={11}/>Attaques</span><b>{attacks !== null ? `${fmt(season.attackWins ?? 0)}/${fmt(attacks)}` : '—'}</b></div>
         </div>
     </article>
 }
@@ -248,7 +249,7 @@ export function StatsPage() {
             </div>}
             <small className="stats-note">
                 {mode === 'ranked'
-                    ? 'Historique des saisons Ranked fourni par l’API officielle Supercell, complété par ClashKing pour les saisons plus anciennes. Montée, descente ou maintien sont déduits de la ligue atteinte par rapport à la saison précédente ; la première saison enregistrée n’a pas de point de comparaison.'
+                    ? 'Historique des saisons Ranked fourni par l’API officielle Supercell, complété par ClashKing pour les saisons plus anciennes. Montée, descente ou maintien sont déduits de la ligue atteinte par rapport à la saison précédente ; la première saison enregistrée n’a pas de point de comparaison. Le nombre d’attaques est calculé à partir des données de chaque saison.'
                     : 'Période : 6 derniers mois. Données historiques fournies par ClashKing (service communautaire alimenté par l’observation de l’API officielle) ; elles peuvent être incomplètes si certaines guerres n’ont pas été archivées. La composition d’armée n’est pas fournie par ces sources.'}
             </small>
         </>}
