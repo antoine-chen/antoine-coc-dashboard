@@ -1,7 +1,7 @@
 import { allowApiRequest, isSameSiteRequest } from '../src/server/push-store.js'
 
 interface VercelRequest {
-    query: { tag?: string; after?: string }
+    query: { tag?: string }
     headers?: Record<string, string | string[] | undefined>
 }
 interface VercelResponse {
@@ -13,41 +13,67 @@ interface VercelResponse {
 type Item = Record<string, unknown>
 type RankedSeason = Item & {
     seasonId?: string | number
-    maxBattles?: number
-    registeredAttacks?: number
-    attacks?: number | unknown[]
-    attackWins?: number
-    attackLosses?: number
-    attackDraws?: number
+    season?: string | number
+    id?: string | number
+    maxBattles?: number | string
+    registeredAttacks?: number | string
+    attackWins?: number | string
+    attackLosses?: number | string
+    attackDraws?: number | string
     mode?: string
-}
-type RankedBattlelog = Item & {
-    maxBattles?: number
-    registeredAttacks?: number
-    attacks?: unknown[]
 }
 
 const TAG_PATTERN = /^[0289PYLQGRJCUV]{3,15}$/
-const asObject = (value: unknown): Item => value && typeof value === 'object' && !Array.isArray(value) ? value as Item : {}
-const asItems = (value: unknown): Item[] => {
+const asObject = (value: unknown): Item =>
+    value && typeof value === 'object' && !Array.isArray(value) ? value as Item : {}
+
+function asItems(value: unknown): Item[] {
     if (Array.isArray(value)) return value.filter(item => item && typeof item === 'object' && !Array.isArray(item)) as Item[]
     const object = asObject(value)
     for (const key of ['items', 'history', 'seasons', 'data', 'results']) {
-        if (Array.isArray(object[key])) return (object[key] as unknown[]).filter(item => item && typeof item === 'object' && !Array.isArray(item)) as Item[]
+        const candidate = object[key]
+        if (Array.isArray(candidate)) {
+            return candidate.filter(item => item && typeof item === 'object' && !Array.isArray(item)) as Item[]
+        }
     }
     return []
 }
 
-// Les API peuvent renvoyer les compteurs sous forme de nombres ou de chaînes.
-const finiteCount = (value: unknown): number | null => {
+function count(value: unknown): number | null {
     if (typeof value !== 'number' && typeof value !== 'string') return null
     if (String(value).trim() === '') return null
     const parsed = Number(value)
-    return Number.isFinite(parsed) && parsed >= 0 ? parsed : null
+    return Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : null
 }
-const finitePositive = (value: unknown): number | null => {
-    const parsed = finiteCount(value)
-    return parsed !== null && parsed > 0 ? parsed : null
+
+function seasonIdOf(season: RankedSeason): string | null {
+    const value = season.seasonId ?? season.season ?? season.id
+    return value === undefined || value === null || String(value).trim() === '' ? null : String(value)
+}
+
+function sortSeasons(seasons: RankedSeason[]): RankedSeason[] {
+    return [...seasons].sort((a, b) =>
+        String(seasonIdOf(b) ?? '').localeCompare(String(seasonIdOf(a) ?? ''), undefined, { numeric: true }),
+    )
+}
+
+function readHistory(body: unknown, dedicated: boolean): RankedSeason[] {
+    return asItems(body).map(item => item as RankedSeason).filter(season => {
+        if (!seasonIdOf(season)) return false
+        // /ranked/history ne mélange que Ranked ; /league/history contient plusieurs modes.
+        return dedicated || String(season.mode ?? '').toLowerCase() === 'ranked'
+    })
+}
+
+function countFromHistory(season: RankedSeason): number | null {
+    const explicit = count(season.registeredAttacks)
+    if (explicit !== null) return explicit
+
+    const wins = count(season.attackWins)
+    const losses = count(season.attackLosses)
+    const draws = count(season.attackDraws)
+    if (wins === null && losses === null && draws === null) return null
+    return (wins ?? 0) + (losses ?? 0) + (draws ?? 0)
 }
 
 async function getJson(url: string): Promise<unknown> {
@@ -57,51 +83,7 @@ async function getJson(url: string): Promise<unknown> {
     return body
 }
 
-function rankedSeasons(body: unknown, requireRankedMode = false): RankedSeason[] {
-    return asItems(body)
-        .map(item => item as RankedSeason)
-        .filter(season => {
-            const id = season.seasonId ?? season.season ?? season.leagueSeasonId ?? season.id
-            const mode = typeof season.mode === 'string' ? season.mode.toLowerCase() : undefined
-            return id !== undefined && id !== null && String(id).trim() !== ''
-                && (requireRankedMode ? mode === 'ranked' : mode === undefined || mode === 'ranked')
-        })
-        .sort((a, b) => {
-            const aId = String(a.seasonId ?? a.season ?? a.leagueSeasonId ?? a.id)
-            const bId = String(b.seasonId ?? b.season ?? b.leagueSeasonId ?? b.id)
-            return bId.localeCompare(aId, undefined, { numeric: true })
-        })
-}
-
-function seasonIdOf(season: RankedSeason): string {
-    return String(season.seasonId ?? season.season ?? season.leagueSeasonId ?? season.id)
-}
-
-function countFromSeason(season: RankedSeason): number | null {
-    const direct = finiteCount(season.registeredAttacks)
-        ?? finiteCount(season.attacks)
-        ?? finiteCount(season.attackCount)
-        ?? finiteCount(season.attack_count)
-        ?? finiteCount(season.totalAttacks)
-        ?? finiteCount(season.total_attacks)
-    if (direct !== null) return direct
-
-    const parts = [season.attackWins, season.attackLosses, season.attackDraws]
-        .map(finiteCount)
-        .filter((value): value is number => value !== null)
-    return parts.length ? parts.reduce((total, value) => total + value, 0) : null
-}
-
-
-function rankedBattleCount(body: unknown): number {
-    const items = asItems(body)
-    return items.filter(item => {
-        const mode = String(item.battleMode ?? item.mode ?? '').toLowerCase()
-        return mode === 'ranked'
-    }).length
-}
-
-/** Compteur du tournoi Ranked le plus récent, sans quota codé en dur par ligue. */
+/** Progression du tournoi Ranked courant via les compteurs saisonniers ClashKing. */
 export default async function handler(req: VercelRequest, res: VercelResponse) {
     res.setHeader('Cache-Control', 'no-store')
     if (!isSameSiteRequest(req)) return res.status(403).json({ error: 'Origine non autorisée.' })
@@ -109,90 +91,81 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const tag = String(req.query.tag ?? '').trim().replace(/^#/, '').replace(/\s+/g, '').toUpperCase()
     if (!tag) return res.status(400).json({ error: 'TAG joueur manquant.' })
     if (!TAG_PATTERN.test(tag)) return res.status(400).json({ error: 'TAG joueur invalide.' })
-    const after = String(req.query.after ?? '').trim()
-    if (!after || Number.isNaN(Date.parse(after))) return res.status(400).json({ error: 'Début du tournoi Ranked invalide.' })
-    if (!await allowApiRequest(req, 'ranked-progress', 60)) return res.status(429).json({ error: 'Trop de requêtes. Réessaie dans une minute.' })
+    if (!await allowApiRequest(req, 'ranked-progress', 60)) {
+        return res.status(429).json({ error: 'Trop de requêtes. Réessaie dans une minute.' })
+    }
 
     const player = `https://api.clashk.ing/v2/player/${encodeURIComponent(`#${tag}`)}`
     try {
-        // On interroge les deux historiques : suivant le joueur/la version de l'API,
-        // le endpoint dédié peut être vide alors que l'historique mixte contient le tournoi.
+        // Ne pas utiliser /battlelog/history ici : il mélange Ranked, farming et parfois
+        // d'autres modes, et son filtre temporel ne représente pas forcément la saison Ranked.
         const [dedicatedResult, mixedResult] = await Promise.allSettled([
             getJson(`${player}/ranked/history`),
             getJson(`${player}/league/history`),
         ])
-        const dedicated = dedicatedResult.status === 'fulfilled' ? rankedSeasons(dedicatedResult.value) : []
-        const mixed = mixedResult.status === 'fulfilled' ? rankedSeasons(mixedResult.value, true) : []
 
-        // Le endpoint dédié est prioritaire. L'historique mixte ne complète que les saisons absentes.
-        const bySeason = new Map<string, RankedSeason>()
-        for (const season of [...mixed, ...dedicated]) {
+        const dedicated = dedicatedResult.status === 'fulfilled'
+            ? readHistory(dedicatedResult.value, true)
+            : []
+        const mixed = mixedResult.status === 'fulfilled'
+            ? readHistory(mixedResult.value, false)
+            : []
+
+        // La source dédiée est prioritaire. La source mixte ne sert que de secours.
+        const seasonsById = new Map<string, RankedSeason>()
+        for (const season of mixed) {
             const id = seasonIdOf(season)
-            const previous = bySeason.get(id)
-            bySeason.set(id, previous ? { ...season, ...previous } : season)
+            if (id) seasonsById.set(id, season)
         }
-        const seasons = Array.from(bySeason.values()).sort((a, b) =>
-            seasonIdOf(b).localeCompare(seasonIdOf(a), undefined, { numeric: true }),
-        )
-
-        // Source de secours exacte pour le tournoi actif : historique global filtré
-        // depuis le début du cycle local transmis par le client. On ne compte que Ranked.
-        try {
-            const historyUrl = new URL(`${player}/battlelog/history`)
-            historyUrl.searchParams.set('time[after]', new Date(after).toISOString())
-            const historyBody = await getJson(historyUrl.toString())
-            const historyItems = asItems(historyBody)
-            const rankedCount = rankedBattleCount(historyBody)
-            const latestQuota = seasons.length ? finitePositive(seasons[0].maxBattles) : null
-            res.setHeader('Cache-Control', 'public, s-maxage=20, stale-while-revalidate=40')
-            return res.status(200).json({
-                available: true,
-                count: rankedCount,
-                quota: latestQuota,
-                source: 'current-cycle-battle-history',
-                observedBattles: historyItems.length,
-            })
-        } catch {
-            // Le endpoint saisonnier reste le dernier recours si l'historique global échoue.
+        for (const season of dedicated) {
+            const id = seasonIdOf(season)
+            if (id) seasonsById.set(id, { ...seasonsById.get(id), ...season })
         }
+        const collectedSeasons: RankedSeason[] = []
+        seasonsById.forEach(season => collectedSeasons.push(season))
+        const seasons = sortSeasons(collectedSeasons)
 
-        for (const season of seasons.slice(0, 5)) {
+        // On vérifie le battlelog détaillé de la saison la plus récente :
+        // registeredAttacks est le compteur officiel ClashKing, maxBattles son quota.
+        for (const season of seasons.slice(0, 3)) {
             const seasonId = seasonIdOf(season)
-            let battlelog: RankedBattlelog | null = null
+            if (!seasonId) continue
+
+            let detail: Item = {}
             try {
-                const raw = await getJson(`${player}/ranked/${encodeURIComponent(seasonId)}/battlelog`)
-                // Tolère aussi une enveloppe { data: {...} } si le fournisseur la renvoie.
-                const object = asObject(raw)
-                battlelog = asObject(object.data && typeof object.data === 'object' ? object.data : raw) as RankedBattlelog
+                const raw = asObject(await getJson(
+                    `${player}/ranked/${encodeURIComponent(seasonId)}/battlelog`,
+                ))
+                detail = asObject(raw.data ?? raw)
             } catch {
-                // L'historique contient souvent déjà le total des attaques effectuées.
+                // Les compteurs de l'historique restent utilisables si le détail n'est pas conservé.
             }
 
-            const registered = finiteCount(battlelog?.registeredAttacks)
-            const attacksLength = Array.isArray(battlelog?.attacks) ? battlelog.attacks.length : null
-            const historyCount = countFromSeason(season)
-            const count = registered ?? attacksLength ?? historyCount
-            const quota = finitePositive(battlelog?.maxBattles) ?? finitePositive(season.maxBattles)
+            const registered = count(detail.registeredAttacks)
+            const quota = count(detail.maxBattles) ?? count(season.maxBattles)
+            const historyCount = countFromHistory(season)
+            const attackArray = Array.isArray(detail.attacks) ? detail.attacks : null
+            const attackCount = registered ?? (attackArray ? attackArray.length : historyCount)
 
-            if (count !== null) {
+            if (attackCount !== null) {
                 res.setHeader('Cache-Control', 'public, s-maxage=30, stale-while-revalidate=60')
                 return res.status(200).json({
                     available: true,
                     seasonId,
-                    count,
+                    count: attackCount,
                     quota,
-                    source: registered !== null ? 'registeredAttacks' : attacksLength !== null ? 'battlelog' : 'season-history',
+                    source: registered !== null ? 'registeredAttacks'
+                        : attackArray !== null ? 'attacks.length' : 'ranked-history',
                 })
             }
         }
 
-        // Aucun total fiable : on le signale explicitement plutôt que d'inventer un quota.
         res.setHeader('Cache-Control', 'public, s-maxage=15, stale-while-revalidate=30')
         return res.status(200).json({
             available: false,
             count: null,
             quota: null,
-            reason: seasons.length ? 'no-attack-counter' : 'no-ranked-season',
+            reason: seasons.length ? 'missing-attack-count' : 'no-ranked-season',
             sources: {
                 rankedHistory: dedicatedResult.status === 'fulfilled',
                 leagueHistory: mixedResult.status === 'fulfilled',

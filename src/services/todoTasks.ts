@@ -154,14 +154,9 @@ async function detectRanked(account: Account, now: number): Promise<DetectedTask
     const endsAt = nextRankedCycleEnd(now)
     let rankedCount: number | undefined
     let rankedQuota: number | null = null
-    // Début du cycle courant en heure locale, cohérent avec la fin du tournoi (dimanche).
-    const cycleStart = new Date(now)
-    const daysSinceMonday = (cycleStart.getDay() + 6) % 7
-    cycleStart.setDate(cycleStart.getDate() - daysSinceMonday)
-    cycleStart.setHours(0, 0, 0, 0)
     try {
         const body = asObject(await getJson(
-            `/api/player-ranked-progress?tag=${encodeURIComponent(normalizePlayerTag(account.profile.tag))}&after=${encodeURIComponent(cycleStart.toISOString())}`,
+            `/api/player-ranked-progress?tag=${encodeURIComponent(normalizePlayerTag(account.profile.tag))}`,
             45_000,
         ))
         if (body.available === true && typeof body.count === 'number' && Number.isFinite(body.count)) {
@@ -174,7 +169,7 @@ async function detectRanked(account: Account, now: number): Promise<DetectedTask
         rankedCount = undefined
     }
     return {
-        key: `ranked:v5:${endsAt}`, kind: 'ranked', title: 'Ranked', detail: league,
+        key: `ranked:v7:${endsAt}`, kind: 'ranked', title: 'Ranked', detail: league,
         endsAt, done: rankedCount !== undefined && rankedQuota !== null && rankedCount >= rankedQuota,
         rankedCount, rankedQuota,
     }
@@ -212,7 +207,7 @@ function mergeAuto(previous: TodoItem | undefined, task: DetectedTask): TodoItem
             const made = task.rankedCount
             if (task.rankedQuota !== null && task.rankedQuota !== undefined) {
                 done = made >= task.rankedQuota
-                detail += ` · ${Math.min(made, task.rankedQuota)}/${task.rankedQuota} attaques`
+                detail += ` · ${made}/${task.rankedQuota} attaques`
             } else {
                 done = false
                 detail += ` · ${made} attaque${made > 1 ? 's' : ''}`
