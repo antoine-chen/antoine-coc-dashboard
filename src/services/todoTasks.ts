@@ -11,7 +11,6 @@ export type DetectedTask = {
     detail: string
     endsAt: number | null
     done: boolean
-    /** Ranked uniquement : attaques ranked trouvées dans le journal de combat, et quota de la ligue (null = inconnu). */
     rankedCount?: number
     rankedQuota?: number | null
 }
@@ -19,7 +18,6 @@ export type DetectionResult = { tasks: DetectedTask[]; failed: Set<TodoKind>; er
 
 const HOUR = 3_600_000
 
-/** Une tâche passe en « urgent » quand il reste moins que ce délai. */
 export const URGENT_THRESHOLD_MS: Record<TodoKind, number> = {
     gdc: 12 * HOUR,
     ldc: 12 * HOUR,
@@ -28,13 +26,7 @@ export const URGENT_THRESHOLD_MS: Record<TodoKind, number> = {
     custom: 12 * HOUR,
 }
 
-/**
- * Fin du cycle ranked, en UTC (weekday : 0 = dimanche, 1 = lundi…).
- * Supercell ne fournit pas cet horaire via l'API : à ajuster ici si le minuteur du jeu diffère.
- */
 export const RANKED_CYCLE = { weekday: 1, hourUtc: 5 }
-
-/* ───────── Réseau (cache court partagé) ───────── */
 
 const cache = new Map<string, { expires: number; promise: Promise<unknown> }>()
 
@@ -86,8 +78,6 @@ function findMember(war: Item, playerTag: string): Item | null {
 
 const attackCount = (member: Item) => asItems(member.attacks).length
 
-/* ───────── Détection ───────── */
-
 async function detectGdc(account: Account, now: number): Promise<DetectedTask | null> {
     const clanTag = (account.regularClanTag ?? account.profile.clanTag ?? '').trim()
     if (!clanTag) return null
@@ -108,7 +98,6 @@ async function detectLdc(account: Account, now: number): Promise<DetectedTask | 
     const roundTags = asItems(group.rounds)
         .map(round => [...new Set((Array.isArray(round.warTags) ? round.warTags : []).filter((value): value is string => typeof value === 'string' && value !== '#0'))])
         .filter(tags => tags.length > 0)
-    // On part de la manche la plus récente et on remonte jusqu'à trouver la guerre en cours du joueur.
     for (let index = roundTags.length - 1; index >= 0; index--) {
         const results = await Promise.allSettled(roundTags[index].map(warTag => getJson(
             `/api/clan-activity?tag=${encodeURIComponent(warTag)}&type=leaguewar`,
@@ -145,15 +134,15 @@ async function detectRaid(account: Account, now: number): Promise<DetectedTask |
     return { key: `raid:${end}`, kind: 'raid', title: 'Raids de clan', detail: total > 0 ? `${attacks}/${total} attaques` : 'Raid en cours', endsAt: end, done: total > 0 && attacks >= total }
 }
 
-/** Quota d'attaques ranked par cycle (valeurs connues ; null = ligue non répertoriée, aucune détection automatique de fin). */
 function rankedRules(league: string): { quota: number | null; daily: boolean } {
     const key = fold(league)
-    if (/legend(i{3}|3)/.test(key)) return { quota: 24, daily: false }
-    if (/legend(i{2}|2)/.test(key)) return { quota: 30, daily: false }
-    if (/legend/.test(key)) return { quota: 8, daily: true }
     if (/skeleton/.test(key)) return { quota: 6, daily: false }
     if (/barbarian/.test(key)) return { quota: 8, daily: false }
-    return { quota: null, daily: false }
+    if (!/legend/.test(key)) return { quota: null, daily: false }
+    if (/(iii|3)$/.test(key)) return { quota: 24, daily: false }
+    if (/(ii|2)$/.test(key)) return { quota: 30, daily: false }
+    if (/(i|1)$/.test(key)) return { quota: 8, daily: false }
+    return { quota: 8, daily: true }
 }
 
 function nextCycleEnd(now: number, daily: boolean): number {
@@ -171,25 +160,28 @@ async function detectRanked(account: Account, now: number): Promise<DetectedTask
     if (!league || (account.profile.townHallLevel ?? 0) < 7) return null
     const rules = rankedRules(league)
     const endsAt = nextCycleEnd(now, rules.daily)
+    const startsAt = endsAt - (rules.daily ? 24 : 7 * 24) * HOUR
     let rankedCount: number | undefined
     try {
-        const log = await getJson(`/api/player?tag=${encodeURIComponent(`#${normalizePlayerTag(account.profile.tag)}`)}&type=battlelog`, 60_000)
-        const entries = Array.isArray(log) ? log as Item[] : asItems(asObject(log).items)
-        rankedCount = entries.filter(entry => /ranked/i.test(String(entry.battleType ?? '')) && entry.attack === true).length
+        const body = await getJson(`/api/player-battle-history?tag=${encodeURIComponent(normalizePlayerTag(account.profile.tag))}&after=${encodeURIComponent(new Date(startsAt).toISOString())}`, 60_000)
+        const entries = Array.isArray(body) ? body as Item[] : asItems(asObject(body).items)
+        rankedCount = entries.filter(entry => {
+            if (!/ranked|legend/i.test(String(entry.battleMode ?? ''))) return false
+            const time = timestamp(entry.battleTime)
+            return time === null || time >= startsAt
+        }).length
     } catch {
         rankedCount = undefined
     }
     return {
-        key: `ranked:${endsAt}`, kind: 'ranked', title: 'Ranked', detail: `${league} · ${rules.daily ? 'cycle quotidien' : 'cycle hebdomadaire'}`,
+        key: `ranked:v3:${endsAt}`, kind: 'ranked', title: 'Ranked', detail: league,
         endsAt, done: false, rankedCount, rankedQuota: rules.quota,
     }
 }
 
-/** Regarde ce qui existe réellement sur le compte (GDC, LDC, raids, ranked) et renvoie les tâches correspondantes. */
 export async function detectAccountTasks(account: Account, now = Date.now()): Promise<DetectionResult> {
     const jobs: { kind: TodoKind; label: string; silent?: boolean; run: () => Promise<DetectedTask | null> }[] = [
         { kind: 'gdc', label: 'GDC', run: () => detectGdc(account, now) },
-        // Hors saison, le groupe de ligue renvoie une erreur : ce n'est pas une vraie panne.
         { kind: 'ldc', label: 'LDC', silent: true, run: () => detectLdc(account, now) },
         { kind: 'raid', label: 'Raids', run: () => detectRaid(account, now) },
         { kind: 'ranked', label: 'Ranked', run: () => detectRanked(account, now) },
@@ -207,18 +199,14 @@ export async function detectAccountTasks(account: Account, now = Date.now()): Pr
     return { tasks, failed, errors }
 }
 
-/* ───────── Fusion avec la liste enregistrée ───────── */
-
 function mergeAuto(previous: TodoItem | undefined, task: DetectedTask): TodoItem {
     let done = task.done
     let detail = task.detail
-    let baseline = previous?.baseline
     let known = true
     if (task.kind === 'ranked') {
         if (task.rankedCount === undefined) known = false
         else {
-            baseline = baseline ?? task.rankedCount
-            const made = Math.max(0, task.rankedCount - baseline)
+            const made = task.rankedCount
             if (task.rankedQuota != null) {
                 done = made >= task.rankedQuota
                 detail += ` · ${Math.min(made, task.rankedQuota)}/${task.rankedQuota} attaques`
@@ -237,24 +225,30 @@ function mergeAuto(previous: TodoItem | undefined, task: DetectedTask): TodoItem
     return {
         id: previous?.id ?? crypto.randomUUID(),
         kind: task.kind, title: task.title, detail, status, locked, auto: true, key: task.key,
-        endsAt: task.endsAt, baseline, createdAt: previous?.createdAt ?? Date.now(),
+        endsAt: task.endsAt, createdAt: previous?.createdAt ?? Date.now(),
     }
 }
 
-/**
- * Met à jour la liste : crée les tâches détectées, met à jour les existantes (fin, progression, terminé),
- * retire les tâches automatiques dont l'échéance est passée. Les tâches manuelles ne sont jamais touchées.
- */
+export function endOfToday(now: number): number {
+    const date = new Date(now)
+    date.setHours(24, 0, 0, 0)
+    return date.getTime()
+}
+
 export function reconcileTodos(current: TodoItem[], detected: DetectedTask[], failed: Set<TodoKind>, now: number): TodoItem[] {
     const byKey = new Map(detected.map(task => [task.key, task]))
     const used = new Set<string>()
     const next: TodoItem[] = []
     for (const item of current) {
-        if (!item.auto || !item.key) { next.push(item); continue }
+        if (!item.auto || !item.key) {
+            if (item.repeat === 'daily' && item.endsAt && item.endsAt <= now) {
+                next.push({ ...item, status: 'todo', locked: false, endsAt: endOfToday(now) })
+            } else next.push(item)
+            continue
+        }
         if (item.endsAt && item.endsAt <= now) continue
         const task = byKey.get(item.key)
         if (task) { used.add(item.key); next.push(mergeAuto(item, task)); continue }
-        // Source momentanément injoignable : on garde la tâche telle quelle.
         if (failed.has(item.kind)) next.push(item)
     }
     for (const task of detected) {
@@ -263,21 +257,23 @@ export function reconcileTodos(current: TodoItem[], detected: DetectedTask[], fa
     return next
 }
 
-/* ───────── Statut affiché et manipulation ───────── */
-
-/** Statut réellement affiché : « urgent » automatique quand il reste peu de temps (sauf choix manuel de l'utilisateur). */
 export function effectiveStatus(item: TodoItem, now: number): TodoStatus {
     if (item.status === 'done' || item.status === 'urgent') return item.status
-    if (item.locked) return item.status
+    if (item.locked || item.repeat === 'daily') return item.status
     if (item.endsAt && item.endsAt - now <= URGENT_THRESHOLD_MS[item.kind]) return 'urgent'
     return 'todo'
 }
 
-export function createCustomTodo(title: string, endsAt: number | null): TodoItem {
-    return { id: crypto.randomUUID(), kind: 'custom', title, status: 'todo', auto: false, endsAt, createdAt: Date.now() }
+export function createCustomTodo(title: string, endsAt: number | null, repeat?: 'daily'): TodoItem {
+    const now = Date.now()
+    return {
+        id: crypto.randomUUID(), kind: 'custom', title, status: 'todo', auto: false,
+        endsAt: repeat === 'daily' ? endOfToday(now) : endsAt,
+        detail: repeat === 'daily' ? 'Tous les jours' : undefined,
+        repeat, createdAt: now,
+    }
 }
 
-/** Échange la place de deux tâches. */
 export function swapTodos(list: TodoItem[], idA: string, idB: string): TodoItem[] {
     const first = list.findIndex(item => item.id === idA)
     const second = list.findIndex(item => item.id === idB)

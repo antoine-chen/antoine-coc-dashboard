@@ -81,6 +81,8 @@ export interface TodoItem {
   /** Identifiant stable de la tâche détectée (ex. « gdc:1765700000000 »). */
   key?: string
   endsAt?: number | null
+  /** Tâche manuelle remise à « à faire » chaque jour. */
+  repeat?: 'daily'
   /** Ranked : nombre d'attaques déjà présentes dans le journal au moment où la tâche a été créée. */
   baseline?: number
   createdAt: number

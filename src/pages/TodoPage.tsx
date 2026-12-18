@@ -10,7 +10,6 @@ type Props = {
     onUpdateTodos: (accountId: string, updater: (todos: TodoItem[]) => TodoItem[]) => void
 }
 
-/** Une couleur par compte pour les distinguer d'un coup d'œil. */
 const ACCENTS = ['#c69b42', '#4c9d69', '#4f86c6', '#b4577a', '#8a6bc4', '#d0743c']
 const STATUS_LABEL: Record<TodoStatus, string> = { urgent: 'Urgent', todo: 'À faire', done: 'Terminé' }
 
@@ -48,6 +47,7 @@ export function TodoPage({ accounts, onUpdateTodos }: Props) {
     const [refreshKey, setRefreshKey] = useState(0)
     const [newTitle, setNewTitle] = useState('')
     const [newDeadline, setNewDeadline] = useState('')
+    const [newRepeat, setNewRepeat] = useState<'once' | 'daily'>('once')
     const [dragId, setDragId] = useState<string | null>(null)
     const [overId, setOverId] = useState<string | null>(null)
     const accountsRef = useRef(accounts)
@@ -56,7 +56,6 @@ export function TodoPage({ accounts, onUpdateTodos }: Props) {
     const index = Math.max(0, accounts.findIndex(item => item.id === selectedId))
     const account = accounts[index] as Account | undefined
 
-    // Horloge (statuts « urgent » et comptes à rebours) + actualisation automatique de la détection.
     useEffect(() => {
         const clock = window.setInterval(() => { if (document.visibilityState === 'visible') setNow(Date.now()) }, 30_000)
         const refresh = window.setInterval(() => setRefreshKey(value => value + 1), 5 * 60_000)
@@ -67,7 +66,6 @@ export function TodoPage({ accounts, onUpdateTodos }: Props) {
         ? [account.id, account.profile.tag, account.regularClanTag, account.leagueClanTag, account.profile.clanTag, account.profile.rankedLeague, account.profile.townHallLevel].join('|')
         : ''
 
-    // Détection : crée / met à jour les tâches du compte affiché.
     useEffect(() => {
         if (!account) return
         const id = account.id
@@ -123,9 +121,10 @@ export function TodoPage({ accounts, onUpdateTodos }: Props) {
         const title = newTitle.trim()
         if (!title) return
         const deadline = newDeadline ? new Date(newDeadline).getTime() : null
-        update(list => [...list, createCustomTodo(title, deadline !== null && Number.isFinite(deadline) ? deadline : null)])
+        update(list => [...list, createCustomTodo(title, deadline !== null && Number.isFinite(deadline) ? deadline : null, newRepeat === 'daily' ? 'daily' : undefined)])
         setNewTitle('')
         setNewDeadline('')
+        setNewRepeat('once')
     }
     const refresh = () => { clearTaskCache(); setRefreshKey(value => value + 1) }
 
@@ -177,7 +176,8 @@ export function TodoPage({ accounts, onUpdateTodos }: Props) {
                     const timeLabel = status === 'done' ? 'Terminé'
                         : remaining === null ? ''
                             : remaining <= 0 ? 'Échéance dépassée'
-                                : `Fin dans ${formatRemaining(todo.endsAt as number)}`
+                                : todo.repeat === 'daily' ? `Se réinitialise dans ${formatRemaining(todo.endsAt as number)}`
+                                    : `Fin dans ${formatRemaining(todo.endsAt as number)}`
                     return <li key={todo.id}
                                className={`td-item s-${status} ${dragId === todo.id ? 'dragging' : ''} ${overId === todo.id && dragId !== todo.id ? 'over' : ''}`}
                                draggable
@@ -211,10 +211,14 @@ export function TodoPage({ accounts, onUpdateTodos }: Props) {
             <h3><ListChecks size={14} /> Ajouter une tâche</h3>
             <div className="td-add-row">
                 <input value={newTitle} onChange={event => setNewTitle(event.target.value)} placeholder="Ex. : améliorer le mur, faire les défis…" maxLength={80} aria-label="Titre de la tâche" />
-                <input type="datetime-local" value={newDeadline} onChange={event => setNewDeadline(event.target.value)} aria-label="Échéance (facultative)" />
+                <select className="st-select" value={newRepeat} onChange={event => setNewRepeat(event.target.value as 'once' | 'daily')} aria-label="Répétition">
+                    <option value="once">Une seule fois</option>
+                    <option value="daily">Tous les jours</option>
+                </select>
+                {newRepeat === 'once' && <input type="datetime-local" value={newDeadline} onChange={event => setNewDeadline(event.target.value)} aria-label="À faire avant (facultatif)" />}
                 <button className="btn-primary btn-small" disabled={!newTitle.trim()}><Plus size={14} /> Ajouter</button>
             </div>
-            <small className="td-hint">Glisse une tâche sur une autre (ou utilise les flèches) pour échanger leur place. Une tâche passe en urgent 12 h avant la fin (24 h pour le ranked).</small>
+            <small className="td-hint">Glisse une tâche sur une autre (ou utilise les flèches) pour échanger leur place. Une tâche passe en urgent 12 h avant la fin (24 h pour le ranked). Une tâche quotidienne repasse « à faire » chaque jour à minuit.</small>
         </form>
     </section>
 }
