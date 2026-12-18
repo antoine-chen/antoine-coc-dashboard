@@ -30,10 +30,18 @@ const asObject = (value: unknown): Item =>
 function asItems(value: unknown): Item[] {
     if (Array.isArray(value)) return value.filter(item => item && typeof item === 'object' && !Array.isArray(item)) as Item[]
     const object = asObject(value)
-    for (const key of ['items', 'history', 'seasons', 'data', 'results']) {
+    for (const key of ['items', 'history', 'seasons', 'results']) {
         const candidate = object[key]
         if (Array.isArray(candidate)) {
             return candidate.filter(item => item && typeof item === 'object' && !Array.isArray(item)) as Item[]
+        }
+    }
+    // Certaines réponses API sont enveloppées dans data/result.
+    for (const key of ['data', 'result']) {
+        const nested = object[key]
+        if (nested && nested !== value) {
+            const items = asItems(nested)
+            if (items.length) return items
         }
     }
     return []
@@ -81,6 +89,18 @@ async function getJson(url: string): Promise<unknown> {
     const body = await response.json().catch(() => ({})) as unknown
     if (!response.ok) throw new Error(`ClashKing HTTP ${response.status}`)
     return body
+}
+
+function nestedObject(value: unknown): Item {
+    const object = asObject(value)
+    return asObject(object.data ?? object.result ?? object)
+}
+
+function countFromActivitySummary(body: unknown): number | null {
+    // ClashKing documents rankedAttacks as the number of Ranked attacks observed
+    // during its rolling 30-day activity window (not farming or Legend attacks).
+    const summary = nestedObject(body)
+    return count(summary.rankedAttacks)
 }
 
 /** Progression du tournoi Ranked courant via les compteurs saisonniers ClashKing. */
@@ -136,7 +156,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 const raw = asObject(await getJson(
                     `${player}/ranked/${encodeURIComponent(seasonId)}/battlelog`,
                 ))
-                detail = asObject(raw.data ?? raw)
+                detail = nestedObject(raw)
             } catch {
                 // Les compteurs de l'historique restent utilisables si le détail n'est pas conservé.
             }
@@ -160,6 +180,29 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             }
         }
 
+        // /ranked/history ne renvoie pas toujours le tournoi actuellement ouvert
+        // (il peut ne contenir que les tournois déjà archivés). En secours, ClashKing
+        // expose rankedAttacks dans activity-summary : compteur Ranked observé sur
+        // les 30 derniers jours. On l'identifie explicitement pour ne pas le présenter
+        // comme un compteur saisonnier exact.
+        try {
+            const activity = await getJson(`${player}/activity-summary`)
+            const recentRankedCount = countFromActivitySummary(activity)
+            if (recentRankedCount !== null) {
+                res.setHeader('Cache-Control', 'public, s-maxage=30, stale-while-revalidate=60')
+                return res.status(200).json({
+                    available: true,
+                    seasonId: null,
+                    count: recentRankedCount,
+                    quota: null,
+                    source: 'activity-summary',
+                    period: 'rolling-30-days',
+                })
+            }
+        } catch {
+            // Les sources détaillées et le résumé sont indisponibles/incomplets.
+        }
+
         res.setHeader('Cache-Control', 'public, s-maxage=15, stale-while-revalidate=30')
         return res.status(200).json({
             available: false,
@@ -169,6 +212,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             sources: {
                 rankedHistory: dedicatedResult.status === 'fulfilled',
                 leagueHistory: mixedResult.status === 'fulfilled',
+                activitySummary: false,
             },
         })
     } catch {
