@@ -1,7 +1,7 @@
 import { allowApiRequest, isSameSiteRequest } from '../src/server/push-store.js'
 
 interface VercelRequest {
-    query: { tag?: string }
+    query: { tag?: string; after?: string }
     headers?: Record<string, string | string[] | undefined>
 }
 interface VercelResponse {
@@ -92,6 +92,15 @@ function countFromSeason(season: RankedSeason): number | null {
     return parts.length ? parts.reduce((total, value) => total + value, 0) : null
 }
 
+
+function rankedBattleCount(body: unknown): number {
+    const items = asItems(body)
+    return items.filter(item => {
+        const mode = String(item.battleMode ?? item.mode ?? '').toLowerCase()
+        return mode === 'ranked'
+    }).length
+}
+
 /** Compteur du tournoi Ranked le plus récent, sans quota codé en dur par ligue. */
 export default async function handler(req: VercelRequest, res: VercelResponse) {
     res.setHeader('Cache-Control', 'no-store')
@@ -100,6 +109,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const tag = String(req.query.tag ?? '').trim().replace(/^#/, '').replace(/\s+/g, '').toUpperCase()
     if (!tag) return res.status(400).json({ error: 'TAG joueur manquant.' })
     if (!TAG_PATTERN.test(tag)) return res.status(400).json({ error: 'TAG joueur invalide.' })
+    const after = String(req.query.after ?? '').trim()
+    if (!after || Number.isNaN(Date.parse(after))) return res.status(400).json({ error: 'Début du tournoi Ranked invalide.' })
     if (!await allowApiRequest(req, 'ranked-progress', 60)) return res.status(429).json({ error: 'Trop de requêtes. Réessaie dans une minute.' })
 
     const player = `https://api.clashk.ing/v2/player/${encodeURIComponent(`#${tag}`)}`
@@ -123,6 +134,27 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const seasons = Array.from(bySeason.values()).sort((a, b) =>
             seasonIdOf(b).localeCompare(seasonIdOf(a), undefined, { numeric: true }),
         )
+
+        // Source de secours exacte pour le tournoi actif : historique global filtré
+        // depuis le début du cycle local transmis par le client. On ne compte que Ranked.
+        try {
+            const historyUrl = new URL(`${player}/battlelog/history`)
+            historyUrl.searchParams.set('time[after]', new Date(after).toISOString())
+            const historyBody = await getJson(historyUrl.toString())
+            const historyItems = asItems(historyBody)
+            const rankedCount = rankedBattleCount(historyBody)
+            const latestQuota = seasons.length ? finitePositive(seasons[0].maxBattles) : null
+            res.setHeader('Cache-Control', 'public, s-maxage=20, stale-while-revalidate=40')
+            return res.status(200).json({
+                available: true,
+                count: rankedCount,
+                quota: latestQuota,
+                source: 'current-cycle-battle-history',
+                observedBattles: historyItems.length,
+            })
+        } catch {
+            // Le endpoint saisonnier reste le dernier recours si l'historique global échoue.
+        }
 
         for (const season of seasons.slice(0, 5)) {
             const seasonId = seasonIdOf(season)

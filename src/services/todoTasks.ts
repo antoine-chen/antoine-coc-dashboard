@@ -154,9 +154,14 @@ async function detectRanked(account: Account, now: number): Promise<DetectedTask
     const endsAt = nextRankedCycleEnd(now)
     let rankedCount: number | undefined
     let rankedQuota: number | null = null
+    // Début du cycle courant en heure locale, cohérent avec la fin du tournoi (dimanche).
+    const cycleStart = new Date(now)
+    const daysSinceMonday = (cycleStart.getDay() + 6) % 7
+    cycleStart.setDate(cycleStart.getDate() - daysSinceMonday)
+    cycleStart.setHours(0, 0, 0, 0)
     try {
         const body = asObject(await getJson(
-            `/api/player-ranked-progress?tag=${encodeURIComponent(normalizePlayerTag(account.profile.tag))}`,
+            `/api/player-ranked-progress?tag=${encodeURIComponent(normalizePlayerTag(account.profile.tag))}&after=${encodeURIComponent(cycleStart.toISOString())}`,
             45_000,
         ))
         if (body.available === true && typeof body.count === 'number' && Number.isFinite(body.count)) {
