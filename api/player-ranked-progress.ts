@@ -29,7 +29,6 @@ function asItems(value: unknown): Item[] {
     return []
 }
 
-/** Horodatage Supercell compact (20261214T101500.000Z), ISO, ou timestamp Unix (s / ms). */
 function toTime(value: unknown): number | null {
     if (typeof value === 'number' && Number.isFinite(value)) return value < 1e11 ? value * 1000 : value
     if (typeof value !== 'string') return null
@@ -38,7 +37,6 @@ function toTime(value: unknown): number | null {
     return Number.isNaN(parsed) ? null : parsed
 }
 
-// battleTime numérique = DURÉE du combat en secondes (ex. 170) : seule la date réelle (battleTimestamp) compte.
 const itemTime = (item: Item) => toTime(
     item.battleTimestamp ?? item.battle_timestamp
     ?? (typeof item.battleTime === 'string' ? item.battleTime : undefined)
@@ -47,12 +45,21 @@ const itemTime = (item: Item) => toTime(
 const isRankedBattle = (item: Item) => /ranked|legend/i.test(String(item.battleType ?? item.battle_type ?? item.type ?? item.mode ?? ''))
 const isAttack = (item: Item) => item.attack !== false && item.isAttack !== false && item.is_attack !== false
 
-/** Réduit un JSON volumineux pour le mode debug (2 premiers éléments de chaque tableau). */
+function battleKey(item: Item): string {
+    const opponent = asObject(item.opponent)
+    const tag = String(item.opponentPlayerTag ?? item.opponent_player_tag ?? item.opponentTag ?? item.opponent_tag ?? opponent.tag ?? '')
+        .replace(/[^A-Z0-9]/gi, '').toUpperCase()
+    const stars = numberOf(item.stars) ?? -1
+    const destruction = numberOf(item.destructionPercentage ?? item.destruction_percentage) ?? -1
+    if (tag) return `${tag}|${stars}|${destruction}`
+    const time = itemTime(item)
+    return `t|${time ?? Math.random()}|${stars}|${destruction}`
+}
+
 const preview = (body: unknown): unknown => JSON.parse(JSON.stringify(body, (_key, value) => Array.isArray(value) ? value.slice(0, 2) : value) ?? 'null')
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
     res.setHeader('Cache-Control', 'no-store')
-    // Debug : uniquement hors production, et autorise l'ouverture directe dans le navigateur (Sec-Fetch-Site: none).
     const debug = first(req.query.debug) === '1' && process.env.NODE_ENV !== 'production'
     if (!debug && !isSameSiteRequest(req)) return res.status(403).json({ error: 'Origine non autorisée.' })
 
@@ -79,7 +86,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         if (!response.ok) throw new Error(`HTTP ${response.status}`)
         return body
     }
-    /** Appel qui ne lève jamais : l'échec est noté dans `trace` pour comprendre quelle source a répondu quoi. */
     async function attempt(label: string, url: string, headers?: Record<string, string>): Promise<unknown | null> {
         try {
             const body = await getJson(url, headers)
@@ -98,9 +104,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     let seasonId: string | null = null
     let source: string | null = null
     let estimated = false
+    let battleKeys: string[] = []
 
-    // ── Source 1 : routes ranked ClashKing. L'identifiant de saison vient de ranked/history,
-    //    sinon de league/history (la route déjà utilisée par la page Stats).
     const seasonIds: string[] = []
     const addSeasons = (items: Item[], onlyRecent = false) => {
         for (const item of items.slice(0, 3)) {
@@ -120,14 +125,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     for (const id of seasonIds) {
         const battlelog = asObject(await attempt(`ranked/${id}/battlelog`, `${player}/ranked/${encodeURIComponent(id)}/battlelog`))
         if (!Object.keys(battlelog).length) continue
-        // Une saison déjà terminée ne doit pas compter comme le tournoi en cours.
         const end = toTime(battlelog.endTime ?? battlelog.end_time ?? battlelog.seasonEnd)
         if (end !== null && end < Date.now()) { trace.push(`ranked/${id}/battlelog: saison terminée, ignorée`); continue }
         const registered = numberOf(battlelog.registeredAttacks) ?? numberOf(battlelog.registered_attacks) ?? numberOf(battlelog.attacks)
         const listed = asItems(battlelog).filter(isAttack).length
         const found = registered ?? (listed > 0 ? listed : null)
         if (found === null) continue
-        // Un compteur à 0 est suspect (mauvaise saison, tournoi non démarré) : on passe aux autres sources.
         if (found === 0) { trace.push(`ranked/${id}/battlelog: compteur à 0, non fiable`); continue }
         count = found
         quota = numberOf(battlelog.maxBattles) ?? numberOf(battlelog.max_battles)
@@ -138,37 +141,36 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         break
     }
 
-    // ── Source 2 : historique de combats ClashKing depuis le début du cycle.
     if (count === null) {
-        const params = after ? `?time[after]=${encodeURIComponent(after)}` : ''
-        const items = asItems(await attempt('battlelog/history', `${player}/battlelog/history${params}`))
-        const ranked = items.filter(item => isRankedBattle(item) && isAttack(item) && (afterMs === null || (itemTime(item) ?? afterMs) >= afterMs))
-        if (ranked.length) { count = ranked.length; source = 'battlelog-history'; estimated = true }
-        else if (items.length) trace.push(`battlelog/history: ${items.length} combats mais aucun ranked reconnu`)
-    }
-
-    // ── Source 3 : journal de combats officiel Supercell (exige un horodatage pour ne pas compter les semaines passées).
-    if (count === null && token) {
-        const body = await attempt('official battlelog', `https://cocproxy.royaleapi.dev/v1/players/%23${encodeURIComponent(tag)}/battlelog`, { Authorization: `Bearer ${token}`, Accept: 'application/json' })
-        const allItems = asItems(body)
-        const items = allItems.filter(item => isRankedBattle(item) && isAttack(item))
-        const dated = items.filter(item => itemTime(item) !== null)
-        // Résumé du journal : permet de voir si la fenêtre remonte jusqu'au début du cycle.
-        const times = dated.map(item => itemTime(item) as number).sort((x, y) => x - y)
-        const byType: Record<string, number> = {}
-        for (const item of allItems) { const k = `${String(item.battleType ?? '?')}${item.attack === false ? '(défense)' : ''}`; byType[k] = (byType[k] ?? 0) + 1 }
-        const summary = {
-            total: allItems.length, byType, rankedAttacks: items.length,
-            oldest: times.length ? new Date(times[0]).toISOString() : null,
-            newest: times.length ? new Date(times[times.length - 1]).toISOString() : null,
-            cycleStart: afterMs !== null ? new Date(afterMs).toISOString() : null,
+        const merged = new Map<string, Item>()
+        const inCycle = (item: Item, requireDate: boolean) => {
+            const time = itemTime(item)
+            if (time === null) return !requireDate
+            return afterMs === null || time >= afterMs
         }
-        trace.push(`official battlelog résumé: ${JSON.stringify(summary)}`)
-        if (debug) samples['official summary'] = summary
-        const recent = afterMs !== null ? dated.filter(item => (itemTime(item) as number) >= afterMs).length : 0
-        if (recent > 0) { count = recent; source = 'official-battlelog'; estimated = true }
-        else if (dated.length) trace.push('official battlelog: aucun combat ranked depuis le début du cycle, ignoré')
-        else if (items.length) trace.push('official battlelog: combats ranked sans horodatage, ignorés pour éviter de compter les semaines passées')
+
+        const params = after ? `?time[after]=${encodeURIComponent(after)}` : ''
+        const history = asItems(await attempt('battlelog/history', `${player}/battlelog/history${params}`))
+        const historyRanked = history.filter(item => isRankedBattle(item) && isAttack(item) && inCycle(item, false))
+        for (const item of historyRanked) merged.set(battleKey(item), item)
+        trace.push(`battlelog/history: ${historyRanked.length} attaque(s) ranked`)
+
+        if (token) {
+            const body = await attempt('official battlelog', `https://cocproxy.royaleapi.dev/v1/players/%23${encodeURIComponent(tag)}/battlelog`, { Authorization: `Bearer ${token}`, Accept: 'application/json' })
+            const official = asItems(body).filter(item => isRankedBattle(item) && isAttack(item) && itemTime(item) !== null && inCycle(item, true))
+            for (const item of official) if (!merged.has(battleKey(item))) merged.set(battleKey(item), item)
+            trace.push(`official battlelog: ${official.length} attaque(s) ranked dans le cycle`)
+        }
+
+        if (merged.size > 0) {
+            count = merged.size
+            source = 'battlelog-merged'
+            estimated = true
+            battleKeys = []
+            merged.forEach((_value, key) => {
+                battleKeys.push(key)
+            })
+        }
     }
 
     console.info('[ranked-progress]', tag, JSON.stringify({ count, quota, source, trace }))
@@ -183,6 +185,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         source,
         reason: count === null ? (seasonIds.length ? 'registered-attacks-missing' : 'no-ranked-season') : null,
         trace,
+        battles: battleKeys,
         ...(debug ? { samples } : {}),
     })
 }

@@ -29,7 +29,6 @@ export const URGENT_THRESHOLD_MS: Record<TodoKind, number> = {
     custom: 12 * HOUR,
 }
 
-
 const cache = new Map<string, { expires: number; promise: Promise<unknown> }>()
 
 export function clearTaskCache() { cache.clear() }
@@ -216,6 +215,14 @@ async function detectRanked(account: Account, now: number): Promise<DetectedTask
         const body = asObject(await getJson(`/api/player-ranked-progress?${params.toString()}`, 30_000))
         if (body.available === true && typeof body.count === 'number' && Number.isFinite(body.count)) {
             rankedCount = Math.max(0, body.count)
+            if (Array.isArray(body.battles)) {
+                const seenKey = `coc-ranked-seen:${normalizePlayerTag(account.profile.tag)}:${startsAt}`
+                let seen: string[] = []
+                try { seen = JSON.parse(localStorage.getItem(seenKey) || '[]') } catch { seen = [] }
+                const union = new Set([...seen, ...body.battles.filter((value): value is string => typeof value === 'string')])
+                try { localStorage.setItem(seenKey, JSON.stringify([...union])) } catch { /* stockage indisponible */ }
+                rankedCount = Math.max(rankedCount, union.size)
+            }
         } else if (typeof body.reason === 'string') {
             reason = RANKED_REASONS[body.reason] ?? body.reason
         } else {

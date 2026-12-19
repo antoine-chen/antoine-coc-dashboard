@@ -202,7 +202,7 @@ export function TodoPage({ accounts, onUpdateTodos }: Props) {
                         <div className="td-body">
                             <strong>{todo.title}</strong>
                             {todo.detail && <small>{todo.detail}</small>}
-                            {todo.progress && <AttackProgress progress={todo.progress} />}
+                            {todo.progress && <AttackProgress progress={status === 'done' && todo.progress.total !== null ? { done: todo.progress.total, total: todo.progress.total } : todo.progress} />}
                             {timeLabel && <span className="td-time">{timeLabel}</span>}
                         </div>
                         <div className="td-status" role="group" aria-label={`Statut de ${todo.title}`}>
