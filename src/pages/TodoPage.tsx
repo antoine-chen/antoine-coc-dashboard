@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties, FormEvent } from 'react'
-import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Clock, Flame, GripVertical, ListChecks, ListTodo, Plus, RefreshCw, Shield, Swords, Trash2, Trophy } from 'lucide-react'
+import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Clock, Flame, GripVertical, ListChecks, ListTodo, Plus, RefreshCw, Shield, Trash2, Trophy } from 'lucide-react'
 import type { Account, TodoItem, TodoStatus } from '../types'
 import { clearTaskCache, createCustomTodo, detectAccountTasks, effectiveStatus, reconcileTodos, swapTodos } from '../services/todoTasks'
 import { formatRemaining } from '../utils/time'
@@ -45,7 +45,7 @@ function AttackProgress({ progress }: { progress: NonNullable<TodoItem['progress
     const complete = total !== null && done >= total
     const percent = total ? Math.min(100, Math.round(done / total * 100)) : 0
     return <span className={`td-progress ${complete ? 'complete' : ''}`} title={total !== null ? `${done} attaque(s) sur ${total}` : `${done} attaque(s)`}>
-        <span className="td-progress-label"><Swords size={12} /><b>{done}{total !== null ? ` / ${total}` : ''}</b> attaque{done > 1 || (total ?? 0) > 1 ? 's' : ''}</span>
+        <span className="td-progress-label"><b>{done}{total !== null ? ` / ${total}` : ''}</b> attaque{done > 1 || (total ?? 0) > 1 ? 's' : ''}</span>
         {total !== null && <span className="td-progress-bar"><i style={{ width: `${percent}%` }} /></span>}
     </span>
 }

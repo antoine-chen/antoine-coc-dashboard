@@ -251,14 +251,20 @@ async function detectRanked(account: Account, now: number): Promise<DetectedTask
 
     // Le quota dépend de la ligue du profil ; la valeur de l'API ne sert que de repli.
     const rankedQuota = rankedQuotaForLeague(league) ?? rankedQuotaForLeague(currentLeague) ?? apiQuota
+    // Les anciennes clés locales peuvent contenir des données issues d'un
+    // ancien comptage. La progression affichée ne dépasse jamais le quota.
+    const displayedRankedCount = rankedCount !== undefined && rankedQuota !== null
+        ? Math.min(rankedCount, rankedQuota)
+        : rankedCount
+
     return {
         key: `ranked:v11:${startsAt}:${endsAt}`,
         kind: 'ranked',
         title: 'Ranked',
         detail: league,
         endsAt,
-        done: rankedCount !== undefined && rankedQuota !== null && rankedCount >= rankedQuota,
-        progress: rankedCount !== undefined ? { done: rankedCount, total: rankedQuota } : undefined,
+        done: displayedRankedCount !== undefined && rankedQuota !== null && displayedRankedCount >= rankedQuota,
+        progress: displayedRankedCount !== undefined ? { done: displayedRankedCount, total: rankedQuota } : undefined,
         rankedCount,
         rankedQuota,
         rankedReason: rankedCount === undefined ? reason : undefined,
