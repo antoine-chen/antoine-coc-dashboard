@@ -67,6 +67,9 @@ export const DEFAULT_NOTIFICATION_SETTINGS: UpgradeNotificationSettings = { enab
 export type TodoKind = 'gdc' | 'ldc' | 'raid' | 'ranked' | 'custom'
 export type TodoStatus = 'urgent' | 'todo' | 'done'
 
+/** Progression chiffrée d'une tâche détectée : attaques faites / total (total inconnu = null). */
+export interface TodoProgress { done: number; total: number | null }
+
 export interface TodoItem {
   id: string
   kind: TodoKind
@@ -85,6 +88,8 @@ export interface TodoItem {
   repeat?: 'daily'
   /** Ranked : nombre d'attaques déjà présentes dans le journal au moment où la tâche a été créée. */
   baseline?: number
+  /** Attaques faites / attaques totales (GDC, LDC, raids, ranked). */
+  progress?: TodoProgress
   createdAt: number
 }
 

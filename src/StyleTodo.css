@@ -54,6 +54,16 @@
 .td-item.s-urgent .td-time { color:#d04a4a; }
 .td-item.s-done .td-time { color:#3d9a63; }
 
+/* Attaques faites / total */
+.td-progress { display:flex; flex-direction:column; gap:4px; margin:3px 0 2px; max-width:240px; }
+.td-progress-label { display:inline-flex; align-items:center; gap:5px; color:var(--t-text-2,#4b565d); font-size:12px; font-weight:600; font-variant-numeric:tabular-nums; }
+.td-progress-label b { color:var(--t-text,#30383d); font-size:13px; font-weight:850; }
+.td-progress-label svg { color:var(--t-muted,#7d878e); }
+.td-progress-bar { display:block; height:6px; overflow:hidden; border-radius:99px; background:var(--t-line,#dde1e3); }
+.td-progress-bar > i { display:block; height:100%; border-radius:inherit; background:#c69b42; transition:width .3s ease; }
+.td-progress.complete .td-progress-bar > i { background:#4ca873; }
+.td-progress.complete .td-progress-label b { color:#3d9a63; }
+
 .td-status { display:flex; gap:4px; padding:3px; border-radius:10px; background:var(--t-card-2,#e9ecee); }
 .td-status button { display:inline-flex; align-items:center; gap:4px; padding:5px 8px; border:0; border-radius:8px; background:transparent; color:var(--t-muted,#6b767d); font-size:10px; font-weight:750; white-space:nowrap; }
 .td-status button:hover { background:var(--t-hover,#dfe4e7); }

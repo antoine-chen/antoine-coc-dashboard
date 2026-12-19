@@ -18,6 +18,7 @@ function localApi() {
                     'clan-activity': '/api/clan-activity.ts',
                     'player-war-stats': '/api/player-war-stats.ts',
                     'player-ranked-history': '/api/player-ranked-history.ts',
+                    'player-ranked-progress': '/api/player-ranked-progress.ts',
                     'player-battle-history': '/api/player-battle-history.ts',
                 }
                 const modulePath = modules[route]
@@ -37,7 +38,7 @@ function localApi() {
                             res.end(JSON.stringify(body))
                         },
                     }
-                    await loaded.default({ query }, response)
+                    await loaded.default({ query, headers: req.headers }, response)
                 } catch (error) {
                     server.ssrFixStacktrace(error as Error)
                     res.statusCode = 500

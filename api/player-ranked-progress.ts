@@ -39,10 +39,30 @@ async function getJson(url: string): Promise<unknown> {
     return body
 }
 
+const numberOf = (value: unknown): number | null => typeof value === 'number' && Number.isFinite(value) ? value : null
+
+/**
+ * Repli : compte les attaques Ranked de l'historique de combats depuis le début du cycle.
+ * La structure exacte dépend de la source ; on ne retient que les combats identifiés « ranked »
+ * dont le joueur est l'attaquant. Résultat marqué `estimated` côté réponse.
+ */
+async function countFromBattleHistory(player: string, after: string): Promise<number | null> {
+    const url = new URL(`${player}/battlelog/history`)
+    if (after) url.searchParams.set('time[after]', after)
+    const items = asItems(await getJson(url.toString()))
+    if (!items.length) return null
+    const ranked = items.filter(item => {
+        const kind = String(item.battleType ?? item.type ?? item.mode ?? '')
+        return /ranked/i.test(kind) && item.attack !== false
+    })
+    return ranked.length
+}
+
 /**
  * Progression du tournoi Ranked courant via les routes dédiées ClashKing.
  * ranked/history identifie le tournoi le plus récent ; son battlelog fournit
- * registeredAttacks et maxBattles, sans déduire le compteur d'un historique générique.
+ * registeredAttacks et maxBattles. Si cette route échoue ou ne donne pas de compteur,
+ * on se replie sur l'historique de combats (estimation).
  */
 export default async function handler(req: VercelRequest, res: VercelResponse) {
     res.setHeader('Cache-Control', 'no-store')
@@ -56,71 +76,60 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return res.status(429).json({ error: 'Trop de requêtes. Réessaie dans une minute.' })
     }
 
+    const afterRaw = first(req.query.after)
+    const after = afterRaw && !Number.isNaN(Date.parse(afterRaw)) ? new Date(afterRaw).toISOString() : ''
+    const player = `https://api.clashk.ing/v2/player/${encodeURIComponent(`#${tag}`)}`
+
+    let count: number | null = null
+    let quota: number | null = null
+    let leagueName: string | null = null
+    let seasonId: string | null = null
+    let source: string | null = null
+    let reason: string | null = null
+    let estimated = false
+
     try {
-        const player = `https://api.clashk.ing/v2/player/${encodeURIComponent(`#${tag}`)}`
-        const historyBody = await getJson(`${player}/ranked/history`)
-        const history = asItems(historyBody)
-
-        if (!history.length) {
-            return res.status(200).json({
-                available: false,
-                count: null,
-                quota: null,
-                leagueName: null,
-                reason: 'no-ranked-season',
-                sources: { rankedHistory: true, rankedSeasons: 0 },
-            })
-        }
-
+        const history = asItems(await getJson(`${player}/ranked/history`))
         // ClashKing renvoie l'historique du plus récent au plus ancien.
-        // On choisit le premier tournoi possédant un seasonId valide.
         const season = history.find(item => typeof item.seasonId === 'string' || typeof item.seasonId === 'number')
-        if (!season) {
-            return res.status(200).json({
-                available: false,
-                count: null,
-                quota: null,
-                leagueName: null,
-                reason: 'ranked-season-id-missing',
-                sources: { rankedHistory: true, rankedSeasons: history.length },
-            })
+        if (!history.length) reason = 'no-ranked-season'
+        else if (!season) reason = 'ranked-season-id-missing'
+        else {
+            seasonId = String(season.seasonId)
+            const historyLeague = asObject(season.league)
+            if (typeof historyLeague.name === 'string') leagueName = historyLeague.name
+            const battlelog = asObject(await getJson(`${player}/ranked/${encodeURIComponent(seasonId)}/battlelog`))
+            count = numberOf(battlelog.registeredAttacks)
+            quota = numberOf(battlelog.maxBattles)
+            const league = asObject(battlelog.league)
+            if (typeof league.name === 'string') leagueName = league.name
+            if (count !== null) source = 'ranked-season-battlelog'
+            else reason = 'registered-attacks-missing'
         }
-
-        const seasonId = String(season.seasonId)
-        const battlelog = asObject(await getJson(`${player}/ranked/${encodeURIComponent(seasonId)}/battlelog`))
-        const countValue = battlelog.registeredAttacks
-        const quotaValue = battlelog.maxBattles
-        const count = typeof countValue === 'number' && Number.isFinite(countValue) ? countValue : null
-        const quota = typeof quotaValue === 'number' && Number.isFinite(quotaValue) ? quotaValue : null
-        const league = asObject(battlelog.league)
-        const historyLeague = asObject(season.league)
-        const leagueName = typeof league.name === 'string'
-            ? league.name
-            : typeof historyLeague.name === 'string' ? historyLeague.name : null
-
-        return res.status(200).json({
-            available: count !== null,
-            count,
-            quota,
-            leagueName,
-            seasonId,
-            reason: count === null ? 'registered-attacks-missing' : null,
-            source: 'ranked-season-battlelog',
-            sources: {
-                rankedHistory: true,
-                rankedBattlelog: true,
-                registeredAttacks: count,
-                maxBattles: quota,
-            },
-        })
-    } catch (error) {
-        return res.status(502).json({
-            available: false,
-            count: null,
-            quota: null,
-            leagueName: null,
-            reason: 'ranked-api-unavailable',
-            error: error instanceof Error ? error.message : 'ClashKing indisponible',
-        })
+    } catch {
+        reason = 'ranked-api-unavailable'
     }
+
+    if (count === null) {
+        try {
+            const fallback = await countFromBattleHistory(player, after)
+            if (fallback !== null) {
+                count = fallback
+                source = 'battlelog-history'
+                estimated = true
+                reason = null
+            }
+        } catch { /* on garde la raison de l'échec principal */ }
+    }
+
+    return res.status(200).json({
+        available: count !== null,
+        count,
+        quota,
+        leagueName,
+        seasonId,
+        estimated,
+        source,
+        reason: count === null ? (reason ?? 'ranked-api-unavailable') : null,
+    })
 }

@@ -1,4 +1,4 @@
-import type { Account, TodoItem, TodoKind, TodoStatus } from '../types'
+import type { Account, TodoItem, TodoKind, TodoProgress, TodoStatus } from '../types'
 import { normalizePlayerTag } from '../data/defaults'
 
 type Item = Record<string, unknown>
@@ -10,9 +10,12 @@ export type DetectedTask = {
     detail: string
     endsAt: number | null
     done: boolean
+    /** Attaques faites / total, affiché dans la page Todo. */
+    progress?: TodoProgress
     rankedCount?: number
     rankedQuota?: number | null
-    rankedPeriod?: string
+    /** Ranked : raison lisible quand le nombre d'attaques n'a pas pu être récupéré. */
+    rankedReason?: string
 }
 export type DetectionResult = { tasks: DetectedTask[]; failed: Set<TodoKind>; errors: string[] }
 
@@ -87,7 +90,7 @@ async function detectGdc(account: Account, now: number): Promise<DetectedTask | 
     if (!endsAt || endsAt <= now || !member) return null
     const total = typeof war.attacksPerMember === 'number' ? war.attacksPerMember : 2
     const attacks = attackCount(member)
-    return { key: `gdc:${endsAt}`, kind: 'gdc', title: 'Guerre de clans', detail: `${attacks}/${total} attaques`, endsAt, done: attacks >= total }
+    return { key: `gdc:${endsAt}`, kind: 'gdc', title: 'Guerre de clans', detail: 'Guerre en cours', endsAt, done: attacks >= total, progress: { done: attacks, total } }
 }
 
 async function detectLdc(account: Account, now: number): Promise<DetectedTask | null> {
@@ -110,7 +113,7 @@ async function detectLdc(account: Account, now: number): Promise<DetectedTask | 
             if (!endsAt || endsAt <= now || !member) return null
             const total = typeof active.attacksPerMember === 'number' ? active.attacksPerMember : 1
             const attacks = attackCount(member)
-            return { key: `ldc:${endsAt}`, kind: 'ldc', title: 'Ligue de clans', detail: `${attacks}/${total} attaque${total > 1 ? 's' : ''}`, endsAt, done: attacks >= total }
+            return { key: `ldc:${endsAt}`, kind: 'ldc', title: 'Ligue de clans', detail: 'Manche en cours', endsAt, done: attacks >= total, progress: { done: attacks, total } }
         }
         if (wars.some(war => war.state === 'warEnded')) break
     }
@@ -130,7 +133,11 @@ async function detectRaid(account: Account, now: number): Promise<DetectedTask |
     if (!member) return { key: `raid:${end}`, kind: 'raid', title: 'Raids de clan', detail: 'Raid en cours', endsAt: end, done: false }
     const attacks = typeof member.attacks === 'number' ? member.attacks : 0
     const total = (typeof member.attackLimit === 'number' ? member.attackLimit : 0) + (typeof member.bonusAttackLimit === 'number' ? member.bonusAttackLimit : 0)
-    return { key: `raid:${end}`, kind: 'raid', title: 'Raids de clan', detail: total > 0 ? `${attacks}/${total} attaques` : 'Raid en cours', endsAt: end, done: total > 0 && attacks >= total }
+    return {
+        key: `raid:${end}`, kind: 'raid', title: 'Raids de clan', detail: 'Week-end de raids', endsAt: end,
+        done: total > 0 && attacks >= total,
+        progress: total > 0 ? { done: attacks, total } : undefined,
+    }
 }
 
 /** Le tournoi Ranked hebdomadaire reste attaquable jusqu’au dimanche soir.
@@ -149,12 +156,13 @@ function nextRankedCycleEnd(now: number): number {
 }
 
 /** Quota officiel du tournoi Ranked selon le palier affiché sur le profil.
+ * Les noms de ligues ressemblent à « Wizard League 10 » ou « Skeleton League 2 » :
+ * le numéro de palier (1 à 33) est le dernier nombre du nom.
  * Les quotas Legend sont spécifiques : III = 24/semaine, II = 30/semaine,
  * I = 56 sur le tournoi de quatre semaines (8 par jour).
  */
 export function rankedQuotaForLeague(league: string): number | null {
     const normalized = league.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-    const tier = (name: string) => new RegExp(`\\b${name}\\s*\\(?\\s*(\\d{1,2})\\s*\\)?`, 'i').exec(normalized)?.[1]
     const legend = /\blegend\b|\blegende\b/.test(normalized)
     if (legend) {
         if (/\biii\b|\b3\b/.test(normalized)) return 24
@@ -163,11 +171,8 @@ export function rankedQuotaForLeague(league: string): number | null {
         return null
     }
 
-    const level = Number(
-        tier('skeleton') ?? tier('barbarian') ?? tier('archer') ?? tier('wizard') ??
-        tier('valkyrie') ?? tier('witch') ?? tier('golem') ?? tier('p\\.?e\\.?k\\.?k\\.?a') ??
-        tier('titan') ?? tier('dragon') ?? tier('electro'),
-    )
+    const numbers = normalized.match(/\d{1,2}/g)
+    const level = numbers ? Number(numbers[numbers.length - 1]) : NaN
     if (!Number.isFinite(level) || level < 1 || level > 33) return null
     if (level <= 6) return 6
     if (level <= 12) return 8
@@ -185,6 +190,13 @@ function rankedCycleStart(now: number): number {
     return start.getTime()
 }
 
+const RANKED_REASONS: Record<string, string> = {
+    'no-ranked-season': 'aucun tournoi Ranked trouvé',
+    'ranked-season-id-missing': 'tournoi introuvable',
+    'registered-attacks-missing': 'compteur d’attaques absent',
+    'ranked-api-unavailable': 'service indisponible',
+}
+
 async function detectRanked(account: Account, now: number): Promise<DetectedTask | null> {
     const league = account.profile.rankedLeague
     if (!league || (account.profile.townHallLevel ?? 0) < 7) return null
@@ -194,6 +206,7 @@ async function detectRanked(account: Account, now: number): Promise<DetectedTask
     let rankedCount: number | undefined
     let apiQuota: number | null = null
     let currentLeague = league
+    let reason = 'service indisponible'
     try {
         const params = new URLSearchParams({
             tag: normalizePlayerTag(account.profile.tag),
@@ -203,24 +216,32 @@ async function detectRanked(account: Account, now: number): Promise<DetectedTask
         const body = asObject(await getJson(`/api/player-ranked-progress?${params.toString()}`, 30_000))
         if (body.available === true && typeof body.count === 'number' && Number.isFinite(body.count)) {
             rankedCount = Math.max(0, body.count)
+        } else if (typeof body.reason === 'string') {
+            reason = RANKED_REASONS[body.reason] ?? body.reason
+        } else {
+            // Réponse inattendue (ex. route /api absente en local : la page HTML est renvoyée).
+            reason = 'route /api/player-ranked-progress introuvable'
         }
         if (typeof body.quota === 'number' && Number.isFinite(body.quota)) apiQuota = body.quota
         if (typeof body.leagueName === 'string' && body.leagueName.trim()) currentLeague = body.leagueName
-    } catch {
+    } catch (error) {
         rankedCount = undefined
+        if (error instanceof Error && error.message) reason = error.message.slice(0, 80)
     }
 
-    // Le palier affiché sur le profil détermine le quota officiel du tournoi.
-    const rankedQuota = apiQuota ?? rankedQuotaForLeague(currentLeague)
+    // Le quota dépend de la ligue du profil ; la valeur de l'API ne sert que de repli.
+    const rankedQuota = rankedQuotaForLeague(league) ?? rankedQuotaForLeague(currentLeague) ?? apiQuota
     return {
-        key: `ranked:v10:${startsAt}:${endsAt}`,
+        key: `ranked:v11:${startsAt}:${endsAt}`,
         kind: 'ranked',
         title: 'Ranked',
-        detail: currentLeague,
+        detail: league,
         endsAt,
         done: rankedCount !== undefined && rankedQuota !== null && rankedCount >= rankedQuota,
+        progress: rankedCount !== undefined ? { done: rankedCount, total: rankedQuota } : undefined,
         rankedCount,
         rankedQuota,
+        rankedReason: rankedCount === undefined ? reason : undefined,
     }
 }
 
@@ -248,26 +269,9 @@ function mergeAuto(previous: TodoItem | undefined, task: DetectedTask): TodoItem
     let done = task.done
     let detail = task.detail
     let known = true
-    if (task.kind === 'ranked') {
-        if (task.rankedCount === undefined) {
-            known = false
-            detail += ' · progression indisponible'
-        } else {
-            const made = task.rankedCount
-            if (task.rankedPeriod) {
-                done = false
-                detail += ` · ${made} attaques (${task.rankedPeriod})`
-                if (task.rankedQuota !== null && task.rankedQuota !== undefined) {
-                    detail += ` · objectif ${task.rankedQuota}`
-                }
-            } else if (task.rankedQuota !== null && task.rankedQuota !== undefined) {
-                done = made >= task.rankedQuota
-                detail += ` · ${made}/${task.rankedQuota} attaques`
-            } else {
-                done = false
-                detail += ` · ${made} attaque${made > 1 ? 's' : ''}`
-            }
-        }
+    if (task.kind === 'ranked' && task.rankedCount === undefined) {
+        known = false
+        detail += ` · progression indisponible${task.rankedReason ? ` (${task.rankedReason})` : ''}`
     }
     let status: TodoStatus = previous?.status ?? 'todo'
     let locked = previous?.locked
@@ -278,7 +282,7 @@ function mergeAuto(previous: TodoItem | undefined, task: DetectedTask): TodoItem
     return {
         id: previous?.id ?? crypto.randomUUID(),
         kind: task.kind, title: task.title, detail, status, locked, auto: true, key: task.key,
-        endsAt: task.endsAt, createdAt: previous?.createdAt ?? Date.now(),
+        endsAt: task.endsAt, progress: task.progress, createdAt: previous?.createdAt ?? Date.now(),
     }
 }
 
