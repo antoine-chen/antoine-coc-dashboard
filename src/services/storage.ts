@@ -3,6 +3,7 @@ import type { AppData } from '../types'
 
 const DB_NAME = 'coc-dashboard'
 const STORE = 'app'
+const RANKED_STORE = 'ranked-battles'
 const FALLBACK_KEY = 'coc-dashboard-fallback'
 
 type Database = Awaited<ReturnType<typeof openDB>>
@@ -14,10 +15,13 @@ async function db(): Promise<Database> {
   if (database) return database
 
   if (!databasePromise) {
-    databasePromise = openDB(DB_NAME, 1, {
+    databasePromise = openDB(DB_NAME, 2, {
       upgrade(connection) {
         if (!connection.objectStoreNames.contains(STORE)) {
           connection.createObjectStore(STORE)
+        }
+        if (!connection.objectStoreNames.contains(RANKED_STORE)) {
+          connection.createObjectStore(RANKED_STORE)
         }
       },
     }).then(connection => {

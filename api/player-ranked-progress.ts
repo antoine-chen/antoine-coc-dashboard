@@ -51,9 +51,11 @@ function battleKey(item: Item): string {
         .replace(/[^A-Z0-9]/gi, '').toUpperCase()
     const stars = numberOf(item.stars) ?? -1
     const destruction = numberOf(item.destructionPercentage ?? item.destruction_percentage) ?? -1
-    if (tag) return `${tag}|${stars}|${destruction}`
     const time = itemTime(item)
-    return `t|${time ?? Math.random()}|${stars}|${destruction}`
+    // Le timestamp distingue deux attaques du même adversaire avec le même
+    // résultat, sans quoi elles seraient fusionnées en une seule entrée.
+    if (tag) return `${tag}|${time ?? 'no-time'}|${stars}|${destruction}`
+    return `t|${time ?? 'no-time'}|${stars}|${destruction}`
 }
 
 const preview = (body: unknown): unknown => JSON.parse(JSON.stringify(body, (_key, value) => Array.isArray(value) ? value.slice(0, 2) : value) ?? 'null')

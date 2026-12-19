@@ -1,5 +1,6 @@
 import type { Account, TodoItem, TodoKind, TodoProgress, TodoStatus } from '../types'
 import { normalizePlayerTag } from '../data/defaults'
+import { saveAndCountRankedBattles } from './rankedBattleStorage'
 
 type Item = Record<string, unknown>
 
@@ -216,12 +217,24 @@ async function detectRanked(account: Account, now: number): Promise<DetectedTask
         if (body.available === true && typeof body.count === 'number' && Number.isFinite(body.count)) {
             rankedCount = Math.max(0, body.count)
             if (Array.isArray(body.battles)) {
-                const seenKey = `coc-ranked-seen:${normalizePlayerTag(account.profile.tag)}:${startsAt}`
-                let seen: string[] = []
-                try { seen = JSON.parse(localStorage.getItem(seenKey) || '[]') } catch { seen = [] }
-                const union = new Set([...seen, ...body.battles.filter((value): value is string => typeof value === 'string')])
-                try { localStorage.setItem(seenKey, JSON.stringify([...union])) } catch { /* stockage indisponible */ }
-                rankedCount = Math.max(rankedCount, union.size)
+                // IndexedDB conserve les attaques vues sur les précédentes
+                // actualisations, même après fermeture ou redémarrage de l'app.
+                const legacySeenKey = `coc-ranked-seen:${normalizePlayerTag(account.profile.tag)}:${startsAt}`
+                let legacyBattleKeys: string[] = []
+                try {
+                    const parsed: unknown = JSON.parse(localStorage.getItem(legacySeenKey) || '[]')
+                    if (Array.isArray(parsed)) legacyBattleKeys = parsed.filter((value): value is string => typeof value === 'string')
+                } catch { /* ancienne sauvegarde absente ou illisible */ }
+
+                const locallyTrackedCount = await saveAndCountRankedBattles(
+                    account.profile.tag,
+                    startsAt,
+                    [
+                        ...legacyBattleKeys,
+                        ...body.battles.filter((value): value is string => typeof value === 'string'),
+                    ],
+                )
+                rankedCount = Math.max(rankedCount, locallyTrackedCount)
             }
         } else if (typeof body.reason === 'string') {
             reason = RANKED_REASONS[body.reason] ?? body.reason
